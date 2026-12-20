@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { nameSchema, type Theme } from "./index";
+import { structureCommand, type Board } from "./groups";
 
 export const sessionFields = z.strictObject({
   title: z.string().trim().min(1).max(100),
@@ -22,6 +23,7 @@ export const submission = z.strictObject({
 const keyword = z.string().trim().min(1).max(36);
 const id = z.uuid();
 export const command = z.discriminatedUnion("type", [
+  structureCommand,
   z.strictObject({ type: z.literal("status"), open: z.boolean() }),
   z.strictObject({ type: z.literal("configure"), ...sessionFields.shape }),
   z.strictObject({
@@ -68,6 +70,7 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  board: Board;
   id: string;
   code: string;
   profileId: string;

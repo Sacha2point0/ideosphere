@@ -5,7 +5,7 @@ import {
   useLayoutEffect,
   useRef,
   useState,
-  type PointerEvent as ReactPointerEvent,
+  useMemo,
   type CSSProperties,
 } from "react";
 import { Quote } from "lucide-react";
@@ -13,9 +13,13 @@ import { MovingLetters, PopBubble, type Preview } from "./pop-bubble";
 import { positionBubble } from "./bubble-placement";
 import { cloudLayout, measureWords, toneIndex } from "./word-cloud";
 import { contrast, original, type Theme } from "../../../packages/contracts";
-import type { Command, Pop } from "../../../packages/contracts/collect";
+import type { Pop } from "../../../packages/contracts/collect";
 import type { Proximity } from "../../../packages/contracts/proximity";
-import { arrange, flow, inside, type Point } from "./layout";
+import { arrange, flow } from "./layout";
+import { membership, type Group } from "../../../packages/contracts/groups";
+import { bentoLayout, type Bento } from "./bento-layout";
+import { Tiles, tileColor, type Apply } from "./bento";
+import { useGestures, type Gesture } from "./gestures";
 
 type Props = {
   animate: boolean;
@@ -23,18 +27,15 @@ type Props = {
   pops: (Pop & { ordinal: number })[];
   selected: Set<string>;
   select: (value: Set<string>) => void;
-  command: (cmd: Command) => Promise<boolean>;
+  groups: Group[];
+  lasso: boolean;
+  apply: Apply;
+  openGroup: (n: number) => void;
+  freeze: (held: boolean) => void;
+  finishLasso: () => void;
   edit: (pop: Pop) => void;
   projection?: Proximity & { generation: number };
   inspect: (id?: string) => void;
-};
-type Gesture = {
-  start: Point;
-  id?: string;
-  node?: HTMLElement;
-  points: Point[];
-  moved: boolean;
-  pointer: number;
 };
 
 const lilacs = ["#ebb0ff", "#e796ff", "#f2caff", "#d989f4", "#f8ddff", "#e894ff", "#df92f9"];
@@ -51,7 +52,7 @@ function tones(theme: Theme) {
   );
 }
 
-function travel(node: HTMLElement, before: DOMRect, n: number, forward: boolean) {
+function travel(node: HTMLElement, before: DOMRect, n: number, forward: boolean, regroup = false) {
   const after = node.getBoundingClientRect();
   const dx = before.x + before.width / 2 - after.x - after.width / 2;
   const dy = before.y + before.height / 2 - after.y - after.height / 2;
@@ -59,6 +60,14 @@ function travel(node: HTMLElement, before: DOMRect, n: number, forward: boolean)
   if (distance < 3 || !after.height) return;
   const wave = Math.min(45, distance * 0.065) * Math.sin(n * 0.93);
   const scale = Math.max(0.65, Math.min(1.42, before.height / after.height));
+  if (regroup)
+    return node.animate(
+      [
+        { translate: dx + "px " + dy + "px", scale: String(scale), opacity: 0.65 },
+        { translate: "0px 0px", scale: "1", opacity: 1 },
+      ],
+      { duration: 420, easing: "cubic-bezier(.22,.7,.21,1)" },
+    );
   return node.animate(
     [
       { translate: dx + "px " + dy + "px", scale: String(scale), opacity: 1 },
@@ -85,7 +94,12 @@ export function Constellation({
   pops,
   selected,
   select,
-  command,
+  groups,
+  lasso,
+  apply,
+  openGroup,
+  freeze,
+  finishLasso,
   edit,
   projection,
   inspect,
@@ -96,7 +110,8 @@ export function Constellation({
   const [preview, setPreview] = useState<Preview>();
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
   const motion = animate && !reduced;
-  const [path, line] = useState<Point[]>([]);
+  const [tiles, setTiles] = useState<Bento>();
+  const owner = useMemo(() => membership(groups), [groups]);
   const gesture = useRef<Gesture | null>(null);
   const tooltip = useRef<HTMLElement>(null);
   const timer = useRef(0);
@@ -105,6 +120,7 @@ export function Constellation({
   const reading = preview?.leaving ? undefined : pop;
   const peers = reading && projection?.neighbors[reading.id]?.slice(0, 3);
   const generation = useRef<number | null>(null);
+  const previousGroups = useRef<string | undefined>(undefined);
   useEffect(() => {
     inspect(reading?.id);
     return () => inspect(undefined);
@@ -117,6 +133,28 @@ export function Constellation({
     stay();
     setPreview(undefined);
   }, [stay]);
+  const { handlers, feedback } = useGestures({
+    gesture,
+    suppress,
+    viewport,
+    board,
+    selected,
+    select,
+    groups,
+    lasso,
+    apply,
+    close,
+    stay,
+    freeze,
+    finishLasso,
+    reading: reading?.id,
+    peek: (id) => {
+      stay();
+      setPreview({ id, back: false, swap: false, touch: true });
+    },
+  });
+  const path = feedback?.path ?? [];
+  const marked = feedback?.picked ?? selected;
   function show(id: string, back?: boolean, touch = false) {
     if (gesture.current) return;
     stay();
@@ -126,7 +164,7 @@ export function Constellation({
     });
   }
   function hover(id: string) {
-    if (gesture.current) return;
+    if (gesture.current || lasso) return;
     stay();
     if (reading?.id === id) return;
     timer.current = window.setTimeout(() => show(id), reading ? 115 : 155);
@@ -184,7 +222,9 @@ export function Constellation({
       scroller = viewport.current!;
     const details = pops.filter((p) => p.detail).length;
     const dense =
-      !projection && details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
+      !groups.length &&
+      !projection &&
+      details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
     const animations: Animation[] = [];
     let lastSize = "";
     let active = true;
@@ -197,15 +237,33 @@ export function Constellation({
       if (key === lastSize) return;
       const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-word]"));
       const current = projection?.generation ?? 0;
-      const moving = motion && generation.current !== null && generation.current !== current;
+      const signature = groups.map((g) => g.number + "=" + g.ids.join(",")).join("/");
+      const regroup =
+        motion && previousGroups.current !== undefined && previousGroups.current !== signature;
+      previousGroups.current = signature;
+      const moving =
+        motion && generation.current !== null && (generation.current !== current || regroup);
       const targets = moving
         ? Array.from(root.querySelectorAll<HTMLElement>("[data-word],.detail-source"))
         : [];
       const before = targets.map((el) => el.getBoundingClientRect());
       generation.current = current;
       if (moving) close();
+      for (const node of nodes) node.style.removeProperty("width");
       const words = !dense && measureWords(pops, nodes);
-      const cloud = words ? cloudLayout(words, w, h, innerWidth <= 700, projection?.areas) : null;
+      const byId = new Map(nodes.map((node) => [node.dataset.word!, node]));
+      const bento =
+        words && groups.length
+          ? bentoLayout(groups, words, w, h, innerWidth <= 700, projection?.areas, (id, width) => {
+              const node = byId.get(id)!;
+              node.style.width = width + "px";
+              return node.offsetHeight;
+            })
+          : undefined;
+      setTiles(bento);
+      root.dataset.looseY = String(bento?.looseY ?? 0);
+      const cloud =
+        bento ?? (words ? cloudLayout(words, w, h, innerWidth <= 700, projection?.areas) : null);
       root.toggleAttribute("data-cloud", !!cloud);
       // A dense document of open ideas uses the normal card sizes and can scroll.
       const placeDetails = () => {
@@ -239,6 +297,7 @@ export function Constellation({
         node.style.left = rect.x + "px";
         node.style.top = rect.y + "px";
         const word = cloud?.positions.get(node.dataset.word!);
+        node.toggleAttribute("data-dot", !!bento?.positions.get(node.dataset.word!)?.dot);
         if (word) {
           node.style.setProperty("--cloud-width", word.w + "px");
           node.style.setProperty("--cloud-height", word.h + "px");
@@ -252,7 +311,7 @@ export function Constellation({
         }
       });
       targets.forEach((node, i) => {
-        const animation = travel(node, before[i]!, i + 1, !!projection);
+        const animation = travel(node, before[i]!, i + 1, !!projection, regroup);
         if (animation) animations.push(animation);
       });
       reposition();
@@ -271,7 +330,7 @@ export function Constellation({
       animations.forEach((a) => a.cancel());
       observer.disconnect();
     };
-  }, [pops, theme.heading, theme.body, projection, motion, close]);
+  }, [pops, groups, theme.heading, theme.body, projection, motion, close]);
   useLayoutEffect(reposition, [pop, preview?.touch]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
@@ -282,9 +341,6 @@ export function Constellation({
             .getElementById("pop-" + tooltip.current.dataset.anchor)
             ?.focus({ preventScroll: true });
         close();
-        line([]);
-        if (gesture.current?.node) gesture.current.node.style.transform = "";
-        gesture.current = null;
       }
     }
     function outside(e: PointerEvent) {
@@ -304,114 +360,15 @@ export function Constellation({
       document.removeEventListener("pointerdown", outside, true);
     };
   }, [close]);
-  function point(e: ReactPointerEvent) {
-    const r = board.current!.getBoundingClientRect();
-    return { x: e.clientX - r.left, y: e.clientY - r.top };
-  }
-  function down(e: ReactPointerEvent<HTMLDivElement>) {
-    if (e.button !== 0 || gesture.current || (e.target as HTMLElement).closest(".detail-source")) return;
-    const node = (e.target as HTMLElement).closest<HTMLElement>("[data-word]") || undefined;
-    if (!node && e.pointerType === "touch") return;
-    const start = point(e);
-    if (!node || node.dataset.word !== reading?.id) close();
-    else stay();
-    gesture.current = {
-      pointer: e.pointerId,
-      start,
-      points: [start],
-      node,
-      id: node?.dataset.word,
-      moved: false,
-    };
-    suppress.current = false;
-    if (node?.dataset.word && e.pointerType === "touch") {
-      const id = node.dataset.word;
-      const hold = gesture.current;
-      timer.current = window.setTimeout(() => {
-        if (gesture.current !== hold || hold.moved) return;
-        suppress.current = true;
-        setPreview({ id, back: false, touch: true, swap: false });
-      }, 360);
-    }
-  }
-  function drag(e: ReactPointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g || g.pointer !== e.pointerId) return;
-    const current = point(e),
-      dx = current.x - g.start.x,
-      dy = current.y - g.start.y;
-    if (!g.moved && Math.hypot(dx, dy) < 6) return;
-    if (!g.moved) {
-      close();
-      g.moved = true;
-      e.currentTarget.setPointerCapture(e.pointerId);
-    }
-    if (g.node) g.node.style.transform = "translate(" + dx + "px," + dy + "px)";
-    else {
-      g.points.push(current);
-      line([...g.points]);
-    }
-  }
-  function end(e: ReactPointerEvent<HTMLDivElement>) {
-    const g = gesture.current;
-    if (!g || g.pointer !== e.pointerId) return;
-    gesture.current = null;
-    if (g.node) g.node.style.transform = "";
-    line([]);
-    if (e.type === "pointercancel") {
-      close();
-      return;
-    }
-    if (!g.moved) {
-      if (!g.node) select(new Set());
-      else if (e.pointerType === "touch" && g.id) show(g.id, undefined, true);
-      return;
-    }
-    suppress.current = true;
-    if (g.node && g.id) {
-      const n = g.node,
-        current = point(e);
-      const normalized = (v: number, maximum: number) =>
-        Math.min(1, Math.max(0, (v - 6) / Math.max(1, maximum - 12)));
-      void command({
-        type: "position",
-        id: g.id,
-        x: normalized(
-          n.offsetLeft + current.x - g.start.x,
-          board.current!.clientWidth -
-            (board.current!.hasAttribute("data-cloud") ? 4 : 0) -
-            n.offsetWidth,
-        ),
-        y: normalized(n.offsetTop + current.y - g.start.y, board.current!.clientHeight - n.offsetHeight),
-      });
-    } else {
-      const ids = new Set<string>(e.shiftKey ? selected : []);
-      for (const node of board.current!.querySelectorAll<HTMLElement>("[data-word]")) {
-        if (
-          inside(
-            { x: node.offsetLeft + node.offsetWidth / 2, y: node.offsetTop + node.offsetHeight / 2 },
-            g.points,
-          )
-        )
-          ids.add(node.dataset.word!);
-      }
-      select(ids);
-    }
-  }
   return (
     <div className="space" data-motion={motion} ref={viewport} onScroll={scroll}>
       <div
         ref={board}
         className={"word-surface" + (reading ? " reading-pop" : "")}
-        onPointerDown={down}
-        onPointerMove={drag}
-        onPointerUp={end}
-        onPointerCancel={end}
-        onPointerLeave={(e) => {
-          if (gesture.current && !gesture.current.moved && e.pointerType === "mouse")
-            gesture.current = null;
-        }}
+        data-lasso={lasso || undefined}
+        {...handlers}
       >
+        {tiles && groups.length > 0 && <Tiles layout={tiles} open={openGroup} over={feedback?.target} />}
         {pops.map((item, i) => (
           <Fragment key={item.id}>
             <button
@@ -424,13 +381,23 @@ export function Constellation({
               }
               id={"pop-" + item.id}
               data-word={item.id}
+              data-member={owner.get(item.id)?.number}
+              data-anchor-target={feedback?.anchor === item.id || undefined}
               style={
                 {
+                  ...(owner.has(item.id)
+                    ? tileColor(
+                        owner.get(item.id)!.number,
+                        tiles?.tiles.find((t) => t.group.number === owner.get(item.id)!.number)?.capsule,
+                      )
+                    : {}),
                   "--scale": [1, 0.97, 1.04, 0.99, 1.03][i % 5],
                   "--tone": palette[toneIndex(item.ordinal)],
                 } as CSSProperties
               }
-              aria-label={item.keyword + " · Pop " + (i + 1) + (item.detail ? " · " + item.text : "")}
+              aria-label={
+                item.keyword + " · Pop " + item.ordinal + (item.detail ? " · " + item.text : "")
+              }
               aria-keyshortcuts="ArrowDown Enter"
               aria-expanded={reading === item}
               aria-controls={reading === item ? "pop-bubble" : undefined}
@@ -453,7 +420,7 @@ export function Constellation({
                     ?.focus({ preventScroll: true });
                 }
               }}
-              aria-pressed={selected.has(item.id)}
+              aria-pressed={marked.has(item.id)}
               onPointerEnter={(e) => {
                 if (e.pointerType !== "touch" && !e.buttons) hover(item.id);
               }}
@@ -488,7 +455,9 @@ export function Constellation({
               <button
                 type="button"
                 className="detail-source"
-                aria-label={"Source du pop " + (i + 1)}
+                data-member={owner.get(item.id)?.number}
+                style={owner.has(item.id) ? tileColor(owner.get(item.id)!.number) : undefined}
+                aria-label={"Source du pop " + item.ordinal}
                 title="Voir la source"
                 onPointerEnter={stay}
                 onPointerLeave={(e) => {
@@ -509,12 +478,22 @@ export function Constellation({
           </svg>
         )}
       </div>
+      {feedback && (
+        <div
+          className={
+            "gesture-note" + (feedback.exit ? " exit" : "") + (feedback.target ? " joining" : "")
+          }
+          role="status"
+        >
+          {feedback.text}
+        </div>
+      )}
       {pop && preview && (
         <PopBubble
           key={pop.id}
           tip={tooltip}
           pop={pop}
-          number={pops.indexOf(pop) + 1}
+          number={pop.ordinal}
           preview={preview}
           stay={stay}
           leave={defer}

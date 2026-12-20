@@ -29,6 +29,8 @@ import { Store } from "./store";
 import { AIRouter, ModelError } from "../../packages/ai";
 import { providers } from "../../packages/contracts";
 import { vectorProximity } from "../../packages/contracts/proximity";
+import { hostBoard } from "./groups";
+import { membership } from "../../packages/contracts/groups";
 
 type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
 function check<T>(schema: z.ZodType<T>, body: unknown) {
@@ -140,6 +142,7 @@ export class CollectController {
     }
     return {
       ...participantView(row),
+      board: hostBoard(row.data.board),
       pops,
       id,
       profileId: row.profile_id,
@@ -179,7 +182,8 @@ export class CollectController {
     if (!route) throw new BadRequestException("Le modèle de rapprochement est désactivé.");
     if (!providers[route.provider].local && !request.confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
-    const ideas = data.pops.filter((p) => !p.deleted);
+    const grouped = membership(data.board?.groups ?? []);
+    const ideas = data.pops.filter((p) => !p.deleted && !grouped.has(p.id));
     if (ideas.length < 2) throw new BadRequestException("Il faut au moins deux pops.");
     const vectors: number[][] = [];
     for (let start = 0; start < ideas.length; start += 64) {

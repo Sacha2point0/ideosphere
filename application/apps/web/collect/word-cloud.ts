@@ -224,19 +224,22 @@ export function cloudLayout(
   stageHeight: number,
   phone: boolean,
   areas?: string[][],
+  basePlan?: Placed[],
 ) {
   const width = stageWidth - 4;
   if (width < 32 || stageHeight <= 0 || !words.length) return null;
-  let height = phone
-    ? Math.max(stageHeight, Math.ceil(words.length / 3.15) * 37)
-    : Math.max(
-        stageHeight,
-        stageHeight < 385 ? Math.ceil(words.length / 8) * 35 : 0,
-        Math.ceil((words.length * 1840) / width),
-      );
+  let height = basePlan
+    ? stageHeight
+    : phone
+      ? Math.max(stageHeight, Math.ceil(words.length / 3.15) * 37)
+      : Math.max(
+          stageHeight,
+          stageHeight < 385 ? Math.ceil(words.length / 8) * 35 : 0,
+          Math.ceil((words.length * 1840) / width),
+        );
   const near = areas && proximityLayout(words, areas, width, height, phone);
   if (near) height = near.height;
-  const plan = near ? near.plan : compose(words, width, height, phone);
+  const plan = near ? near.plan : (basePlan ?? compose(words, width, height, phone));
   if (!plan || plan.length !== words.length) return null;
   const moved = respectMoves(words, plan, width, height);
   const result = words.some((w) => w.note)

@@ -1,6 +1,6 @@
 # Idéosphère · Collect et réglages client
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. La vue Proximités compare les idées avant tout regroupement. Le regroupement, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Les propositions de groupes par IA, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -39,7 +39,17 @@ Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle
 
 **Vocabulaire local** fonctionne sans clé. Le navigateur pondère les mots des phrases actuelles, tient compte de quelques familles de synonymes français et réduit le poids du vocabulaire de la consigne et du titre. Des formulations éloignées peuvent lui échapper. Pour essayer, saisir trois idées avec le mot-clé « Temps » sur le gain de productivité, la formation et les échanges, puis ajouter une idée voisine pour chacune.
 
-Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglages IA du client. Au moment du calcul, le facilitateur choisit le modèle indiqué ou le vocabulaire local. Un envoi externe nécessite une confirmation à chaque lancement et peut être facturé. Le serveur transmet les phrases actuelles des pops actifs, la question et le titre, par lots de 64 au maximum. Les auteurs, les sources et les mots-clés ne sont pas joints. Les phrases peuvent elles-mêmes contenir des données personnelles. Le serveur compare les vecteurs en mémoire et renvoie seulement les identifiants ordonnés. Si le profil ou la séance change pendant le calcul, il faut relancer la demande.
+Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglages IA du client. Au moment du calcul, le facilitateur choisit le modèle indiqué ou le vocabulaire local. Un envoi externe nécessite une confirmation à chaque lancement et peut être facturé. Le serveur transmet les phrases actuelles des pops actifs encore isolés, la question et le titre, par lots de 64 au maximum. Les auteurs, les sources et les mots-clés ne sont pas joints. Les phrases peuvent elles-mêmes contenir des données personnelles. Le serveur compare les vecteurs en mémoire et renvoie seulement les identifiants ordonnés. Si le profil ou la séance change pendant le calcul, il faut relancer la demande.
+
+### Regrouper les pops dans le bento
+
+1. Depuis le nuage ou les proximités, entourer des idées à la souris en partant du fond. Pour commencer sur un mot ou tracer au doigt, activer **Lasso** ou appuyer sur **L**. Le lasso retient les pops dont le centre est dans le tracé. **Maj** étend la sélection et **Échap** annule le geste. Un clic ou **Espace** ajoute ou retire un pop.
+2. Choisir **Regrouper** pour réunir au moins deux pops dans un bloc numéroté. Les autres idées restent disponibles. **Groupes seuls** agrandit les blocs et **Tous les pops** réaffiche les idées isolées. Les nouveaux calculs de proximité portent sur les idées isolées.
+3. Faire glisser un membre de la sélection pour déplacer l’ensemble. Déposer sur un mot du bloc le choisit comme point de rattachement. Déposer sur l’en-tête rattache les idées au premier membre. Sortir du bloc pour détacher les pops. **Déplacer** propose aussi les groupes et les zones accessibles au clavier.
+4. **Relier** crée un lien explicite entre deux pops. Cliquer sur le numéro du groupe pour consulter ses liens, les modifier, changer l’ordre des idées ou dissoudre le bloc. Retirer un lien peut scinder un bloc. Un membre resté seul rejoint les idées isolées. Une fusion demande confirmation.
+5. **Annuler** ou **Ctrl/⌘ + Z** défait le dernier geste en une fois. Le serveur garde jusqu’à 30 actions de structure par atelier. Dans Proximités, les déplacements des mots isolés restent propres à la projection.
+
+Le regroupement manuel fonctionne sans appel à une IA. Les contributions arrivées pendant un geste apparaissent à son terme et restent hors de la sélection. Les groupes et les liens sont réservés au facilitateur. Le texte, la source, l’auteur et le choix **Mot-clé** ou **Détail** suivent chaque pop.
 
 ### Lancer une idée sur téléphone
 

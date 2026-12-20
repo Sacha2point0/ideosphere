@@ -21,6 +21,12 @@ import {
   LockKeyholeOpen,
   CircleStop,
   Orbit,
+  Lasso,
+  Group as GroupIcon,
+  Link2,
+  Move,
+  Eye,
+  LayoutGrid,
   SquareSplitHorizontal,
 } from "lucide-react";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
@@ -31,8 +37,17 @@ import { Effects, Invite, Settings, TimerControls, PopEditor } from "./controls"
 import { Arrival, useEffects } from "./arrival";
 import { Constellation } from "./constellation";
 import { useProximities, Nearby, Compare } from "./proximities";
+import {
+  emptyBoard,
+  membership,
+  groupName,
+  mergeGroups,
+  isLink,
+  type BoardAction,
+} from "../../../packages/contracts/groups";
+import { GroupDetail, MoveDialog, clientPaints } from "./bento";
 
-type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | Pop;
+type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
 export function Projection({ id }: { id: string }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
@@ -42,20 +57,41 @@ export function Projection({ id }: { id: string }) {
   const [fullscreen, expand] = useState(!!document.fullscreenElement);
   const [showAll, setShowAll] = useState(false);
   const effects = useEffects();
+  const [only, setOnly] = useState(false);
+  const [lasso, setLasso] = useState(false);
+  const [held, setHeld] = useState<HostSession>();
+  const snapshot = held ?? session;
   const [undo, setUndo] = useState<string>();
   const active = useMemo(
-    () => session?.pops.flatMap((p, index) => (p.deleted ? [] : [{ ...p, ordinal: index + 1 }])) ?? [],
-    [session?.pops],
+    () => snapshot?.pops.flatMap((p, index) => (p.deleted ? [] : [{ ...p, ordinal: index + 1 }])) ?? [],
+    [snapshot?.pops],
   );
   const ids = active.filter((p) => selected.has(p.id)).map((p) => p.id);
-  const near = useProximities(id, session, active, setError);
+  const board = snapshot?.board ?? emptyBoard;
+  const groups = board.groups;
+  const owner = useMemo(() => membership(groups), [groups]);
+  const loose = useMemo(() => active.filter((p) => !owner.has(p.id)), [active, owner]);
+  const near = useProximities(id, snapshot, loose, setError);
   const projection = near.projection;
+  const onlyGroups = only && groups.length > 0;
+  const displayed = useMemo(() => {
+    if (onlyGroups) return active.filter((p) => owner.has(p.id));
+    if (!projection) return active;
+    const projected = new Map(projection.pops.map((p) => [p.id, p]));
+    return active.map((p) => projected.get(p.id) ?? p);
+  }, [active, onlyGroups, owner, projection]);
+  const openedGroup = groups.find((g) => g.number === panel);
   const byId = useMemo(() => new Map(active.map((p) => [p.id, p])), [active]);
   const selection = Array.from(selected).flatMap((id) => byId.get(id) ?? []);
   useEffect(() => {
     if ((panel === "nearby" && ids.length !== 1) || (panel === "compare" && ids.length < 2))
       setPanel(undefined);
   }, [ids.length, panel]);
+  useEffect(() => {
+    if (!groups.length) setOnly(false);
+    if ((typeof panel === "number" && !openedGroup) || (panel === "move" && !ids.length))
+      setPanel(undefined);
+  }, [panel, openedGroup, groups.length, ids.length]);
   const detail = active.filter((p) => selected.has(p.id) && p.detail).length;
   const command = useCallback(
     async (cmd: Command) => {
@@ -87,7 +123,53 @@ export function Projection({ id }: { id: string }) {
     if (ids.length) void command({ type: "read", ids, detail: value });
   }
   function all() {
+    setOnly(false);
     select(new Set(active.map((p) => p.id)));
+  }
+  const availableUndo = near.canUndo ? "le déplacement" : board.undo;
+  async function apply(action: BoardAction) {
+    if (action.kind === "undo" && near.canUndo) {
+      near.undoMove();
+      return true;
+    }
+    if (action.kind === "move" && projection) {
+      near.move(action.positions);
+      if (panel === "move") close();
+      return true;
+    }
+    const merging = mergeGroups(groups, action);
+    const confirmed = merging.length > 0;
+    if (
+      confirmed &&
+      !confirm(
+        "Confirmer la fusion ? Les groupes concernés sont " +
+          merging.map((g) => groupName(g.number)).join(", ") +
+          ". Seules les idées choisies seront déplacées.",
+      )
+    )
+      return false;
+    const ok = await command({ type: "structure", action, version: board.version, confirmed });
+    if (!ok) return false;
+    if (panel === "move" || action.kind === "dissolve") close();
+    if (
+      action.kind === "detach" ||
+      action.kind === "dissolve" ||
+      action.kind === "undo" ||
+      action.kind === "unlink"
+    ) {
+      setOnly(false);
+      if (action.kind === "detach") select(new Set(action.ids));
+      else select(new Set());
+    }
+    if (["group", "transfer", "link"].includes(action.kind)) {
+      select(new Set());
+      setLasso(false);
+    }
+    return true;
+  }
+  function toggleGroups() {
+    if (!onlyGroups) select(new Set(ids.filter((id) => owner.has(id))));
+    setOnly(!onlyGroups);
   }
   async function share(enabled: boolean, replace?: string) {
     setError("");
@@ -120,14 +202,26 @@ export function Projection({ id }: { id: string }) {
       if (
         e.defaultPrevented ||
         panel ||
+        held ||
         near.dialog ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       )
         return;
       if (e.key === "Escape") {
-        select(new Set());
+        if (lasso) setLasso(false);
+        else select(new Set());
         setError("");
+        return;
+      }
+      if ((e.metaKey || e.ctrlKey) && !e.shiftKey && e.key.toLowerCase() === "z" && availableUndo) {
+        e.preventDefault();
+        void apply({ kind: "undo" });
+        return;
+      }
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.repeat && e.key.toLowerCase() === "l") {
+        e.preventDefault();
+        setLasso(!lasso);
         return;
       }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "a") {
@@ -155,13 +249,31 @@ export function Projection({ id }: { id: string }) {
   const restorable = removed.find((p) => p.id === undo) ?? removed.at(-1);
   const first = active.find((p) => p.id === ids[0]);
   const props = { session, command, close, error };
+  const groupProps = { board, byId, ids, apply, close, error };
+  const linked =
+    ids.length === 2 && owner.get(ids[0]!)?.links.some((edge) => isLink(edge, ids[0]!, ids[1]!));
+  const lassoButton = active.length > 0 && (
+    <button
+      type="button"
+      aria-pressed={lasso}
+      aria-keyshortcuts="L"
+      title="Entourer des pops (L)"
+      onClick={() => setLasso(!lasso)}
+    >
+      <Lasso />
+      Lasso
+    </button>
+  );
   const question = session.question;
   const state = { ready: "Prêt à ouvrir", open: "Collecte ouverte", closed: "Collecte clôturée" }[
     session.status
   ];
   const launch = () => void command({ type: "status", open: true });
   return (
-    <main className="collect-host live-theme" style={variables(session.theme)}>
+    <main
+      className="collect-host live-theme"
+      style={{ ...variables(session.theme), ...clientPaints(session.theme) }}
+    >
       <header className="host-bar">
         <a
           className="host-icon"
@@ -173,6 +285,16 @@ export function Projection({ id }: { id: string }) {
         </a>
         <Brand client={session.client} title={session.title} />
         <div className="host-tools">
+          {availableUndo && (
+            <button
+              className="host-icon board-undo"
+              aria-label="Annuler"
+              title={"Annuler " + availableUndo + " (⌘/Ctrl Z)"}
+              onClick={() => apply({ kind: "undo" })}
+            >
+              <Undo2 />
+            </button>
+          )}
           <button
             className="host-icon"
             aria-label={effects.options.enabled ? "Couper le son" : "Activer le son"}
@@ -220,8 +342,15 @@ export function Projection({ id }: { id: string }) {
       </header>
       <div className="host-meta">
         <h1>
-          {active.length} pop{active.length === 1 ? "" : "s"}
+          {groups.length
+            ? groups.length + " groupe" + (groups.length > 1 ? "s" : "")
+            : active.length + " pop" + (active.length === 1 ? "" : "s")}
         </h1>
+        {groups.length > 0 && (
+          <span className="group-count">
+            {owner.size} sur {active.length} pops
+          </span>
+        )}
         <span className="people">
           <UsersRound />
           {session.participants}
@@ -237,26 +366,40 @@ export function Projection({ id }: { id: string }) {
           </button>
         )}
         {session.minutes > 0 && <TimerControls session={session} command={command} offset={offset} />}
-        {near.controls}
+        {groups.length > 0 && (
+          <button className="live-btn group-filter" aria-pressed={onlyGroups} onClick={toggleGroups}>
+            {onlyGroups ? (
+              <>
+                <Eye />
+                Tous les pops
+              </>
+            ) : (
+              <>
+                <LayoutGrid />
+                Groupes seuls
+              </>
+            )}
+          </button>
+        )}
+        {!onlyGroups && near.controls}
       </div>
       <Connection offline={offline} />
       <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
         {active.length ? (
           <Constellation
+            groups={groups}
+            freeze={(state) => setHeld(state ? session : undefined)}
+            finishLasso={() => setLasso(false)}
+            lasso={lasso}
+            apply={apply}
+            openGroup={open}
             animate={effects.options.animate}
             theme={session.theme}
-            pops={projection?.pops ?? active}
+            pops={displayed}
             projection={projection}
             inspect={near.inspect}
             selected={selected}
             select={select}
-            command={async (cmd) => {
-              if (projection && cmd.type === "position") {
-                near.move(cmd.id, cmd.x, cmd.y);
-                return true;
-              }
-              return command(cmd);
-            }}
             edit={open}
           />
         ) : (
@@ -304,7 +447,7 @@ export function Projection({ id }: { id: string }) {
             )}
           </div>
         )}
-        <Arrival pops={session.pops} options={effects.options} offline={offline} />
+        <Arrival pops={snapshot?.pops ?? session.pops} options={effects.options} offline={offline} />
         {(error || effects.soundError) && !panel && (
           <button className="host-error" role="alert" onClick={() => setError("")}>
             {error || effects.soundError}
@@ -321,6 +464,25 @@ export function Projection({ id }: { id: string }) {
                 ? " · " + (ids.length - detail) + " en mot-clé, " + detail + " en détail"
                 : ""}
             </strong>
+            {ids.length >= 2 && (
+              <button
+                className="make-group"
+                onClick={() => apply({ kind: "group", ids: selection.map((p) => p.id) })}
+              >
+                <GroupIcon />
+                Regrouper
+              </button>
+            )}
+            <button onClick={() => open("move")}>
+              <Move />
+              Déplacer
+            </button>
+            {ids.length === 2 && !linked && (
+              <button onClick={() => apply({ kind: "link", ids: [selection[0]!.id, selection[1]!.id] })}>
+                <Link2 />
+                Relier
+              </button>
+            )}
             <button aria-pressed={!detail} onClick={() => level(false)}>
               <WholeWord />
               Mot-clé
@@ -329,7 +491,7 @@ export function Projection({ id }: { id: string }) {
               <List />
               Détail
             </button>
-            {ids.length === 1 && projection && (
+            {ids.length === 1 && projection && !owner.has(ids[0]!) && (
               <button onClick={() => open("nearby")}>
                 <Orbit />
                 Idées proches
@@ -347,6 +509,7 @@ export function Projection({ id }: { id: string }) {
                 Modifier
               </button>
             )}
+            {lassoButton}
             {ids.length < active.length && (
               <button onClick={all}>
                 <CheckCheck />
@@ -372,6 +535,7 @@ export function Projection({ id }: { id: string }) {
                 Ajouter un pop
               </button>
             )}
+            {lassoButton}
             {active.length > 0 && (
               <button onClick={all}>
                 <CheckCheck />
@@ -420,6 +584,9 @@ export function Projection({ id }: { id: string }) {
         )}
       </footer>
       {near.dialog}
+      {openedGroup && <GroupDetail {...groupProps} group={openedGroup} select={select} />}
+      {panel === "move" && <MoveDialog {...groupProps} />}
+
       {panel === "nearby" && first && projection && (
         <Nearby
           seed={first}

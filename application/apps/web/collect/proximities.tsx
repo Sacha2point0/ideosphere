@@ -12,6 +12,7 @@ import { providers, type Bootstrap, type Route } from "../../../packages/contrac
 import type { HostSession, Pop } from "../../../packages/contracts/collect";
 import { vocabulary, type Proximity } from "../../../packages/contracts/proximity";
 import { api } from "../api";
+import type { Move } from "../../../packages/contracts/groups";
 import { Dialog, message, read, remember } from "./shared";
 import "./proximity.css";
 
@@ -19,6 +20,7 @@ type View = Proximity & {
   generation: number;
   versions: Record<string, number>;
   positions: Record<string, NonNullable<Pop["position"]>>;
+  previous?: { version: number; positions: View["positions"] }[];
   method: string;
   context: number;
 };
@@ -138,8 +140,24 @@ export function useProximities(
       busy(false);
     }
   }
-  function move(popId: string, x: number, y: number) {
-    setView((prev) => prev && { ...prev, positions: { ...prev.positions, [popId]: { x, y } } });
+  const version = session?.board?.version ?? 0;
+  const canUndo = view?.previous?.at(-1)?.version === version;
+  function move(moves: Move[]) {
+    setView((prev) => {
+      if (!prev) return prev;
+      const positions = { ...prev.positions };
+      for (const { id, x, y } of moves) positions[id] = { x, y };
+      const previous = [...(prev.previous ?? []), { version, positions: prev.positions }].slice(-30);
+      return { ...prev, positions, previous };
+    });
+  }
+  function undoMove() {
+    setView((prev) => {
+      const last = prev?.previous?.at(-1);
+      return prev && last && last.version === version
+        ? { ...prev, positions: last.positions, previous: prev.previous!.slice(0, -1) }
+        : prev;
+    });
   }
   const peers = focus && projection ? projection.neighbors[focus]?.slice(0, 3) : undefined;
   const find = (id: string) => active.find((p) => p.id === id);
@@ -203,7 +221,7 @@ export function useProximities(
       </button>
     </Dialog>
   );
-  return { projection, controls, dialog, move, inspect, hint };
+  return { projection, controls, dialog, move, inspect, hint, undoMove, canUndo };
 }
 
 function Reading({ pop }: { pop: Pop }) {

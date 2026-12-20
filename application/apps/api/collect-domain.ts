@@ -8,6 +8,7 @@ import {
   type Fields,
 } from "../../packages/contracts/collect";
 import type { Profile } from "../../packages/contracts";
+import { blankBoard, changeBoard, forgetMember, type StoredBoard } from "./groups";
 
 type StoredPop = Pop & {
   authorId: string;
@@ -18,6 +19,7 @@ export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   created: number;
   profileRevision: number;
   pops: StoredPop[];
+  board?: StoredBoard;
 };
 export type Actor = { id: string; name: string };
 export function initialSession(profile: Profile, fields: Fields, open: boolean): SessionData {
@@ -52,6 +54,9 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
   const clock = data.timer;
   const left = remaining(clock, now);
   switch (cmd.type) {
+    case "structure":
+      changeBoard((data.board ??= blankBoard()), data.pops, cmd.version, cmd.action, cmd.confirmed);
+      return;
     case "status":
       data.status = cmd.open ? "open" : "closed";
       if (!cmd.open) data.timer = { remaining: left, until: null };
@@ -119,12 +124,17 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
       const pop = data.pops.find((p) => p.id === cmd.id);
       if (!pop) throw new NotFoundException("Pop introuvable.");
       if (cmd.type === "remove") {
+        if (cmd.deleted && !pop.deleted && data.board) forgetMember(data.board, pop.id);
         pop.deleted = cmd.deleted;
         return;
       }
       if (pop.deleted) throw new ConflictException("Ce pop a été retiré.");
       if (cmd.type === "position") {
-        pop.position = { x: cmd.x, y: cmd.y };
+        const board = (data.board ??= blankBoard());
+        changeBoard(board, data.pops, board.version, {
+          kind: "move",
+          positions: [{ id: pop.id, x: cmd.x, y: cmd.y }],
+        });
         return;
       }
       if (pop.version !== cmd.version) throw new ConflictException("Ce pop a changé. Rouvrez sa fiche.");
