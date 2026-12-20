@@ -1,0 +1,219 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { makeApp } = require("../dist/apps/api/main");
+const { guestPath } = require("../dist/apps/api/live");
+const { Store } = require("../dist/apps/api/store");
+const { AIRouter } = require("../dist/packages/ai");
+const { outdated } = require("../dist/packages/contracts/themes");
+
+test("La validité d’un thème suit les phrases et les membres, indépendamment de la présentation", () => {
+  const sources = [
+    { id: "A", text: "Mon idée" },
+    { id: "B", text: "Une autre" },
+  ];
+  const byId = new Map(sources.map((s) => [s.id, { ...s, keyword: "Changé", detail: true }]));
+  const check = (...ids) => outdated({ sources }, { ids }, byId);
+  assert(!check("B", "A"));
+  assert(check("A"));
+  assert(check("A", "B", "C"));
+  assert(check("A", "C"));
+  byId.get("A").text = "Précision";
+  assert(check("B", "A"));
+});
+
+test("Création, correction, concurrence et archivage d’un thème", { timeout: 30000 }, async (t) => {
+  delete process.env.DATABASE_URL;
+  process.env.NODE_ENV = "test";
+  process.env.PGLITE_DIR = "memory://";
+  const app = await makeApp();
+  t.after(() => app.close());
+  await app.listen(0, "127.0.0.1");
+  const base = await app.getUrl();
+  async function call(path, body, expected = body ? 201 : 200) {
+    const response = await fetch(
+      base + "/api/" + path,
+      body
+        ? {
+            method: "POST",
+            headers: { origin: base, "content-type": "application/json" },
+            body: JSON.stringify(body),
+          }
+        : {},
+    );
+    const data = await response.json();
+    assert.equal(response.status, expected, JSON.stringify(data).slice(0, 200));
+    return data;
+  }
+  const store = app.get(Store),
+    ai = app.get(AIRouter);
+  const [initial] = await store.list();
+  const { id } = await call("workshops", {
+    profileId: initial.id,
+    title: "Les pauses",
+    question: "Comment accueillir les cyclistes ?",
+    open: true,
+    minutes: 0,
+  });
+  const path = "workshops/" + id,
+    endpoint = path + "/themes";
+  const command = (cmd, status) => call(path + "/commands", cmd, status);
+  const write = async (text, keyword) =>
+    (await command({ type: "write", text, keyword, requestId: randomUUID().replaceAll("-", "") })).id;
+  const a = await write("Texte avant correction", "Stationnement");
+  const b = await write("Installer un abri.", "Pluie");
+  const c = await write("Un autre sujet", "Autre");
+  await command({ type: "edit", id: a, version: 1, text: "Installer des arceaux.", keyword: "Vélos" });
+  await command({ type: "structure", action: { kind: "group", ids: [a, b] }, version: 0 });
+  const start = await call(path);
+  const request = {
+    group: 1,
+    version: 0,
+    title: start.title,
+    question: start.question,
+    members: { [a]: 2, [b]: 1 },
+  };
+  const calls = [];
+  let result = {
+    title: "Venir à vélo",
+    bullets: [{ text: "Stationner à l’abri", ids: [1, 2] }],
+    prose: "Le groupe propose un stationnement couvert.",
+  };
+  let during = async () => {};
+  ai.run = async (settings, task, input, profileId) => {
+    calls.push({ task, input, profileId });
+    await during();
+    return JSON.stringify(result);
+  };
+  const model = { ...request, method: "model", profileRevision: initial.revision, confirmRemote: false };
+  let first, second, third;
+  await t.test("Le brouillon est explicite et ne nécessite aucun modèle", async () => {
+    assert.deepEqual(start.themes, {});
+    assert(!guestPath("POST", "/api/" + endpoint, start.code));
+    await call(endpoint, model, 400);
+    await call(endpoint, { ...request, method: "draft", members: { [b]: 1 } }, 409);
+    await call(endpoint, { ...request, method: "draft", question: "Ancienne question" }, 409);
+    first = await call(endpoint, { ...request, method: "draft" });
+    assert.equal(first.title, "Vélos · Pluie");
+    assert.deepEqual(first.sources, [
+      { id: a, text: "Installer des arceaux." },
+      { id: b, text: "Installer un abri." },
+    ]);
+    assert.deepEqual(
+      first.bullets.map((b) => b.ids),
+      [[a], [b]],
+    );
+    assert.equal(calls.length, 0);
+    assert.equal((await call("participate/" + start.code)).themes, undefined);
+    assert.equal((await call(path)).revision, start.revision + 1);
+  });
+  await t.test(
+    "Le modèle ne reçoit que les phrases du groupe et leur contexte après accord",
+    async () => {
+      model.version = 1;
+      const options = initial.ai;
+      options.localOnly = false;
+      options.routes.summarize_group = { provider: "anthropic", model: "simulated" };
+      const profile = await store.save(initial.id, initial.revision, {
+        name: initial.name,
+        theme: initial.theme,
+        ai: options,
+      });
+      await call(endpoint, model, 409);
+      model.profileRevision = profile.revision;
+      await call(endpoint, model, 400);
+      model.confirmRemote = true;
+      await call(endpoint, { ...model, provider: "local" }, 400);
+      assert.equal(calls.length, 0);
+      second = await call(endpoint, model);
+      assert.equal(calls.length, 1);
+      assert.equal(calls[0].task, "summarize_group");
+      assert.equal(calls[0].profileId, initial.id);
+      assert.deepEqual(JSON.parse(calls[0].input.text), {
+        title: start.title,
+        question: start.question,
+        contributions: [
+          { id: 1, text: "Installer des arceaux." },
+          { id: 2, text: "Installer un abri." },
+        ],
+      });
+      assert.deepEqual(second.bullets[0].ids, [a, b]);
+      assert.equal(second.version, 2);
+      assert.deepEqual(second.sources, first.sources);
+      await call(endpoint, model, 409);
+      assert.equal(calls.length, 1);
+    },
+  );
+  await t.test("Une référence absente ou étrangère ne remplace jamais le thème courant", async () => {
+    model.version = 2;
+    for (const ids of [[0], [1, 3], [], [1.2]]) {
+      result.bullets[0].ids = ids;
+      await call(endpoint, model, 502);
+    }
+    result.bullets[0].ids = [1, 2];
+    const content = {
+      title: "À vélo",
+      symbol: 6,
+      bullets: [{ text: "Les arceaux", ids: [c] }],
+      prose: "Texte corrigé.",
+    };
+    const edit = { method: "edit", version: 2, group: 1, content };
+    await call(endpoint, edit, 400);
+    content.bullets[0].ids = [a, a];
+    await call(endpoint, edit, 400);
+    content.bullets[0].ids = [a];
+    during = async () => {
+      third = await call(endpoint, edit);
+    };
+    await call(endpoint, model, 409);
+    assert.equal(third.method, "edit");
+    assert.equal(third.symbol, 6);
+    assert.equal(third.version, 3);
+    await call(endpoint, edit, 409);
+    assert.deepEqual((await call(path)).themes[1], [first, second, third]);
+  });
+  await t.test(
+    "Une correction de pop pendant le calcul ne bloque pas la collecte et invalide le résultat",
+    async () => {
+      model.version = 3;
+      during = async () => {
+        await command({
+          type: "edit",
+          id: a,
+          version: 2,
+          text: "À côté de la cantine.",
+          keyword: "Vélos",
+        });
+      };
+      await call(endpoint, model, 409);
+      const fresh = await call(path);
+      assert.equal(fresh.themes[1].length, 3);
+      assert.equal(fresh.themes[1][2].sources[0].text, "Installer des arceaux.");
+      assert.equal(fresh.pops.find((p) => p.id === a).source, "Texte avant correction");
+      assert(outdated(third, fresh.board.groups[0], new Map(fresh.pops.map((p) => [p.id, p]))));
+    },
+  );
+  await t.test("Dissoudre puis annuler retrouve les versions et les sources intactes", async () => {
+    const dissolve = { type: "structure", version: 1, action: { kind: "dissolve", target: 1 } };
+    const warning = await command(dissolve, 409);
+    assert.equal(warning.code, "archive_themes");
+    assert.deepEqual(warning.archive, [1]);
+    await command({ ...dissolve, archive: [2] }, 409);
+    assert.equal((await call(path)).board.groups.length, 1);
+    await command({ ...dissolve, archive: [1] });
+    const archived = await call(path);
+    assert.deepEqual(archived.board.groups, []);
+    assert.deepEqual(archived.themes[1], [first, second, third]);
+    await command({ type: "structure", version: archived.board.version, action: { kind: "undo" } });
+    const restored = await call(path);
+    assert.deepEqual(restored.board.groups, start.board.groups);
+    assert.deepEqual(restored.themes, archived.themes);
+    const remove = { type: "remove", id: b, deleted: true };
+    assert.equal((await command(remove, 409)).code, "archive_themes");
+    await command({ ...remove, archive: [1] });
+    const end = await call(path);
+    assert.equal(end.board.groups.length, 0);
+    assert.deepEqual(end.themes[1], archived.themes[1]);
+    assert(!("themes" in (await call("participate/" + start.code))));
+  });
+});

@@ -8,6 +8,7 @@ import {
   type Fields,
 } from "../../packages/contracts/collect";
 import type { Profile } from "../../packages/contracts";
+import type { Themes } from "../../packages/contracts/themes";
 import { blankBoard, changeBoard, forgetMember, type StoredBoard } from "./groups";
 
 type StoredPop = Pop & {
@@ -20,6 +21,7 @@ export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   profileRevision: number;
   pops: StoredPop[];
   board?: StoredBoard;
+  themes?: Themes;
 };
 export type Actor = { id: string; name: string };
 export function initialSession(profile: Profile, fields: Fields, open: boolean): SessionData {

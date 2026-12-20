@@ -188,7 +188,10 @@ export function Dialog({
       className={"collect-dialog" + (wide ? " roomy" : "")}
       aria-label={title}
       ref={ref}
-      onCancel={close}
+      onCancel={(event) => {
+        event.preventDefault();
+        close();
+      }}
     >
       <div className="line">
         <h2>{title}</h2>

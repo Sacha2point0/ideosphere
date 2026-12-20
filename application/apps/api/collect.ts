@@ -32,6 +32,8 @@ import { vectorProximity } from "../../packages/contracts/proximity";
 import { hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
 import { suggestionRequest, suggestGroups } from "./group-suggestions";
+import { themeRequest } from "../../packages/contracts/themes";
+import { makeTheme, themeBasis } from "./themes";
 
 type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
 function check<T>(schema: z.ZodType<T>, body: unknown) {
@@ -72,6 +74,33 @@ export class CollectController {
   // also protects against a stale snapshot written by a different process.
   private pending = new Map<string, Promise<void>>();
   private async change(id: string, cmd: Command, actor: Actor) {
+    return this.persist(id, ["timer", "status", "configure"].includes(cmd.type), (row) => {
+      const { data } = row;
+      const before = (data.board?.groups ?? []).filter((g) => data.themes?.[g.number]?.length);
+      const result = apply(data, cmd, actor);
+      if (before.length && (cmd.type === "structure" || cmd.type === "remove")) {
+        const archived = before
+          .filter((g) => !data.board?.groups.some((now) => now.number === g.number))
+          .map((g) => g.number);
+        if (archived.some((n) => !cmd.archive?.includes(n)))
+          throw new ConflictException({
+            code: "archive_themes",
+            archive: archived,
+            message:
+              "Cette action archivera " +
+              (archived.length === 1 ? "le thème du groupe " : "les thèmes des groupes ") +
+              archived.join(", ") +
+              ". Continuer ?",
+          });
+      }
+      return result;
+    });
+  }
+  private async persist(
+    id: string,
+    everyone: boolean,
+    modify: (row: Row) => ReturnType<typeof apply> | Promise<ReturnType<typeof apply>>,
+  ) {
     const previous = this.pending.get(id) ?? Promise.resolve();
     let done!: () => void;
     const slot = new Promise<void>((resolve) => {
@@ -82,14 +111,14 @@ export class CollectController {
     try {
       for (let attempt = 0; attempt < 5; attempt++) {
         const row = await this.find(id);
-        const receipt = apply(row.data, cmd, actor);
+        const receipt = await modify(row);
         if (receipt?.duplicate) return receipt;
         const saved = await this.store.query(
           "UPDATE collect_sessions SET data=$1, revision=revision+1 WHERE id=$2 AND revision=$3 RETURNING revision",
           [JSON.stringify(row.data), id, row.revision],
         );
         if (saved.length) {
-          this.live.notify(id, row.code, ["timer", "status", "configure"].includes(cmd.type));
+          this.live.notify(id, row.code, everyone);
           return receipt ?? { ok: true };
         }
       }
@@ -144,6 +173,7 @@ export class CollectController {
     return {
       ...participantView(row),
       board: hostBoard(row.data.board),
+      themes: row.data.themes ?? {},
       pops,
       id,
       profileId: row.profile_id,
@@ -243,6 +273,24 @@ export class CollectController {
     )
       throw stale();
     return proposals;
+  }
+  @Post("workshops/:id/themes")
+  async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(themeRequest, body);
+    const row = await this.find(id);
+    const profile = request.method === "model" ? await this.store.get(row.profile_id) : undefined;
+    // Inference runs outside the write queue. Recheck the relevant snapshot
+    // under the lock without ever repeating a model call on a database retry.
+    const result = await makeTheme(row.data, request, this.ai, profile);
+    await this.persist(id, false, async (current) => {
+      if (profile && (await this.store.get(current.profile_id))?.revision !== profile.revision)
+        throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
+      themeBasis(current.data, request);
+      const themes = (current.data.themes ??= {});
+      (themes[request.group] ??= []).push(result);
+      return undefined;
+    });
+    return result;
   }
   @Post("workshops/:id/share")
   async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {

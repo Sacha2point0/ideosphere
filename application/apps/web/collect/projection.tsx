@@ -28,6 +28,7 @@ import {
   Eye,
   LayoutGrid,
   Network,
+  Layers,
   SquareSplitHorizontal,
 } from "lucide-react";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
@@ -48,6 +49,7 @@ import {
 } from "../../../packages/contracts/groups";
 import { GroupDetail, MoveDialog, clientPaints } from "./bento";
 import { GroupSuggestions } from "./group-suggestions";
+import { Themes } from "./themes";
 
 type Panel =
   "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | "suggest" | number | Pop;
@@ -57,6 +59,7 @@ export function Projection({ id }: { id: string }) {
   const [selected, select] = useState(new Set<string>());
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>();
+  const [themes, setThemes] = useState<{ group?: number }>();
   const [fullscreen, expand] = useState(!!document.fullscreenElement);
   const [showAll, setShowAll] = useState(false);
   const effects = useEffects();
@@ -100,7 +103,13 @@ export function Projection({ id }: { id: string }) {
     async (cmd: Command) => {
       try {
         setError("");
-        await api(path + "/commands", "POST", cmd);
+        try {
+          await api(path + "/commands", "POST", cmd);
+        } catch (e) {
+          if (!(e instanceof Error && "archive" in e && Array.isArray(e.archive))) throw e;
+          if (!confirm(e.message)) return false;
+          await api(path + "/commands", "POST", { ...cmd, archive: e.archive });
+        }
         if (cmd.type === "remove") {
           setUndo(cmd.deleted ? cmd.id : undefined);
           select(new Set());
@@ -204,6 +213,7 @@ export function Projection({ id }: { id: string }) {
     function key(e: KeyboardEvent) {
       if (
         e.defaultPrevented ||
+        themes ||
         panel ||
         held ||
         near.dialog ||
@@ -247,6 +257,17 @@ export function Projection({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", key);
   });
   if (!session) return <Waiting error={failure} retry={reload} />;
+  if (themes)
+    return (
+      <Themes
+        session={session}
+        initialGroup={themes.group}
+        back={() => setThemes(undefined)}
+        reload={reload}
+        offline={offline}
+        animate={effects.options.animate}
+      />
+    );
   const isOpen = session.status === "open",
     removed = session.pops.filter((p) => p.deleted);
   const restorable = removed.find((p) => p.id === undo) ?? removed.at(-1);
@@ -287,6 +308,12 @@ export function Projection({ id }: { id: string }) {
           <ArrowLeft />
         </a>
         <Brand client={session.client} title={session.title} />
+        {(groups.length > 0 || Object.keys(session.themes ?? {}).length > 0) && (
+          <button className="live-btn themes-entry" onClick={() => setThemes({})}>
+            <Layers />
+            Thèmes
+          </button>
+        )}
         <div className="host-tools">
           {availableUndo && (
             <button
@@ -597,7 +624,18 @@ export function Projection({ id }: { id: string }) {
       {panel === "suggest" && (
         <GroupSuggestions session={session} apply={apply} close={close} error={error} />
       )}
-      {openedGroup && <GroupDetail {...groupProps} group={openedGroup} select={select} />}
+      {openedGroup && (
+        <GroupDetail
+          {...groupProps}
+          group={openedGroup}
+          select={select}
+          hasTheme={!!session.themes?.[openedGroup.number]?.length}
+          openTheme={() => {
+            close();
+            setThemes({ group: openedGroup.number });
+          }}
+        />
+      )}
       {panel === "move" && <MoveDialog {...groupProps} />}
 
       {panel === "nearby" && first && projection && (

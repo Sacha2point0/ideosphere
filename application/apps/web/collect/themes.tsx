@@ -1,0 +1,423 @@
+import { useState, useRef, useEffect, useLayoutEffect } from "react";
+import {
+  Archive,
+  ArrowLeft,
+  BookOpen,
+  ChevronDown,
+  History,
+  Layers,
+  List,
+  Minus,
+  Network,
+  Pencil,
+  Plus,
+  Quote,
+  RefreshCw,
+  Scan,
+  Sparkles,
+} from "lucide-react";
+import { variables } from "../preview";
+import { type HostSession } from "../../../packages/contracts/collect";
+import { outdated, type ThemeVersion } from "../../../packages/contracts/themes";
+import { Brand, Connection, Dialog } from "./shared";
+import { clientPaints, tileColor } from "./bento";
+import { emblems } from "./emblems";
+import { Generate, Editor, Past, Sources, type Topic } from "./theme-dialogs";
+import { Deck } from "./theme-deck";
+import "./themes.css";
+
+type Modal =
+  | { kind: "generate" | "history"; number?: number }
+  | { kind: "edit" | "read"; topic: Topic }
+  | { kind: "sources"; version: ThemeVersion; bullet?: number; history?: { number?: number } };
+type Props = {
+  session: HostSession;
+  initialGroup?: number;
+  back: () => void;
+  reload: () => void;
+  offline: boolean;
+  animate: boolean;
+};
+type View = "Cartes" | "Classique" | "Carte mentale";
+const views = [
+  ["Cartes", Layers],
+  ["Classique", List],
+  ["Carte mentale", Network],
+] as const;
+function toggled(values: Set<number>, n: number) {
+  const result = new Set(values);
+  if (result.has(n)) result.delete(n);
+  else result.add(n);
+  return result;
+}
+export function Themes({ session, initialGroup, back, reload, offline, animate }: Props) {
+  const groups = session.board.groups;
+  const documents = session.themes ?? {};
+  const byId = new Map(session.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
+  const [view, setView] = useState<View>("Cartes");
+  const [order, reorder] = useState<number[]>([]);
+  const [active, focus] = useState(
+    initialGroup && documents[initialGroup]?.length ? initialGroup : undefined,
+  );
+  const [modal, open] = useState<Modal | undefined>(
+    initialGroup && !documents[initialGroup]?.length
+      ? { kind: "generate", number: initialGroup }
+      : undefined,
+  );
+  const [faces, turn] = useState(new Set<number>());
+  const [folded, fold] = useState(new Set<number>());
+  const [zoom, scale] = useState(1);
+  const mapRef = useRef<HTMLDivElement>(null);
+  const [mapWidth, measure] = useState(1000);
+  const mapDrag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const topics = groups.flatMap((g) => {
+    const t = documents[g.number]?.at(-1);
+    return t ? [{ ...t, stale: outdated(t, g, byId) }] : [];
+  });
+  const rank = new Map(order.map((n, i) => [n, i]));
+  const ordered = [...topics].sort(
+    (a, b) => (rank.get(a.group) ?? Infinity) - (rank.get(b.group) ?? Infinity),
+  );
+  const onDeck = view === "Cartes" && ordered.some((t) => t.group === active);
+  const archives = Object.keys(documents).filter((k) => !groups.some((g) => g.number === Number(k)));
+  const missing = groups.length - topics.length;
+  const close = () => open(undefined);
+  const sources = (t: ThemeVersion, bullet?: number) => open({ kind: "sources", version: t, bullet });
+  const generate = (number?: number) => open({ kind: "generate", number });
+  const tools = (t: Topic, read = false) => (
+    <div className="theme-actions">
+      {t.stale && (
+        <button className="theme-stale" onClick={() => generate(t.group)}>
+          <RefreshCw />À actualiser
+        </button>
+      )}
+      {read && (
+        <button
+          aria-label={"Version rédigée · " + t.title}
+          title="Version rédigée"
+          onClick={() => open({ kind: "read", topic: t })}
+        >
+          <BookOpen />
+        </button>
+      )}
+      <button aria-label={"Sources · " + t.title} title="Sources" onClick={() => sources(t)}>
+        <Quote />
+        {!read && <span>Sources</span>}
+      </button>
+      <button
+        aria-label={"Modifier · " + t.title}
+        title="Modifier"
+        onClick={() => open({ kind: "edit", topic: t })}
+      >
+        <Pencil />
+        {!read && <span>Modifier</span>}
+      </button>
+      <button
+        aria-label={"Historique · " + t.title}
+        title="Historique"
+        onClick={() => open({ kind: "history", number: t.group })}
+      >
+        <History />
+      </button>
+      {!t.stale && (
+        <button
+          aria-label={"Actualiser · " + t.title}
+          title="Actualiser la synthèse"
+          onClick={() => generate(t.group)}
+        >
+          <RefreshCw />
+        </button>
+      )}
+    </div>
+  );
+  const swap = (from: number, to: number) => {
+    const next = ordered.map((t) => t.group);
+    const i = next.indexOf(from),
+      j = next.indexOf(to);
+    if (i < 0 || j < 0) return;
+    next[i] = to;
+    next[j] = from;
+    reorder(next);
+  };
+  const center = () => {
+    const el = mapRef.current;
+    if (el) {
+      el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+      el.scrollTop = el.querySelector(".narrow") ? 0 : (el.scrollHeight - el.clientHeight) / 2;
+    }
+  };
+  useLayoutEffect(() => {
+    const el = mapRef.current;
+    if (!el) return;
+    const ro = new ResizeObserver(() => measure(el.clientWidth));
+    ro.observe(el);
+    measure(el.clientWidth);
+    return () => ro.disconnect();
+  }, [view, !!topics.length]);
+  useLayoutEffect(() => {
+    center();
+  }, [zoom, mapWidth, view, !!topics.length]);
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (e.key === "Escape" && !modal && !onDeck && !document.querySelector("dialog[open]")) back();
+    };
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  }, [modal, onDeck, back]);
+  const node = (t: Topic, tree = false) => (
+    <article key={t.group} className={tree ? "branch" : "classic-row"} style={tileColor(t.group)}>
+      <div className="topic-head">
+        <button
+          className="topic-title"
+          aria-expanded={!folded.has(t.group)}
+          onClick={() => fold(toggled(folded, t.group))}
+        >
+          <span className="theme-mini">{emblems[t.symbol]}</span>
+          <span>{t.title}</span>
+          <ChevronDown />
+        </button>
+        {tools(t, true)}
+      </div>
+      {!folded.has(t.group) && (
+        <ul>
+          {t.bullets.map((b, i) => (
+            <li key={i}>
+              <button onClick={() => sources(t, i)}>{b.text}</button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </article>
+  );
+  const root = session.question || session.title;
+  const narrow = mapWidth < 820 || topics.length < 2;
+  return (
+    <main
+      className="collect-host live-theme themes-view"
+      data-animate={animate}
+      style={{ ...variables(session.theme), ...clientPaints(session.theme) }}
+    >
+      <header className="host-bar">
+        <button className="live-btn return-board" onClick={back}>
+          <ArrowLeft />
+          Constellation
+        </button>
+        <Brand client={session.client} title={session.title} />
+        <div className="host-tools">
+          {archives.length > 0 && (
+            <button
+              className="host-icon"
+              title="Thèmes archivés"
+              aria-label="Thèmes archivés"
+              onClick={() => open({ kind: "history" })}
+            >
+              <Archive />
+            </button>
+          )}
+          {topics.length > 0 && (
+            <button className="live-btn solid" onClick={() => generate()}>
+              <Sparkles />
+              Synthétiser{missing > 0 ? " · " + missing : ""}
+            </button>
+          )}
+        </div>
+      </header>
+      <div className="theme-toolbar">
+        <h1>
+          {topics.length > 0 ? topics.length + " " : ""}
+          {topics.length === 1 ? "Thème" : "Thèmes"}
+        </h1>
+        {topics.length > 0 && (
+          <nav aria-label="Vues des thèmes">
+            {views.map(([name, Icon]) => (
+              <button key={name} aria-pressed={name === view} onClick={() => setView(name)}>
+                <Icon />
+                {name}
+              </button>
+            ))}
+          </nav>
+        )}
+        {view === "Carte mentale" && !!topics.length && (
+          <div className="map-zoom">
+            <button
+              className="host-icon"
+              aria-label="Réduire"
+              disabled={zoom <= 0.6}
+              onClick={() => scale(Math.max(0.6, zoom - 0.2))}
+            >
+              <Minus />
+            </button>
+            <button
+              className="host-icon"
+              aria-label="Recentrer"
+              onClick={() => {
+                scale(1);
+                center();
+              }}
+            >
+              <Scan />
+            </button>
+            <button
+              className="host-icon"
+              aria-label="Agrandir"
+              disabled={zoom >= 1.8}
+              onClick={() => scale(Math.min(1.8, zoom + 0.2))}
+            >
+              <Plus />
+            </button>
+          </div>
+        )}
+      </div>
+      <Connection offline={offline} />
+      {!topics.length ? (
+        <div className="theme-empty">
+          <div className="theme-sample" aria-hidden="true">
+            {[1, 2, 3].map((n, i) => (
+              <span key={n} style={tileColor(n)}>
+                {emblems[[1, 0, 6][i]!]}
+              </span>
+            ))}
+          </div>
+          <h2>
+            {groups.length
+              ? groups.length +
+                (groups.length === 1 ? " groupe à synthétiser" : " groupes à synthétiser")
+              : "Aucun groupe actif"}
+          </h2>
+          <p>
+            {groups.length
+              ? "Chaque groupe peut devenir une carte avec ses idées clés, sa synthèse et ses sources."
+              : "Retournez à la constellation pour regrouper des pops."}
+          </p>
+          <button className="live-btn solid" onClick={() => (groups.length ? generate() : back)}>
+            {groups.length ? (
+              <>
+                <Sparkles />
+                Synthétiser
+              </>
+            ) : (
+              "Retour à la constellation"
+            )}
+          </button>
+        </div>
+      ) : view === "Cartes" ? (
+        <Deck
+          topics={ordered}
+          active={active}
+          focus={focus}
+          swap={swap}
+          faces={faces}
+          flip={(n) => turn(toggled(faces, n))}
+          sources={sources}
+          tools={tools}
+          blocked={!!modal}
+        />
+      ) : view === "Classique" ? (
+        <div className="theme-list">
+          <section>{topics.map((t) => node(t))}</section>
+        </div>
+      ) : (
+        <div
+          className="mind-scroll"
+          ref={mapRef}
+          onPointerDown={(e) => {
+            if (e.button !== 0 || (e.target as Element).closest("button")) return;
+            mapDrag.current = {
+              x: e.clientX,
+              y: e.clientY,
+              left: e.currentTarget.scrollLeft,
+              top: e.currentTarget.scrollTop,
+            };
+            e.currentTarget.setPointerCapture(e.pointerId);
+          }}
+          onPointerMove={(e) => {
+            const drag = mapDrag.current;
+            if (drag) {
+              e.currentTarget.scrollLeft = drag.left + drag.x - e.clientX;
+              e.currentTarget.scrollTop = drag.top + drag.y - e.clientY;
+            }
+          }}
+          onPointerUp={() => (mapDrag.current = null)}
+          onPointerCancel={() => (mapDrag.current = null)}
+        >
+          <div
+            className={"mind-tree" + (narrow ? " narrow" : "")}
+            style={{
+              zoom,
+              width: narrow ? Math.max(284, mapWidth - 24) : Math.max(1000, mapWidth - 24),
+            }}
+          >
+            <h2>{root}</h2>
+            {(narrow
+              ? [topics]
+              : [topics.filter((_, i) => !(i % 2)), topics.filter((_, i) => i % 2)]
+            ).map((branch, i) => (
+              <section key={i}>{branch.map((t) => node(t, true))}</section>
+            ))}
+          </div>
+        </div>
+      )}
+      {!!topics.length && !onDeck && (
+        <div className="theme-bottom">
+          <span>{topics.reduce((s, t) => s + t.sources.length, 0)} pops sources</span>
+          {view === "Cartes" ? (
+            <span>Ouvrir une carte pour la lire · Glisser pour échanger deux cartes</span>
+          ) : (
+            <button
+              className="live-btn"
+              onClick={() => fold(folded.size ? new Set() : new Set(topics.map((t) => t.group)))}
+            >
+              {folded.size ? "Tout déplier" : "Tout replier"}
+            </button>
+          )}
+        </div>
+      )}
+      {modal?.kind === "generate" && (
+        <Generate
+          session={session}
+          only={modal.number}
+          reload={reload}
+          close={close}
+          created={(ids) => {
+            close();
+            reload();
+            setView("Cartes");
+            focus(ids.length === 1 ? ids[0] : undefined);
+            turn(new Set());
+          }}
+        />
+      )}
+      {modal?.kind === "edit" && (
+        <Editor session={session} topic={modal.topic} close={close} reload={reload} />
+      )}
+      {modal?.kind === "sources" && (
+        <Sources
+          session={session}
+          version={modal.version}
+          bullet={modal.bullet}
+          close={() => (modal.history ? open({ kind: "history", ...modal.history }) : close())}
+        />
+      )}
+      {modal?.kind === "history" && (
+        <Past
+          session={session}
+          number={modal.number}
+          close={close}
+          sources={(version) => open({ kind: "sources", version, history: { number: modal.number } })}
+        />
+      )}
+      {modal?.kind === "read" && (
+        <Dialog title="Version rédigée" wide close={close}>
+          <div className="theme-text">
+            <h3>{modal.topic.title}</h3>
+            <p>{modal.topic.prose}</p>
+            <button className="subtle" onClick={() => sources(modal.topic)}>
+              <Quote />
+              Sources
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </main>
+  );
+}

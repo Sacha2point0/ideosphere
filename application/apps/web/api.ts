@@ -2,7 +2,7 @@ export async function api<T>(url: string, method = "GET", data?: unknown): Promi
   const response = await fetch("/api/" + url, {
     method,
     signal:
-      url.endsWith("/proximity") || url.endsWith("/group-suggestions")
+      url.endsWith("/proximity") || url.endsWith("/group-suggestions") || url.endsWith("/themes")
         ? AbortSignal.timeout(120000)
         : /^(workshops|participate)(\/|$)/.test(url)
           ? AbortSignal.timeout(15000)
@@ -20,7 +20,10 @@ export async function api<T>(url: string, method = "GET", data?: unknown): Promi
           ? error?.message || "Opération refusée."
           : "Serveur indisponible. Réessayez dans un instant.",
       ),
-      { status: response.status },
+      {
+        status: response.status,
+        ...(error?.code === "archive_themes" ? { archive: error.archive } : {}),
+      },
     );
   }
   return response.json();

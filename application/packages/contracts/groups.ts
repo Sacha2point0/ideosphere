@@ -41,6 +41,7 @@ export const structureCommand = z.strictObject({
   version: z.number().int().nonnegative(),
   action,
   confirmed: z.boolean().optional(),
+  archive: z.array(z.number().int().positive()).optional(),
 });
 export type BoardAction = z.infer<typeof action>;
 export function isLink(link: Link, a: string, b: string) {

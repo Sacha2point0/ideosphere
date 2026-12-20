@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { nameSchema, type Theme } from "./index";
 import { structureCommand, type Board } from "./groups";
+import type { Themes } from "./themes";
 
 export const sessionFields = z.strictObject({
   title: z.string().trim().min(1).max(100),
@@ -38,7 +39,12 @@ export const command = z.discriminatedUnion("type", [
     keyword,
     version: z.number().int().positive(),
   }),
-  z.strictObject({ type: z.literal("remove"), id, deleted: z.boolean() }),
+  z.strictObject({
+    type: z.literal("remove"),
+    id,
+    deleted: z.boolean(),
+    archive: z.array(z.number().int().positive()).optional(),
+  }),
   z.strictObject({ type: z.literal("read"), ids: z.array(id).min(1).max(5000), detail: z.boolean() }),
   z.strictObject({
     type: z.literal("position"),
@@ -70,6 +76,7 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  themes: Themes;
   board: Board;
   id: string;
   code: string;

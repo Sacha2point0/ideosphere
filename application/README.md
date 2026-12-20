@@ -1,6 +1,6 @@
 # Idéosphère · Collect et réglages client
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Il peut aussi examiner des propositions avec ou sans IA. La synthèse, la captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Il peut aussi examiner des propositions avec ou sans IA. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -60,6 +60,16 @@ Le regroupement manuel fonctionne sans appel à une IA. Les contributions arriv�
 5. Valider pour créer les liens et les blocs en une seule fois. **Annuler** restaure le plateau précédent. Si une phrase a été modifiée, relancer les suggestions. Les nouveaux pops reçus pendant la relecture restent isolés.
 
 Le modèle reçoit le titre, la question et les phrases actuelles avec des numéros temporaires. Un groupe inclus dans l’analyse est représenté par une seule entrée. Les champs auteur, source, mot-clé et les identifiants permanents sont exclus. Les textes peuvent eux-mêmes contenir des renseignements personnels. Un envoi externe peut être facturé. Un échec ne provoque aucun autre appel. La validation contrôle les versions, les appartenances et les liens. Les téléphones ne reçoivent aucune proposition.
+
+### Transformer les groupes en thèmes
+
+1. Dans la constellation, ouvrir **Thèmes**, puis **Synthétiser**. Les groupes sans thème sont cochés par défaut. Pour traiter un seul groupe, on peut aussi ouvrir sa fiche dans le bento et choisir **Synthétiser ce groupe**.
+2. Cliquer sur **Créer un brouillon sans IA** pour assembler les mots-clés et les phrases. Pour obtenir une synthèse rédigée par un modèle, configurer **Synthétiser un groupe** dans [IA par tâche](http://127.0.0.1:4317/#ia). Ce réglage est indépendant de **Suggérer des groupes**. Le choix sans IA reste disponible à chaque essai.
+3. Ouvrir une carte pour lire les idées clés. **Retourner** ou **R** affiche la version rédigée. Les flèches gauche et droite, les boutons, la molette ou le balayage passent au thème voisin. **Échap** revient à l’ensemble. Déposer une carte sur une autre échange leurs places pour cette consultation.
+4. Cliquer sur une idée clé pour retrouver les pops cités ou choisir **Sources** pour consulter tout le groupe. **Source originale** affiche la saisie initiale et son auteur. **Modifier** permet de choisir une illustration, corriger le titre et le texte, réordonner les idées et préciser leurs références.
+5. Passer à **Classique** ou **Carte mentale** et replier les branches. Les trois vues présentent le même contenu. Une modification de phrase ou de composition signale **À actualiser**. Une nouvelle version conserve les précédentes dans **Historique**. La dissolution d’un groupe synthétisé demande confirmation et archive le thème. **Annuler** restaure le groupe et son historique.
+
+La synthèse avec IA transmet le titre, la question et les phrases actuelles du seul groupe traité, avec des numéros temporaires. Le serveur exclut les champs auteur et source. Les phrases peuvent elles-mêmes contenir des informations personnelles. La fenêtre indique la destination et demande une action explicite avant tout envoi externe. Les traitements se suivent groupe par groupe et peuvent être arrêtés après le groupe en cours. Les résultats déjà enregistrés restent disponibles. Le serveur refuse une référence hors groupe ou une réponse qui écraserait une correction plus récente.
 
 ### Lancer une idée sur téléphone
 

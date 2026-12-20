@@ -10,6 +10,7 @@ import {
   MoveUpRight,
   SquareDashed,
   Plus,
+  Layers,
 } from "lucide-react";
 import {
   groupName,
@@ -187,7 +188,14 @@ export function GroupDetail({
   group,
   select,
   error,
-}: Props & { group: Group; select: (value: Set<string>) => void }) {
+  hasTheme,
+  openTheme,
+}: Props & {
+  group: Group;
+  select: (value: Set<string>) => void;
+  hasTheme: boolean;
+  openTheme: () => void;
+}) {
   const outside = ids.filter((id) => !group.ids.includes(id));
   const code = (id: string) => String(byId.get(id)!.ordinal).padStart(3, "0");
   const name = (id: string) => byId.get(id)!.keyword;
@@ -210,6 +218,10 @@ export function GroupDetail({
       >
         <CheckCheck />
         Sélectionner ce groupe
+      </button>
+      <button className="subtle group-theme" onClick={openTheme}>
+        <Layers />
+        {hasTheme ? "Voir le thème" : "Synthétiser ce groupe"}
       </button>
       <div className="member-list">
         {group.ids.map((id, i) => (

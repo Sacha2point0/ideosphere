@@ -85,7 +85,7 @@ function compatibleRequest(input: Input, model: string, provider: Provider) {
                 reasoning_effort: "none",
                 response_format: {
                   type: "json_schema",
-                  json_schema: { name: "groups", schema: input.outputSchema, strict: true },
+                  json_schema: { name: "result", schema: input.outputSchema, strict: true },
                 },
               }
             : {}),
@@ -332,7 +332,11 @@ export class AIRouter {
     const data = await this.send(
       base + "/" + path,
       { method: "POST", headers, body },
-      input.kind === "audio" ? 120000 : task === "suggest_groups" ? 90000 : 30000,
+      input.kind === "audio"
+        ? 120000
+        : task === "suggest_groups" || task === "summarize_group"
+          ? 90000
+          : 30000,
     );
     try {
       return parse(provider, input, data);
