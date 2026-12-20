@@ -13,15 +13,20 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
   const [busy, setBusy] = useState(false);
   useEffect(() => {
     let active = true;
-    api<SessionItem[]>("workshops")
-      .then((data) => {
-        if (active) setList(data.filter((w) => w.profileId === profile.id));
-      })
-      .catch((e) => {
-        if (active) setError(message(e));
-      });
+    const refresh = () => {
+      api<SessionItem[]>("workshops")
+        .then((data) => {
+          if (active) setList(data.filter((w) => w.profileId === profile.id));
+        })
+        .catch((e) => {
+          if (active) setError(message(e));
+        });
+    };
+    refresh();
+    window.addEventListener("focus", refresh);
     return () => {
       active = false;
+      window.removeEventListener("focus", refresh);
     };
   }, [profile.id]);
   async function create(event: FormEvent<HTMLFormElement>) {
@@ -71,6 +76,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
                       month: "long",
                       year: "numeric",
                     })}
+                    {w.shared && <strong className="shared-label">Wi-Fi actif</strong>}
                   </span>
                 </div>
                 <span className={"work-status " + w.status}>

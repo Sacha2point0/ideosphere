@@ -265,6 +265,12 @@
 .recent-list .work-status.open {
   color: #10614c;
 }
+.recent-list a .shared-label {
+  display: inline;
+  margin-left: 0.65em;
+  color: #10614c;
+  font-size: inherit;
+}
 .work-status:before,
 .status-live:before {
   content: "";
@@ -589,6 +595,30 @@ details.guest-question {
 }
 .copy-link input {
   font-size: 14px;
+}
+.share-change {
+  overflow-wrap: anywhere;
+}
+.share-change p {
+  color: var(--ink);
+  font-size: 16px;
+  margin-bottom: 12px;
+}
+.share-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px 20px;
+  flex-wrap: wrap-reverse;
+}
+.share-actions .primary {
+  flex: 1 1 235px;
+  padding: 8px 14px;
+}
+.share-actions .subtle {
+  flex: 1 0 auto;
+}
+.collect-dialog .share-actions .primary:focus-visible {
+  outline-color: var(--purple);
 }
 .test-link {
   margin: 18px auto 0;
@@ -1250,6 +1280,10 @@ details.guest-question {
   }
   .recent-list a {
     grid-template-columns: 1fr 76px 53px;
+  }
+  .recent-list a .shared-label {
+    display: block;
+    margin-left: 0;
   }
   .recent-list a svg {
     display: none;

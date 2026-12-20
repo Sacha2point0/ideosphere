@@ -4,6 +4,7 @@ import {
   Injectable,
   type OnModuleDestroy,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import {
   createServer,
   type IncomingMessage,
@@ -53,8 +54,15 @@ export class LiveHub implements OnModuleDestroy {
   }
   private handler?: RequestListener;
   private hostIO?: Server;
-  private sharing?: { code: string; url: string; server: HttpServer; io: Server; timer: NodeJS.Timeout };
-  private starting = false;
+  private sharing?: {
+    id: string;
+    version: string;
+    guest: { host: string; code: string };
+    server: HttpServer;
+    io: Server;
+    timer: NodeJS.Timeout;
+  };
+  private busy = false;
   readonly guestRequests = new WeakSet<IncomingMessage>();
 
   attach(host: HttpServer, handler: RequestListener) {
@@ -79,6 +87,7 @@ export class LiveHub implements OnModuleDestroy {
         return;
       }
       void s.join(room);
+      if (!guest && room.startsWith("host:")) void s.join("facilitators");
       s.emit("refresh");
     });
     return io;
@@ -90,30 +99,51 @@ export class LiveHub implements OnModuleDestroy {
       this.sharing?.io.to("join:" + code).emit("refresh");
     }
   }
-  url(code: string) {
-    return this.sharing?.code === code ? this.sharing.url : null;
+  get sharedWorkshop() {
+    const active = this.sharing;
+    return active ? { id: active.id, version: active.version } : null;
   }
-  async share(id: string, code: string, enable: boolean) {
-    if (this.starting) throw new ConflictException("Le partage est en cours de démarrage.");
-    if (this.sharing && this.sharing.code !== code) {
-      throw new ConflictException("Un autre atelier est partagé. Désactivez d’abord son accès Wi-Fi.");
-    }
+  url(code: string) {
+    const guest = this.sharing?.guest;
+    return guest?.code === code ? "http://" + guest.host + "/?participer=" + code : null;
+  }
+  async share(id: string, code: string, enable: boolean, replace?: string) {
+    if (this.busy) throw new ConflictException("Le partage Wi-Fi change. Réessayez dans un instant.");
+    const active = this.sharing;
     if (!enable) {
-      await this.stopShare();
-      this.notify(id, code, false);
+      if (active?.id === id) await this.stopShare();
       return;
     }
-    if (this.sharing) return;
+    if (active?.id === id) return;
+    // A transfer is valid only for the specific sharing period the facilitator saw.
+    if (active?.version !== replace)
+      throw new ConflictException(
+        "Le partage Wi-Fi a changé. Vérifiez l’atelier affiché avant de continuer.",
+      );
     const address = this.address(),
       port = Number(process.env.PARTICIPANT_PORT || 4318);
     if (!address || !this.handler)
       throw new BadRequestException("Aucun réseau local compatible. Testez dans un autre onglet.");
-    this.starting = true;
     const host = address + ":" + port;
+    if (active) {
+      if (active.guest.host !== host)
+        throw new ConflictException("Le réseau a changé. Arrêtez le partage précédent puis réessayez.");
+      // The HTTP filter and Socket.IO both consult this object. Change the
+      // allowlist in place so the old and new workshops are never exposed together.
+      active.guest.code = code;
+      active.id = id;
+      active.version = randomUUID();
+      active.timer.refresh();
+      active.io.disconnectSockets(true);
+      this.hostIO?.to("facilitators").emit("refresh");
+      return;
+    }
+    this.busy = true;
+    const guest = { host, code };
     const server = createServer((req, res) => {
       if (
         req.headers.host !== host ||
-        !guestPath(req.method || "", req.url || "", code) ||
+        !guestPath(req.method || "", req.url || "", guest.code) ||
         (req.headers.origin && !allowed(req, host)) ||
         (req.method === "POST" && !allowed(req, host))
       ) {
@@ -124,7 +154,7 @@ export class LiveHub implements OnModuleDestroy {
       this.guestRequests.add(req);
       this.handler!(req, res);
     });
-    const io = this.socket(server, { host, code });
+    const io = this.socket(server, guest);
     try {
       await new Promise<void>((ok, fail) => {
         server.once("error", fail);
@@ -133,28 +163,32 @@ export class LiveHub implements OnModuleDestroy {
           ok();
         });
       });
-      const timer = setTimeout(() => {
-        void this.stopShare().then(() => this.notify(id, code, false));
-      }, 3 * 3600_000);
+      const timer = setTimeout(() => void this.stopShare(), 3 * 3600_000);
       timer.unref();
-      this.sharing = { code, url: "http://" + host + "/?participer=" + code, server, io, timer };
-      this.notify(id, code, false);
+      this.sharing = { id, version: randomUUID(), guest, server, io, timer };
+      this.hostIO?.to("facilitators").emit("refresh");
     } catch {
       void io.close();
       throw new BadRequestException(
         "Partage indisponible sur ce réseau. Vérifiez le port et la connexion Wi-Fi.",
       );
     } finally {
-      this.starting = false;
+      this.busy = false;
     }
   }
   private async stopShare() {
     const current = this.sharing;
     if (!current) return;
-    clearTimeout(current.timer);
-    current.server.closeAllConnections();
-    await current.io.close();
+    this.busy = true;
     this.sharing = undefined;
+    clearTimeout(current.timer);
+    try {
+      current.server.closeAllConnections();
+      await current.io.close();
+    } finally {
+      this.busy = false;
+      this.hostIO?.to("facilitators").emit("refresh");
+    }
   }
   async onModuleDestroy() {
     await this.stopShare();

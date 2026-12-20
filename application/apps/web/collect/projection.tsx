@@ -62,6 +62,7 @@ export function Projection({ id }: { id: string }) {
     [path, reload],
   );
   function open(next?: Panel) {
+    if (next === "invite") reload();
     setError("");
     setPanel(next);
   }
@@ -74,13 +75,14 @@ export function Projection({ id }: { id: string }) {
   function all() {
     select(new Set(active.map((p) => p.id)));
   }
-  async function share(enabled: boolean) {
+  async function share(enabled: boolean, replace?: string) {
     setError("");
     try {
-      await api(path + "/share", "POST", { enabled });
-      reload();
+      await api(path + "/share", "POST", { enabled, replace });
     } catch (e) {
       setError(message(e));
+    } finally {
+      reload();
     }
   }
   async function screen() {

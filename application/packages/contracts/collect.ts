@@ -75,12 +75,13 @@ export type HostSession = PublicSession & {
   created: number;
   participants: number;
   sharing: string | null;
+  otherShare: { title: string; version: string } | null;
   hasNetwork: boolean;
 };
 export type SessionItem = Pick<
   HostSession,
   "id" | "title" | "status" | "created" | "question" | "profileId"
-> & { count: number };
+> & { count: number; shared: boolean };
 export function remaining(timer: Timer, now: number) {
   return Math.max(0, timer.until === null ? timer.remaining : timer.until - now);
 }

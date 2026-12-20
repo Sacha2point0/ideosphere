@@ -227,7 +227,7 @@ test(
     assert.deepEqual(publicView.theme, profile.theme);
     assert.equal(publicView.question, "");
     assert.equal(publicView.minutes, 0);
-    for (const key of ["pops", "code", "participants", "ai", "sharing", "profileId"])
+    for (const key of ["pops", "code", "participants", "ai", "sharing", "otherShare", "profileId"])
       assert.equal(key in publicView, false);
     for (const forbidden of [
       "settings",
@@ -243,6 +243,69 @@ test(
     const body = { token, text: "Des pauses plus longues", requestId: randomBytes(16).toString("hex") };
     const receipt = await call(guest, session + "/ideas", body);
     await call(base, path + "/commands", { type: "read", detail: true, ids: [receipt.id] });
+    await t.test(
+      "Transférer le Wi-Fi invalide l’ancien lien et les confirmations périmées",
+      async (t) => {
+        const next = await call(base, "workshops", {
+          profileId,
+          open: true,
+          title: "Deuxième atelier",
+          question: "",
+          minutes: 0,
+        });
+        const target = "workshops/" + next.id;
+        const other = await call(base, target);
+        assert.equal(other.sharing, null);
+        assert.equal(other.otherShare.title, before.title);
+        const replace = other.otherShare.version;
+        const sharedIds = async () =>
+          (await call(base, "workshops")).filter((w) => w.shared).map((w) => w.id);
+        const transfer = (to, version, status = 201) =>
+          call(base, to + "/share", { enabled: true, replace: version }, status);
+        await transfer(target, undefined, 409);
+        await call(base, target + "/commands", { type: "status", open: false });
+        await transfer(target, replace, 409);
+        assert.deepEqual(await sharedIds(), [id]);
+        await call(base, target + "/commands", { type: "status", open: true });
+
+        const phone = io(guest, {
+          transports: ["websocket"],
+          auth: { room: "join:" + before.code },
+          extraHeaders: { Origin: guest },
+          autoConnect: false,
+        });
+        t.after(() => {
+          phone.disconnect();
+        });
+        const ready = once(phone, "refresh");
+        phone.connect();
+        await ready;
+        const disconnected = once(phone, "disconnect");
+        const switched = await transfer(target, replace);
+        await disconnected;
+        assert.equal(switched.url, guest + "/?participer=" + other.code);
+        assert.deepEqual(await sharedIds(), [next.id]);
+        assert.equal((await fetch(url)).status, 403);
+        await call(guest, session, undefined, 403);
+        await call(guest, session + "/ideas", body, 403);
+        await call(guest, target + "/share", { enabled: false }, 403);
+        const view = await call(guest, "participate/" + other.code);
+        assert.equal(view.title, other.title);
+        assert.equal("otherShare" in view, false);
+        const old = await call(base, path);
+        assert.equal(old.sharing, null);
+        assert.equal(old.status, "open");
+        assert.equal(old.pops[0].source, body.text);
+        assert.equal(old.otherShare.title, other.title);
+        await call(base, path + "/share", { enabled: false });
+        await transfer(path, replace, 409);
+        assert.deepEqual(await sharedIds(), [next.id]);
+        await transfer(path, old.otherShare.version);
+        await transfer(target, replace, 409);
+        assert.deepEqual(await sharedIds(), [id]);
+        assert.equal((await call(base, path)).sharing, url);
+      },
+    );
     await app.close();
     app = undefined;
     await assert.rejects(fetch(guest + "/api/" + session));

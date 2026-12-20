@@ -93,12 +93,15 @@ export class CollectController {
   }
 
   @Get("workshops")
-  list(): Promise<SessionItem[]> {
-    return this.store
-      .query<SessionItem>(`SELECT id, profile_id AS "profileId", data->>'title' AS title, data->>'question' AS question,
+  async list(): Promise<SessionItem[]> {
+    const sessions = await this.store.query<
+      Omit<SessionItem, "shared">
+    >(`SELECT id, profile_id AS "profileId", data->>'title' AS title, data->>'question' AS question,
       data->>'status' AS status, (data->'created') AS created,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)')) AS count
       FROM collect_sessions ORDER BY created_at DESC`);
+    const active = this.live.sharedWorkshop;
+    return sessions.map((session) => ({ ...session, shared: active?.id === session.id }));
   }
   @Post("workshops")
   async create(@Body() body: unknown) {
@@ -121,6 +124,15 @@ export class CollectController {
       [id],
     );
     const pops = row.data.pops.map(({ requestId, history, authorId, ...pop }) => pop);
+    const active = this.live.sharedWorkshop;
+    let otherShare = null;
+    if (active && active.id !== id) {
+      const [other] = await this.store.query<{ title: string }>(
+        "SELECT data->>'title' AS title FROM collect_sessions WHERE id=$1",
+        [active.id],
+      );
+      if (other) otherShare = { title: other.title, version: active.version };
+    }
     return {
       ...participantView(row),
       pops,
@@ -130,6 +142,7 @@ export class CollectController {
       created: row.data.created,
       participants: count?.n || 0,
       sharing: this.live.url(row.code),
+      otherShare,
       hasNetwork: !!this.live.address(),
     };
   }
@@ -139,11 +152,14 @@ export class CollectController {
   }
   @Post("workshops/:id/share")
   async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { enabled } = check(z.strictObject({ enabled: z.boolean() }), body);
+    const { enabled, replace } = check(
+      z.strictObject({ enabled: z.boolean(), replace: z.uuid().optional() }),
+      body,
+    );
     const row = await this.find(id);
     if (enabled && row.data.status !== "open")
       throw new ConflictException("Ouvrez d’abord la collecte.");
-    await this.live.share(id, row.code, enabled);
+    await this.live.share(id, row.code, enabled, replace);
     return { url: this.live.url(row.code) };
   }
   @Get("participate/:code")

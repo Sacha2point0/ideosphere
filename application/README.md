@@ -40,8 +40,10 @@ Un mot placé en haut produit un son plus aigu et un mot placé en bas un son pl
 
 Utiliser des exemples non confidentiels et un réseau de confiance. Le partage de test utilise HTTP sans chiffrement. Sur le même Wi-Fi, les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.
 
-- Dans une collecte ouverte, choisir **Inviter le groupe** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
+- Dans une collecte ouverte, choisir **Inviter** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
 - Un seul atelier à la fois peut ouvrir ce second accès. Le serveur utilise une adresse IPv4 privée du poste et le port 4318 par défaut, configurable par `PARTICIPANT_PORT`. Le serveur participant autorise uniquement la page et les ressources nécessaires, les notifications de cette séance, sa consigne, l’identification et l’envoi. Il ne distribue ni sources ni réglages d’administration.
+- Dans **Reprendre un atelier**, **Wi-Fi actif** indique l’atelier partagé. Pour en changer, ouvrir l’atelier souhaité, choisir **Inviter**, puis **Transférer le partage Wi-Fi**. Vérifier les deux titres avant de confirmer. L’ancien lien réseau cesse de fonctionner, ses téléphones sont déconnectés et les pops sont conservés. Une confirmation périmée ne peut pas remplacer un autre partage.
+- Pour essayer sur cet ordinateur sans déconnecter les autres téléphones, choisir **Tester dans un autre onglet**.
 - **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Le partage est désactivé dans le conteneur.
 - Les données d’atelier, les identités de participation et les corrections sont conservées dans la base locale. Retirer un pop est réversible. L’effacement définitif et la politique de conservation restent à mettre en place avant utilisation avec des contenus sensibles.
 

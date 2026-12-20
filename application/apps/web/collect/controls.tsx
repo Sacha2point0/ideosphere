@@ -10,6 +10,7 @@ import {
   RotateCcw,
   Wifi,
   WifiOff,
+  ArrowRightLeft,
   Trash2,
 } from "lucide-react";
 import QRCode from "qrcode";
@@ -93,15 +94,26 @@ export function Invite({
 }: {
   session: HostSession;
   close: () => void;
-  share: (on: boolean) => Promise<void>;
+  share: (on: boolean, replace?: string) => Promise<void>;
   error: string;
 }) {
   const [copied, mark] = useState(false),
-    [busy, setBusy] = useState(false);
+    [busy, setBusy] = useState(false),
+    [transfer, setTransfer] = useState<string>();
   const url = session.sharing,
+    other = !url && session.otherShare,
+    confirming = other && transfer === other.version,
     local = "/?participer=" + session.code;
+  useEffect(() => {
+    mark(false);
+    setTransfer(undefined);
+  }, [url, session.otherShare?.version]);
   return (
-    <Dialog title="Faire participer le groupe" close={close} wide>
+    <Dialog
+      title={confirming ? "Transférer le partage Wi-Fi ?" : "Faire participer le groupe"}
+      close={close}
+      wide
+    >
       {url ? (
         <>
           <p>Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier.</p>
@@ -133,10 +145,25 @@ export function Invite({
         </>
       ) : (
         <>
-          <p>
-            Pour afficher le QR code, autorisez les téléphones du même réseau à rejoindre cet atelier.
-            Les réglages du facilitateur restent sur cet ordinateur.
-          </p>
+          {other ? (
+            <div className="share-change" aria-live="polite">
+              <p>
+                L’atelier <strong>« {other.title} »</strong> est déjà partagé en Wi-Fi.
+                {confirming
+                  ? " Les téléphones connectés à cet atelier perdront leur accès. Ses pops seront conservés."
+                  : " Un seul atelier peut être partagé à la fois."}
+              </p>
+              <p>
+                {confirming ? "Le nouveau QR code ouvrira " : "Vous pouvez transférer le partage à "}
+                <strong>« {session.title} »</strong>.
+              </p>
+            </div>
+          ) : (
+            <p>
+              Pour afficher le QR code, autorisez les téléphones du même réseau à rejoindre cet atelier.
+              Les réglages du facilitateur restent sur cet ordinateur.
+            </p>
+          )}
           <p>
             L’accès local utilise HTTP sans chiffrement. Réservez-le aux essais sur un réseau de
             confiance, avec des idées non confidentielles.
@@ -144,30 +171,47 @@ export function Invite({
           {!session.hasNetwork && <p role="alert">Aucun réseau local compatible détecté.</p>}
         </>
       )}
-      <button
-        className="primary"
-        disabled={busy || (!url && (!session.hasNetwork || session.status !== "open"))}
-        onClick={async () => {
-          setBusy(true);
-          try {
-            await share(!url);
-          } finally {
-            setBusy(false);
-          }
-        }}
-      >
-        {url ? (
-          <>
-            <WifiOff />
-            Arrêter le partage Wi-Fi
-          </>
-        ) : (
-          <>
-            <Wifi />
-            Activer le QR code sur ce réseau
-          </>
+      <div className="share-actions">
+        {confirming && (
+          <button className="subtle" disabled={busy} onClick={() => setTransfer(undefined)}>
+            Annuler
+          </button>
         )}
-      </button>
+        <button
+          className="primary"
+          disabled={busy || (!url && (!session.hasNetwork || session.status !== "open"))}
+          onClick={async () => {
+            if (other && !confirming) {
+              setTransfer(other.version);
+              return;
+            }
+            setBusy(true);
+            try {
+              await share(!url, confirming ? transfer : undefined);
+            } finally {
+              setTransfer(undefined);
+              setBusy(false);
+            }
+          }}
+        >
+          {url ? (
+            <>
+              <WifiOff />
+              Arrêter le partage Wi-Fi
+            </>
+          ) : other ? (
+            <>
+              <ArrowRightLeft />
+              {confirming ? "Confirmer le transfert" : "Transférer le partage Wi-Fi"}
+            </>
+          ) : (
+            <>
+              <Wifi />
+              Activer le QR code sur ce réseau
+            </>
+          )}
+        </button>
+      </div>
       {error && (
         <p className="row-error" role="alert">
           {error}
