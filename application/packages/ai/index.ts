@@ -16,7 +16,7 @@ import {
 type Endpoint = { base: string; key?: string };
 type Targets = Partial<Record<Provider, Endpoint>>;
 export type Input =
-  | { kind: "chat"; instructions: string; text: string }
+  | { kind: "chat"; instructions: string; text: string; outputSchema?: Record<string, unknown> }
   | { kind: "embedding"; texts: string[] }
   | { kind: "audio"; audio: Blob; filename: string };
 
@@ -62,7 +62,7 @@ function targets(env: NodeJS.ProcessEnv): Targets {
     custom: endpoint(env.CUSTOM_AI_BASE_URL, env.CUSTOM_AI_KEY, false),
   };
 }
-function compatibleRequest(input: Input, model: string) {
+function compatibleRequest(input: Input, model: string, provider: Provider) {
   switch (input.kind) {
     case "audio": {
       const body = new FormData();
@@ -78,6 +78,17 @@ function compatibleRequest(input: Input, model: string) {
         path: "chat/completions",
         body: JSON.stringify({
           model,
+          ...(provider === "ollama" && input.outputSchema
+            ? {
+                temperature: 0,
+                presence_penalty: 0,
+                reasoning_effort: "none",
+                response_format: {
+                  type: "json_schema",
+                  json_schema: { name: "groups", schema: input.outputSchema, strict: true },
+                },
+              }
+            : {}),
           messages: [
             { role: "system", content: input.instructions },
             { role: "user", content: input.text },
@@ -99,7 +110,7 @@ async function request(provider: Provider, input: Input, model: string) {
       }),
     };
   }
-  if (provider !== "gemini") return compatibleRequest(input, model);
+  if (provider !== "gemini") return compatibleRequest(input, model, provider);
   const name = "models/" + model.replace(/^models\//, "");
   if (input.kind === "embedding") {
     return {
@@ -321,7 +332,7 @@ export class AIRouter {
     const data = await this.send(
       base + "/" + path,
       { method: "POST", headers, body },
-      input.kind === "audio" ? 120000 : 30000,
+      input.kind === "audio" ? 120000 : task === "suggest_groups" ? 90000 : 30000,
     );
     try {
       return parse(provider, input, data);

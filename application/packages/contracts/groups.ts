@@ -14,7 +14,18 @@ const target = z.number().int().positive();
 const point = z.strictObject({ id, x: z.number().min(0).max(1), y: z.number().min(0).max(1) });
 export type Move = z.infer<typeof point>;
 const positions = z.array(point).min(1).max(5000);
+// With an anchor, join an existing member. Otherwise the first id is the
+// centre of a new group. The browser never supplies links between old members.
+const proposal = z.strictObject({ ids, anchor: id.optional() });
+export type Proposal = z.infer<typeof proposal>;
 const action = z.discriminatedUnion("kind", [
+  z.strictObject({
+    kind: z.literal("accept-groups"),
+    proposals: z.array(proposal).min(1).max(5000),
+    versions: z.record(id, z.number().int().positive()),
+    title: z.string().max(100),
+    question: z.string().max(500),
+  }),
   z.strictObject({ kind: z.literal("group"), ids: ids.min(2) }),
   z.strictObject({ kind: z.literal("transfer"), ids, target, anchor: id.optional() }),
   z.strictObject({ kind: z.literal("detach"), ids, positions: positions.optional() }),

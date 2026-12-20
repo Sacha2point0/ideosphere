@@ -1,5 +1,6 @@
 import { BadRequestException, ConflictException } from "@nestjs/common";
 import type { Pop } from "../../packages/contracts/collect";
+import { validProposals } from "../../packages/contracts/group-proposals";
 import {
   isLink,
   mergeGroups,
@@ -124,6 +125,7 @@ export function changeBoard(
   const target = "target" in action ? groups.find((g) => g.number === action.target) : undefined;
   if ("target" in action) requireValid(target);
   const labels = {
+    "accept-groups": "les suggestions validées",
     move: "le déplacement",
     group: "le regroupement",
     transfer: "le transfert",
@@ -139,6 +141,28 @@ export function changeBoard(
     groups.push({ number: ++serial, ids: members, links: members.slice(1).map((id) => [anchor, id]) });
   }
   switch (action.kind) {
+    case "accept-groups": {
+      requireValid(validProposals(action.proposals, new Set(active.keys()), owner));
+      const versions = action.versions;
+      const reviewed = action.proposals.flatMap((p) => (p.anchor ? [...p.ids, p.anchor] : p.ids));
+      if (
+        reviewed.some((id) => !versions[id]) ||
+        Object.entries(versions).some(([id, version]) => active.get(id)?.version !== version)
+      )
+        throw new ConflictException("Une idée a changé. Relancez les suggestions.");
+      const destinations = membership(groups);
+      for (const { ids, anchor } of action.proposals) {
+        if (!anchor) create(ids);
+        else {
+          const group = destinations.get(anchor)!;
+          for (const id of ids) {
+            group.ids.push(id);
+            group.links.push([anchor, id]);
+          }
+        }
+      }
+      break;
+    }
     case "group": {
       if (current.some((g) => g.ids.length === ids.length && g.ids.every((id) => selected.has(id))))
         return;

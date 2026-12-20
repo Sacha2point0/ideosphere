@@ -27,6 +27,7 @@ import {
   Move,
   Eye,
   LayoutGrid,
+  Network,
   SquareSplitHorizontal,
 } from "lucide-react";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
@@ -46,8 +47,10 @@ import {
   type BoardAction,
 } from "../../../packages/contracts/groups";
 import { GroupDetail, MoveDialog, clientPaints } from "./bento";
+import { GroupSuggestions } from "./group-suggestions";
 
-type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
+type Panel =
+  "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | "suggest" | number | Pop;
 export function Projection({ id }: { id: string }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
@@ -150,7 +153,7 @@ export function Projection({ id }: { id: string }) {
       return false;
     const ok = await command({ type: "structure", action, version: board.version, confirmed });
     if (!ok) return false;
-    if (panel === "move" || action.kind === "dissolve") close();
+    if (panel === "move" || action.kind === "dissolve" || action.kind === "accept-groups") close();
     if (
       action.kind === "detach" ||
       action.kind === "dissolve" ||
@@ -161,7 +164,7 @@ export function Projection({ id }: { id: string }) {
       if (action.kind === "detach") select(new Set(action.ids));
       else select(new Set());
     }
-    if (["group", "transfer", "link"].includes(action.kind)) {
+    if (["group", "transfer", "link", "accept-groups"].includes(action.kind)) {
       select(new Set());
       setLasso(false);
     }
@@ -382,6 +385,12 @@ export function Projection({ id }: { id: string }) {
           </button>
         )}
         {!onlyGroups && near.controls}
+        {!onlyGroups && (groups.length ? loose.length > 0 : projection && loose.length >= 2) && (
+          <button className="live-btn solid suggest-groups" onClick={() => open("suggest")}>
+            <Network />
+            {groups.length ? "Suggestions" : "Proposer des groupes"}
+          </button>
+        )}
       </div>
       <Connection offline={offline} />
       <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
@@ -585,6 +594,9 @@ export function Projection({ id }: { id: string }) {
         )}
       </footer>
       {near.dialog}
+      {panel === "suggest" && (
+        <GroupSuggestions session={session} apply={apply} close={close} error={error} />
+      )}
       {openedGroup && <GroupDetail {...groupProps} group={openedGroup} select={select} />}
       {panel === "move" && <MoveDialog {...groupProps} />}
 

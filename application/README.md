@@ -1,6 +1,6 @@
 # Idéosphère · Collect et réglages client
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Les propositions de groupes par IA, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Il peut aussi examiner des propositions avec ou sans IA. La synthèse, la captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -50,6 +50,16 @@ Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglage
 5. **Annuler** ou **Ctrl/⌘ + Z** défait le dernier geste en une fois. Le serveur garde jusqu’à 30 actions de structure par atelier. Dans Proximités, les déplacements des mots isolés restent propres à la projection.
 
 Le regroupement manuel fonctionne sans appel à une IA. Les contributions arrivées pendant un geste apparaissent à son terme et restent hors de la sélection. Les groupes et les liens sont réservés au facilitateur. Le texte, la source, l’auteur et le choix **Mot-clé** ou **Détail** suivent chaque pop.
+
+### Examiner les propositions de groupes
+
+1. Après **Rapprocher par le sens**, choisir **Proposer des groupes**. Si un groupe existe déjà, choisir **Suggestions** dans la vue **Tous les pops**.
+2. Le mode **Comparer le vocabulaire sans IA** reste disponible à chaque essai. Si la tâche **Suggérer des groupes** est désactivée, ce calcul s’ouvre directement. Il utilise les phrases et un seuil plus exigeant que les proximités du nuage.
+3. Pour appeler un modèle, le paramétrer dans les réglages IA du client, puis confirmer le calcul dans la fenêtre. **Chercher aussi des liens avec les groupes existants** inclut leurs phrases pour proposer des rattachements. Avec un seul pop isolé, cette recherche est la seule possible.
+4. Décocher les propositions à écarter. Cliquer sur une ligne pour lire les phrases, retirer un membre, ajouter un pop disponible et choisir le point de liaison. **Destination** permet de choisir un groupe existant. Le compteur récapitule la décision.
+5. Valider pour créer les liens et les blocs en une seule fois. **Annuler** restaure le plateau précédent. Si une phrase a été modifiée, relancer les suggestions. Les nouveaux pops reçus pendant la relecture restent isolés.
+
+Le modèle reçoit le titre, la question et les phrases actuelles avec des numéros temporaires. Un groupe inclus dans l’analyse est représenté par une seule entrée. Les champs auteur, source, mot-clé et les identifiants permanents sont exclus. Les textes peuvent eux-mêmes contenir des renseignements personnels. Un envoi externe peut être facturé. Un échec ne provoque aucun autre appel. La validation contrôle les versions, les appartenances et les liens. Les téléphones ne reçoivent aucune proposition.
 
 ### Lancer une idée sur téléphone
 

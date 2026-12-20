@@ -55,6 +55,11 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
   const left = remaining(clock, now);
   switch (cmd.type) {
     case "structure":
+      if (
+        cmd.action.kind === "accept-groups" &&
+        (cmd.action.title !== data.title || cmd.action.question !== data.question)
+      )
+        throw new ConflictException("La consigne a changé. Relancez les suggestions.");
       changeBoard((data.board ??= blankBoard()), data.pops, cmd.version, cmd.action, cmd.confirmed);
       return;
     case "status":

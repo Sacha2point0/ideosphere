@@ -83,7 +83,7 @@ function features(text: string) {
   return values;
 }
 
-export function vocabulary(ideas: Idea[], context: string): Proximity {
+export function vocabularySimilarity(ideas: Idea[], context: string) {
   const background = features(context);
   const documents = ideas.map((idea) => features(idea.text));
   const counts = new Map<string, number>();
@@ -99,13 +99,17 @@ export function vocabulary(ideas: Idea[], context: string): Proximity {
     }
     if (squared) for (const [key, v] of doc) doc.set(key, v / Math.sqrt(squared));
   }
+  return (i: number, j: number) => {
+    let dot = 0;
+    for (const [term, v] of documents[i]!) dot += v * (documents[j]!.get(term) ?? 0);
+    return dot;
+  };
+}
+
+export function vocabulary(ideas: Idea[], context: string): Proximity {
   return plan(
     ideas.map((p) => p.id),
-    (i, j) => {
-      let dot = 0;
-      for (const [term, v] of documents[i]!) dot += v * (documents[j]!.get(term) ?? 0);
-      return dot;
-    },
+    vocabularySimilarity(ideas, context),
     0.145,
   );
 }

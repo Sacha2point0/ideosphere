@@ -31,6 +31,7 @@ import { providers } from "../../packages/contracts";
 import { vectorProximity } from "../../packages/contracts/proximity";
 import { hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
+import { suggestionRequest, suggestGroups } from "./group-suggestions";
 
 type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
 function check<T>(schema: z.ZodType<T>, body: unknown) {
@@ -219,6 +220,29 @@ export class CollectController {
     } catch {
       throw new BadGatewayException("Le modèle a renvoyé des données incompatibles.");
     }
+  }
+  @Post("workshops/:id/group-suggestions")
+  async suggestions(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(suggestionRequest, body);
+    const row = await this.find(id);
+    const profile = await this.store.get(row.profile_id);
+    const stale = () =>
+      new ConflictException("L’atelier ou le modèle a changé. Relancez les suggestions.");
+    if (!profile || profile.revision !== request.profileRevision || row.revision !== request.revision)
+      throw stale();
+    const proposals = await suggestGroups(this.ai, row.data, profile, request);
+    // New arrivals stay out of an in-progress review. Edits invalidate it.
+    const latest = (await this.find(id)).data;
+    const version = new Map(latest.pops.filter((p) => !p.deleted).map((p) => [p.id, p.version]));
+    if (
+      (await this.store.get(row.profile_id))?.revision !== profile.revision ||
+      latest.board?.version !== row.data.board?.version ||
+      row.data.title !== latest.title ||
+      row.data.question !== latest.question ||
+      row.data.pops.some((p) => !p.deleted && version.get(p.id) !== p.version)
+    )
+      throw stale();
+    return proposals;
   }
   @Post("workshops/:id/share")
   async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {

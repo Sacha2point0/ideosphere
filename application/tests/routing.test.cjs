@@ -11,6 +11,22 @@ const setup = (provider, model = "exemple", task = "suggest_keyword", localOnly 
   return ai;
 };
 
+test("Le JSON contraint d’Ollama reste limité à la demande structurée", async () => {
+  const calls = [];
+  const router = new AIRouter({}, async (url, opts) => {
+    calls.push(JSON.parse(opts.body));
+    return Response.json(success);
+  });
+  const ai = setup("ollama", "qwen3.5:4b-mlx", "suggest_groups");
+  const outputSchema = { type: "object", properties: { groups: { type: "array" } } };
+  await router.run(ai, "suggest_groups", { ...mockChat, outputSchema });
+  await router.run(ai, "suggest_groups", mockChat);
+  assert.equal(calls[0].reasoning_effort, "none");
+  assert.deepEqual(calls[0].response_format.json_schema.schema, outputSchema);
+  assert.equal(calls[1].reasoning_effort, undefined);
+  assert.equal(calls[1].response_format, undefined);
+});
+
 test("Les huit tâches sont désactivées par défaut, sans aucun appel", async () => {
   let calls = 0;
   const router = new AIRouter({}, async () => {
