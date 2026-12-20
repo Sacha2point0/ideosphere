@@ -397,7 +397,7 @@ export function Effects({
           <span className="switch" />
         </button>
       ))}
-      <label htmlFor="tone">Son à l’arrivée</label>
+      <label htmlFor="tone">Son des arrivées et des déplacements</label>
       <select
         id="tone"
         value={options.tone}
@@ -440,8 +440,6 @@ export function Effects({
               void enable(true, options, undefined, {
                 kind,
                 count,
-                from: 0.25,
-                to: 0.75,
                 reduced: !options.animate || matchMedia("(prefers-reduced-motion: reduce)").matches,
               })
             }

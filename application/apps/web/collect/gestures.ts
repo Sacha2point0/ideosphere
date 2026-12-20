@@ -338,15 +338,11 @@ export function useGestures({
     }
     if (!g.moved) {
       if (g.node) {
-        const { vx, vy } = velocity(g.samples, now);
         const area = viewport.current!.getBoundingClientRect();
-        const from = relativePoint(area, g.screen.x, g.screen.y).x;
         soundMovement(options, {
           kind: "move",
           count: g.nodes.length,
-          from,
-          to: relativePoint(area, e.clientX + vx * 0.13, e.clientY).x,
-          speed: Math.hypot(vx, vy),
+          x: relativePoint(area, e.clientX, e.clientY).x,
         });
       }
       close();

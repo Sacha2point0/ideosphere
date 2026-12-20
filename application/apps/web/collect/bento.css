@@ -208,11 +208,11 @@
   font-size: clamp(16px, 1.6vw, 25px);
 }
 .gesture-note.joining {
-  background: var(--bento-0, #b4d3c0);
+  background: var(--bento-0, #50e0a7);
   color: var(--bento-text, #2b1533);
 }
 .gesture-note.exit {
-  background: var(--bento-1, #ebc29e);
+  background: var(--bento-1, #ffa34d);
   color: var(--bento-text, #2b1533);
 }
 .group-count {

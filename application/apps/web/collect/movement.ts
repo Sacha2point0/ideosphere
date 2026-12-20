@@ -116,11 +116,7 @@ export class BoardMovement {
         soundMovement(options, {
           kind: change.kind,
           count: subjects.length,
-          from: waveCenter(
-            area,
-            subjects.map((s) => s.from),
-          )?.x,
-          to: waveCenter(
+          x: waveCenter(
             area,
             subjects.map((s) => s.to),
           )?.x,

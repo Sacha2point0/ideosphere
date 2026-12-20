@@ -26,19 +26,19 @@ import type { Bento, Tile } from "./bento-layout";
 import { placeSelection } from "./gestures";
 import "./bento.css";
 
-// Muted mineral and paper colours keep the projected words prominent.
+// Bright flat colours on plum. The cobalt tile uses a light foreground.
 const paints = [
-  ["#B4D3C0"],
-  ["#EBC29E"],
-  ["#BFB2D9"],
-  ["#455472", "#FFF9F2"],
-  ["#E7D59F"],
-  ["#DEACB8"],
-  ["#A6C6D7"],
-  ["#D8CADB"],
-  ["#E8C7BA"],
-  ["#ACCFCD"],
-  ["#C4C7E1"],
+  ["#50E0A7"],
+  ["#FFA34D"],
+  ["#AF8AFF"],
+  ["#3754CD", "#FFF9F2"],
+  ["#FFDB50"],
+  ["#FF7297"],
+  ["#56CEFC"],
+  ["#F48CE5"],
+  ["#FF805E"],
+  ["#42D8D5"],
+  ["#8FA8FF"],
 ] as const;
 export function clientPaints(theme: Theme): CSSProperties {
   if (
@@ -72,7 +72,7 @@ export function clientPaints(theme: Theme): CSSProperties {
 export function tileColor(number: number, capsule = false) {
   const index = (number - 1) % paints.length;
   const [paint, ink = "#2B1533"] = paints[index]!;
-  const fill = capsule ? "color-mix(in srgb, " + paint + " 40%, #FFF8EE)" : paint;
+  const fill = capsule ? "color-mix(in srgb, " + paint + " 60%, #FFF8EE)" : paint;
   return {
     "--tile-fill": "var(--bento-" + index + ", " + fill + ")",
     "--tile-ink": "var(--bento-text," + (capsule ? "#2B1533" : ink) + ")",

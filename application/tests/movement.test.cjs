@@ -6,12 +6,7 @@ const {
   delta,
   landingFrames,
 } = require("../apps/web/collect/movement-model.ts");
-const {
-  renderMotion,
-  score,
-  soundMovement,
-  sampleRate,
-} = require("../apps/web/collect/movement-sound.ts");
+const { soundMovement } = require("../apps/web/collect/movement-sound.ts");
 const { PopSounds } = require("../apps/web/collect/sounds.js");
 
 const words = Array.from({ length: 102 }, (_, i) => ({ id: "w" + i, keyword: "Temps" }));
@@ -71,41 +66,55 @@ test("Le vol part de la taille et du centre observés et se termine exactement d
   }
 });
 
-test("Une sélection plus grande enrichit et abaisse le son, sans superposer des centaines de voix", () => {
-  const one = score({ kind: "move", count: 1 }),
-    five = score({ kind: "move", count: 5 }),
-    all = score({ kind: "move", count: 102 });
-  assert(one.length < five.length && five.length < all.length);
-  assert(one.pitch > five.pitch && five.pitch > all.pitch);
-  assert.deepEqual([one.voices, five.voices, all.voices], [1, 5, 7]);
-  assert.equal(score({ kind: "cloud", count: 5000 }).voices, 7);
-  assert(
-    score({ kind: "move", count: 3, speed: 30 }).pitch <
-      score({ kind: "move", count: 3, speed: 1400 }).pitch,
-  );
-  assert.equal(renderMotion({ kind: "move", count: 0 }).length, 0);
+function recordPops(t) {
+  const previous = global.document;
+  global.document = { hidden: false };
+  t.after(() => {
+    if (previous) global.document = previous;
+    else delete global.document;
+  });
+  t.mock.method(PopSounds, "prepare", () => ({ state: "running" }));
+  return t.mock.method(PopSounds, "play", () => {}).mock;
+}
+
+test("Un seul pop du timbre choisi accompagne le geste, même pour tout le nuage", (t) => {
+  const calls = recordPops(t);
+  for (const tone of PopSounds.presets) {
+    const options = { tone, enabled: true, volume: 60 };
+    const before = calls.callCount();
+    for (const count of [0, 1, 5, 102, 5000]) soundMovement(options, { kind: "move", count });
+    assert.equal(calls.callCount() - before, 4);
+    const plays = calls.calls.slice(before).map((c) => c.arguments);
+    assert(plays.every(([name, p]) => name === tone && p.volume === 0.6 && p.delay === 0));
+    const [one, five, all, limit] = plays.map(([, p]) => p.pitchMultiplier);
+    assert.equal(one, 1);
+    assert(one > five && five > all);
+    assert.equal(all, 2 ** (-5 / 12));
+    assert.equal(all, limit);
+  }
 });
 
-test("Un signal borné par geste, avec une résolution audible à l’arrivée dans le bento", () => {
-  for (const kind of ["move", "cloud", "group"])
-    for (const count of [1, 3, 7, 102, 5000]) {
-      const cue = { kind, count },
-        plan = score(cue),
-        samples = renderMotion(cue);
-      assert.equal(samples.length, Math.ceil(plan.length * sampleRate));
-      assert(samples.length < sampleRate);
-      assert(samples.every((s) => Number.isFinite(s) && Math.abs(s) < 1));
-      assert.equal(Math.abs(samples[0]), 0);
-      assert(Math.abs(samples.at(-1)) < 0.001);
-      const tail = samples.slice(Math.ceil(plan.flight * sampleRate));
-      assert.equal(
-        tail.some((s) => Math.abs(s) > 0.1),
-        kind === "group",
-      );
-    }
-  assert(
-    score({ kind: "group", count: 3, reduced: true }).length < score({ kind: "group", count: 3 }).length,
+test("Le groupe joue le même pop à l’arrivée, immédiatement en mouvement réduit", (t) => {
+  const calls = recordPops(t);
+  const opts = { tone: "bubble", enabled: true, volume: 70 };
+  for (const [kind, reduced] of [
+    ["move", false],
+    ["cloud", false],
+    ["group", false],
+    ["group", true],
+  ])
+    soundMovement(opts, { kind, count: 4, x: 1, reduced });
+  assert.deepEqual(
+    calls.calls.map((c) => c.arguments[1].delay),
+    [0, 0, 0.52, 0],
   );
+  for (const {
+    arguments: [name, p],
+  } of calls.calls) {
+    assert.equal(name, "bubble");
+    assert.equal(p.pitchMultiplier, 2 ** (-2 / 12));
+    assert.equal(p.pan, 0.55);
+  }
 });
 
 test("Le son respecte l’activation, le volume, la visibilité, la stéréo et l’arrêt immédiat", (t) => {
@@ -126,6 +135,9 @@ test("Le son respecte l’activation, le volume, la visibilité, la stéréo et 
     linearRampToValueAtTime(v) {
       this.end = v;
     },
+    exponentialRampToValueAtTime(v) {
+      this.end = v;
+    },
     cancelScheduledValues() {},
     setTargetAtTime(v) {
       this.target = v;
@@ -136,20 +148,15 @@ test("Le son respecte l’activation, le volume, la visibilité, la stéréo et 
     state: "running",
     currentTime: 0,
     destination: { channelCount: 2 },
-    createBuffer(_, n, rate) {
-      return {
-        duration: n / rate,
-        copyToChannel(data) {
-          this.samples = data;
-        },
-      };
-    },
-    createBufferSource() {
+    createOscillator() {
       return {
         ...connect(),
-        start() {
+        frequency: parameter(),
+        start(at) {
+          this.at = at;
           sounds.push(this);
         },
+        stop() {},
       };
     },
     createStereoPanner() {
@@ -174,8 +181,8 @@ test("Le son respecte l’activation, le volume, la visibilité, la stéréo et 
     if (oldWin) global.window = oldWin;
     else delete global.window;
   });
-  const cue = { kind: "group", count: 8, from: 0, to: 1 };
-  const play = (enabled, volume) => soundMovement({ enabled, volume }, cue);
+  const cue = { kind: "group", count: 1, x: 0 };
+  const play = (enabled, volume) => soundMovement({ enabled, volume, tone: "bubble" }, cue);
   play(false, 60);
   play(true, 0);
   global.document.hidden = true;
@@ -187,16 +194,18 @@ test("Le son respecte l’activation, le volume, la visibilité, la stéréo et 
   ctx.state = "running";
   play(true, 46);
   assert.equal(sounds.length, 1);
-  const master = sounds[0].to;
+  assert.equal(sounds[0].frequency.value, 240);
+  assert.equal(sounds[0].frequency.end, 920);
+  assert.equal(sounds[0].at, 0.52);
+  const master = sounds[0].to.to;
   assert.equal(master.gain.value, 0.46);
   assert.equal(master.to.pan.value, -0.55);
-  assert.equal(master.to.pan.end, 0.55);
   PopSounds.stop();
   assert.equal(master.gain.target, 0);
   sounds[0].onended();
   assert.equal(master.to, null);
   ctx.destination.channelCount = 1;
   play(true, 40);
-  assert.equal(sounds[1].to.to, ctx.destination);
+  assert.equal(sounds[1].to.to.to, ctx.destination);
   sounds[1].onended();
 });

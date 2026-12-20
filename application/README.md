@@ -65,9 +65,9 @@ Un mot placé en haut produit un son plus aigu et un mot placé en bas un son pl
 
 Dans **Apparition des pops**, les quatre boutons **1 pop**, **5 pops**, **Nuage** et **Groupe** permettent d’écouter les déplacements sans modifier l’atelier. L’essai active le son pour cette projection. Le haut-parleur et le volume commandent aussi bien les arrivées que les déplacements.
 
-Lors d’un glisser-déposer, le son part une fois au début du déplacement. Il s’enrichit et descend dans le grave avec le nombre d’idées. La vitesse du geste module l’attaque. Le rapprochement et le retour au nuage accompagnent le mouvement des mots d’un seul souffle. Un clic de sélection, le lasso et le redimensionnement de la fenêtre restent silencieux.
+Le glisser-déposer, le rapprochement et le retour au nuage jouent chacun une seule fois le timbre choisi pour les arrivées. La hauteur descend d’un demi-ton chaque fois que le nombre d’idées double, dans la limite de cinq demi-tons. Un clic de sélection, le lasso et le redimensionnement de la fenêtre restent silencieux.
 
-Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se déplacent et grandissent à l’approche de leur destination. Deux notes marquent leur arrivée. Les autres mots s’estompent le temps de faire de la place. La réduction des animations préserve la confirmation sonore si le son est activé. La création du bloc ne déclenche aucune synthèse.
+Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se déplacent et grandissent à l’approche de leur destination. Un seul pop marque leur arrivée. Les autres mots s’estompent le temps de faire de la place. La réduction des animations préserve la confirmation sonore si le son est activé. La création du bloc ne déclenche aucune synthèse. Les couleurs vives du bento par défaut laissent la priorité à la charte du client.
 
 ### Inviter des téléphones sur le réseau local
 
