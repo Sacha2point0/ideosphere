@@ -1,0 +1,137 @@
+import { BadRequestException, ConflictException, NotFoundException } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
+import {
+  remaining,
+  type Pop,
+  type Command,
+  type PublicSession,
+  type Fields,
+} from "../../packages/contracts/collect";
+import type { Profile } from "../../packages/contracts";
+
+type StoredPop = Pop & {
+  authorId: string;
+  requestId: string;
+  history: { at: number; text: string; keyword: string }[];
+};
+export type SessionData = Omit<PublicSession, "revision" | "now"> & {
+  created: number;
+  profileRevision: number;
+  pops: StoredPop[];
+};
+export type Actor = { id: string; name: string };
+export function initialSession(profile: Profile, fields: Fields, open: boolean): SessionData {
+  return {
+    title: fields.title,
+    question: fields.question,
+    minutes: fields.minutes,
+    theme: profile.theme,
+    client: profile.name,
+    profileRevision: profile.revision,
+    status: open ? "open" : "ready",
+    timer: { remaining: fields.minutes * 60000, until: null },
+    created: Date.now(),
+    pops: [],
+  };
+}
+const stop = new Set(
+  "alors ainsi avec avoir avant après aussi autre autres beaucoup cela cette ces chez comme dans des doit donc donner elle elles encore entre est faire faut grâce idée ils les leur leurs mais mettre mieux moins nos nous notre on par pas pendant peut plus pour proposer pouvoir prendre quand que quel quelle quels qui sans ses son sont sous sur tous tout toutes très une vers vos votre vous être créer permettre avoir faire mieux faudrait davantage besoin chaque cela comment pourquoi avoir favoriser organiser vraiment".split(
+    " ",
+  ),
+);
+// A simple editable label. The original contribution is never rewritten.
+export function labelFor(text: string) {
+  const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*/gu) || [];
+  const word =
+    tokens.find((t) => t.length >= 3 && !stop.has(t.toLocaleLowerCase("fr"))) ||
+    tokens.sort((a, b) => b.length - a.length)[0] ||
+    "Idée";
+  return Array.from(word).slice(0, 32).join("");
+}
+export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.now()) {
+  const clock = data.timer;
+  const left = remaining(clock, now);
+  switch (cmd.type) {
+    case "status":
+      data.status = cmd.open ? "open" : "closed";
+      if (!cmd.open) data.timer = { remaining: left, until: null };
+      return;
+    case "configure":
+      data.title = cmd.title;
+      data.question = cmd.question;
+      if (data.minutes !== cmd.minutes) {
+        data.minutes = cmd.minutes;
+        data.timer = { remaining: cmd.minutes * 60000, until: null };
+      }
+      return;
+    case "timer": {
+      if (!data.minutes || data.status !== "open")
+        throw new BadRequestException("Ouvrez une collecte avec minuteur.");
+      if (cmd.action === "pause") data.timer = { remaining: left, until: null };
+      else if (cmd.action === "reset") data.timer = { remaining: data.minutes * 60000, until: null };
+      else if (cmd.action === "start") {
+        if (!left) throw new BadRequestException("Prolongez ou réinitialisez le minuteur.");
+        data.timer = { remaining: left, until: now + left };
+      } else {
+        const amount = Math.max(
+          0,
+          Math.min(24 * 3600000, left + (cmd.action === "plus" ? 60000 : -60000)),
+        );
+        data.timer = {
+          remaining: amount,
+          until: clock.until !== null && left > 0 && amount > 0 ? now + amount : null,
+        };
+      }
+      return;
+    }
+    case "write": {
+      const previous = data.pops.find((p) => p.authorId === actor.id && p.requestId === cmd.requestId);
+      if (previous) {
+        if (previous.source !== cmd.text)
+          throw new ConflictException("Cette contribution a déjà été reçue avec un autre texte.");
+        return { id: previous.id, duplicate: true };
+      }
+      if (data.status !== "open")
+        throw new ConflictException("La collecte n’est pas ouverte. Votre idée reste en attente.");
+      const id = randomUUID();
+      data.pops.push({
+        id,
+        requestId: cmd.requestId,
+        authorId: actor.id,
+        author: actor.name,
+        source: cmd.text,
+        text: cmd.text,
+        at: now,
+        keyword: cmd.keyword || labelFor(cmd.text),
+        detail: false,
+        deleted: false,
+        history: [],
+        version: 1,
+      });
+      return { id, duplicate: false };
+    }
+    case "read": {
+      const selected = new Set(cmd.ids);
+      for (const p of data.pops) if (!p.deleted && selected.has(p.id)) p.detail = cmd.detail;
+      return;
+    }
+    default: {
+      const pop = data.pops.find((p) => p.id === cmd.id);
+      if (!pop) throw new NotFoundException("Pop introuvable.");
+      if (cmd.type === "remove") {
+        pop.deleted = cmd.deleted;
+        return;
+      }
+      if (pop.deleted) throw new ConflictException("Ce pop a été retiré.");
+      if (cmd.type === "position") {
+        pop.position = { x: cmd.x, y: cmd.y };
+        return;
+      }
+      if (pop.version !== cmd.version) throw new ConflictException("Ce pop a changé. Rouvrez sa fiche.");
+      pop.history.push({ at: now, text: pop.text, keyword: pop.keyword });
+      pop.keyword = cmd.keyword;
+      pop.text = cmd.text;
+      pop.version++;
+    }
+  }
+}

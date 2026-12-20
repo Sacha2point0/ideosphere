@@ -1,6 +1,6 @@
-# Idéosphère · Réglages client
+# Idéosphère · Collect et réglages client
 
-Ce premier lot prépare un atelier en choisissant la charte du client et les traitements d’intelligence artificielle autorisés. La projection et le mobile sont des aperçus interactifs sur des exemples fictifs. L’atelier collaboratif en temps réel, l’authentification, les traitements métier et la captation audio appartiennent aux lots suivants.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Les proximités sémantiques, le regroupement, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -13,7 +13,25 @@ npm test
 npm start
 ```
 
-Ouvrir [les réglages](http://127.0.0.1:4317). La première exécution crée un profil Idéosphère et une base [PGlite](https://pglite.dev/docs/) dans `.data`. Un seul processus doit ouvrir cette base. Avec `DATABASE_URL`, l’application utilise PostgreSQL via le même schéma. Les tests emploient des bases temporaires et des fournisseurs simulés, sans dépense d’IA.
+Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution crée un profil Idéosphère et une base [PGlite](https://pglite.dev/docs/) dans `.data`. Un seul processus doit ouvrir cette base. Avec `DATABASE_URL`, l’application utilise PostgreSQL via le même schéma. Les tests emploient des bases temporaires et des fournisseurs simulés, sans dépense d’IA.
+
+## Essayer la collecte écrite
+
+1. Choisir le client, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
+2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
+3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en faisant glisser la flèche vers le haut. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
+4. Survoler un mot puis cliquer sur **Source** pour voir la phrase exacte et l’auteur. La flèche bas du clavier donne accès au bouton de la bulle quand le mot a le focus. Modifier le pop ou en ajouter un manuellement. La saisie initiale est conservée. Le mot-clé proposé suit une règle locale simple. La collecte écrite ne fait aucun appel aux modèles configurés.
+5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
+6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
+
+### Inviter des téléphones sur le réseau local
+
+Utiliser des exemples non confidentiels et un réseau de confiance. Le partage de test utilise HTTP sans chiffrement. Sur le même Wi-Fi, les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.
+
+- Dans une collecte ouverte, choisir **Inviter le groupe** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
+- Un seul atelier à la fois peut ouvrir ce second accès. Le serveur utilise une adresse IPv4 privée du poste et le port 4318 par défaut, configurable par `PARTICIPANT_PORT`. Le serveur participant autorise uniquement la page et les ressources nécessaires, les notifications de cette séance, sa consigne, l’identification et l’envoi. Il ne distribue ni sources ni réglages d’administration.
+- **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Le partage est désactivé dans le conteneur.
+- Les données d’atelier, les identités de participation et les corrections sont conservées dans la base locale. Retirer un pop est réversible. L’effacement définitif et la politique de conservation restent à mettre en place avant utilisation avec des contenus sensibles.
 
 ## Essayer deux profils
 
@@ -60,7 +78,7 @@ Pour un accès permanent partagé par les profils autorisés, définir une clé 
 | [Kimi (Moonshot)](https://platform.kimi.ai/docs/get-your-api-key) | `MOONSHOT_API_KEY` | Texte |
 | Autre API compatible OpenAI | `CUSTOM_AI_BASE_URL` en HTTPS et clé temporaire ou `CUSTOM_AI_KEY` | Texte, vecteurs et transcription selon le service |
 
-Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. L’extraction de pops, leur provenance et les autres sorties métier restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
+Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. L’extraction de pops depuis une transcription, leurs références audio et les autres sorties métier de l’IA restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
 
 L’application interdit la redirection et le remplacement automatique d’un fournisseur. Le mode local limite les destinations directes à la boucle locale du serveur. L’opérateur doit également désactiver le relais cloud dans le service d’inférence et vérifier les modèles installés. Dans Docker, la boucle locale appartient au conteneur. Un moteur sur un autre ordinateur nécessite une liaison privée terminée dans ce contexte. Aucun modèle n’est installé avec l’application.
 
@@ -72,10 +90,10 @@ Cette console s’adresse à un opérateur local de confiance. Elle n’a pas en
 
 ## Organisation
 
-- `apps/web` contient l’interface React et l’aperçu.
-- `apps/api` expose les profils et le test de connexion via NestJS.
+- `apps/web` contient les réglages, la projection et le formulaire participant en React.
+- `apps/api` gère les profils, les séances et les accès avec NestJS. Socket.IO signale les changements, puis chaque écran relit les données autorisées.
 - `packages/contracts` partage les schémas de validation et les capacités.
 - `packages/ai` choisit l’adaptateur côté serveur.
-- `tests` vérifie les contrats, l’API, le routage et la persistance.
+- `tests` vérifie les contrats, la collecte, la séparation des accès, le routage et la persistance.
 
 Les sources d’atelier, les profils réels, la base locale, les secrets et les maquettes privées restent hors du dépôt public.

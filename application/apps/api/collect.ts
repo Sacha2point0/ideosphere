@@ -1,0 +1,177 @@
+import {
+  Body,
+  Controller,
+  Post,
+  Get,
+  Param,
+  ParseUUIDPipe,
+  BadRequestException,
+  ForbiddenException,
+  NotFoundException,
+  ConflictException,
+} from "@nestjs/common";
+import { randomUUID, randomBytes } from "node:crypto";
+import { z } from "zod";
+import {
+  createSession,
+  identify,
+  submission,
+  command,
+  type Command,
+  type PublicSession,
+  type HostSession,
+  type SessionItem,
+} from "../../packages/contracts/collect";
+import { apply, initialSession, type Actor, type SessionData } from "./collect-domain";
+import { LiveHub } from "./live";
+import { Store } from "./store";
+
+type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
+function check<T>(schema: z.ZodType<T>, body: unknown) {
+  const result = schema.safeParse(body);
+  if (!result.success) throw new BadRequestException("Vérifiez les champs et la longueur du texte.");
+  return result.data;
+}
+function participantView(row: Row): PublicSession {
+  const { client, theme, title, question, minutes, timer, status } = row.data;
+  return {
+    client,
+    theme,
+    title,
+    question,
+    minutes,
+    timer,
+    status,
+    now: Date.now(),
+    revision: row.revision,
+  };
+}
+@Controller("api")
+export class CollectController {
+  constructor(
+    private store: Store,
+    private live: LiveHub,
+  ) {}
+  private async find(value: string, column: "code" | "id" = "id") {
+    const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE " + column + "=$1", [
+      value,
+    ]);
+    if (!row) throw new NotFoundException("Atelier introuvable. Vérifiez le lien.");
+    return row;
+  }
+
+  // Serialise concurrent contributions within this process. A conditional UPDATE
+  // also protects against a stale snapshot written by a different process.
+  private pending = new Map<string, Promise<void>>();
+  private async change(id: string, cmd: Command, actor: Actor) {
+    const previous = this.pending.get(id) ?? Promise.resolve();
+    let done!: () => void;
+    const slot = new Promise<void>((resolve) => {
+      done = resolve;
+    });
+    this.pending.set(id, slot);
+    await previous;
+    try {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const row = await this.find(id);
+        const receipt = apply(row.data, cmd, actor);
+        if (receipt?.duplicate) return receipt;
+        const saved = await this.store.query(
+          "UPDATE collect_sessions SET data=$1, revision=revision+1 WHERE id=$2 AND revision=$3 RETURNING revision",
+          [JSON.stringify(row.data), id, row.revision],
+        );
+        if (saved.length) {
+          this.live.notify(id, row.code, ["timer", "status", "configure"].includes(cmd.type));
+          return receipt ?? { ok: true };
+        }
+      }
+      throw new ConflictException("L’atelier a changé. Réessayez.");
+    } finally {
+      done();
+      if (this.pending.get(id) === slot) this.pending.delete(id);
+    }
+  }
+
+  @Get("workshops")
+  list(): Promise<SessionItem[]> {
+    return this.store
+      .query<SessionItem>(`SELECT id, profile_id AS "profileId", data->>'title' AS title, data->>'question' AS question,
+      data->>'status' AS status, (data->'created') AS created,
+      jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)')) AS count
+      FROM collect_sessions ORDER BY created_at DESC`);
+  }
+  @Post("workshops")
+  async create(@Body() body: unknown) {
+    const fields = check(createSession, body);
+    const profile = await this.store.get(fields.profileId);
+    if (!profile) throw new NotFoundException("Profil client introuvable.");
+    const id = randomUUID(),
+      code = randomBytes(12).toString("base64url");
+    await this.store.query(
+      "INSERT INTO collect_sessions(id,code,profile_id,data) VALUES ($1,$2,$3,$4)",
+      [id, code, profile.id, JSON.stringify(initialSession(profile, fields, fields.open))],
+    );
+    return { id };
+  }
+  @Get("workshops/:id")
+  async host(@Param("id", ParseUUIDPipe) id: string): Promise<HostSession> {
+    const row = await this.find(id);
+    const [count] = await this.store.query<{ n: number }>(
+      "SELECT count(*)::int AS n FROM collect_participants WHERE session_id=$1",
+      [id],
+    );
+    const pops = row.data.pops.map(({ requestId, history, authorId, ...pop }) => pop);
+    return {
+      ...participantView(row),
+      pops,
+      id,
+      profileId: row.profile_id,
+      code: row.code,
+      created: row.data.created,
+      participants: count?.n || 0,
+      sharing: this.live.url(row.code),
+      hasNetwork: !!this.live.address(),
+    };
+  }
+  @Post("workshops/:id/commands")
+  command(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.change(id, check(command, body), { id: "host", name: "Facilitateur" });
+  }
+  @Post("workshops/:id/share")
+  async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { enabled } = check(z.strictObject({ enabled: z.boolean() }), body);
+    const row = await this.find(id);
+    if (enabled && row.data.status !== "open")
+      throw new ConflictException("Ouvrez d’abord la collecte.");
+    await this.live.share(id, row.code, enabled);
+    return { url: this.live.url(row.code) };
+  }
+  @Get("participate/:code")
+  async participant(@Param("code") code: string) {
+    return participantView(await this.find(code, "code"));
+  }
+  @Post("participate/:code/identity")
+  async register(@Param("code") code: string, @Body() body: unknown) {
+    const { alias } = check(identify, body);
+    const row = await this.find(code, "code");
+    if (row.data.status !== "open") throw new ConflictException("La collecte n’est pas ouverte.");
+    const token = randomBytes(24).toString("hex");
+    await this.store.query(
+      "INSERT INTO collect_participants(id,session_id,alias,token) VALUES ($1,$2,$3,$4)",
+      [randomUUID(), row.id, alias, token],
+    );
+    this.live.notify(row.id, code, false);
+    return { alias, token };
+  }
+  @Post("participate/:code/ideas")
+  async contribute(@Param("code") code: string, @Body() body: unknown) {
+    const { token, text, requestId } = check(submission, body);
+    const [actor] = await this.store.query<Actor & { session: string }>(
+      `SELECT p.id, p.alias AS name, p.session_id AS session
+      FROM collect_participants p JOIN collect_sessions s ON p.session_id=s.id WHERE s.code=$1 AND p.token=$2`,
+      [code, token],
+    );
+    if (!actor) throw new ForbiddenException("Identifiez-vous à nouveau pour cet atelier.");
+    return this.change(actor.session, { type: "write", text, requestId }, actor);
+  }
+}

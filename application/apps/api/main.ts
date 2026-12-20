@@ -27,6 +27,8 @@ import {
 } from "../../packages/contracts";
 import { AIRouter, ModelError } from "../../packages/ai";
 import { Store } from "./store";
+import { LiveHub } from "./live";
+import { CollectController } from "./collect";
 
 function read<T>(schema: z.ZodType<T>, body: unknown): T {
   const result = schema.safeParse(body);
@@ -119,8 +121,9 @@ class ProfilesController {
 }
 
 @Module({
-  controllers: [ProfilesController],
+  controllers: [ProfilesController, CollectController],
   providers: [
+    LiveHub,
     { provide: Store, useFactory: () => Store.connect() },
     { provide: AIRouter, useFactory: () => new AIRouter() },
   ],
@@ -129,20 +132,21 @@ class AppModule {}
 
 export async function makeApp() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ["warn", "error"] });
+  const live = app.get(LiveHub);
   app.disable("x-powered-by");
   // This settings console is for a trusted local operator, never a public endpoint.
   app.use((req: Request, res: Response, next: NextFunction) => {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     );
     res.setHeader("Referrer-Policy", "no-referrer");
     if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
     const host = req.get("host") || "";
     const origin = req.get("origin");
     if (
-      !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host) ||
+      (!live.guestRequests.has(req) && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||
       (origin && origin !== "http://" + host) ||
       (!["GET", "HEAD"].includes(req.method) && (!origin || !req.is("application/json")))
     ) {
@@ -152,6 +156,7 @@ export async function makeApp() {
     next();
   });
   app.useStaticAssets(resolve("dist/web"));
+  live.attach(app.getHttpServer(), app.getHttpAdapter().getInstance());
   return app;
 }
 if (require.main === module) {

@@ -31,11 +31,20 @@ export class Store {
         JSON.stringify({ name: "Idéosphère", theme: original, ai: manual() }),
       ],
     );
+    await store.query(`CREATE TABLE IF NOT EXISTS collect_sessions (
+      id uuid PRIMARY KEY, code text UNIQUE NOT NULL, profile_id uuid NOT NULL REFERENCES profiles(id),
+      revision integer NOT NULL DEFAULT 1, data jsonb NOT NULL, created_at timestamptz NOT NULL DEFAULT now())`);
+    await store.query(`CREATE TABLE IF NOT EXISTS collect_participants (
+      id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES collect_sessions(id), alias text NOT NULL, token text NOT NULL UNIQUE)`);
+    await store.query("CREATE INDEX IF NOT EXISTS collect_members ON collect_participants(session_id)");
     return store;
   }
-  private async query(sql: string, args: (string | number)[] = []) {
-    if (this.db instanceof Pool) return (await this.db.query<Row>(sql, args)).rows;
-    return (await this.db.query<Row>(sql, args)).rows;
+  async query<T extends Record<string, any> = Row>(
+    sql: string,
+    args: (string | number)[] = [],
+  ): Promise<T[]> {
+    if (this.db instanceof Pool) return (await this.db.query<T>(sql, args)).rows;
+    return (await this.db.query<T>(sql, args)).rows;
   }
   async list() {
     return (await this.query("SELECT * FROM profiles ORDER BY created_at, id")).map(profile);

@@ -1,0 +1,390 @@
+import { useEffect, useMemo, useState, type FormEvent } from "react";
+import {
+  Copy,
+  ExternalLink,
+  AudioLines,
+  Plus,
+  Minus,
+  Pause,
+  Play,
+  RotateCcw,
+  Wifi,
+  WifiOff,
+  Trash2,
+} from "lucide-react";
+import QRCode from "qrcode";
+import {
+  remaining,
+  type Fields,
+  type Command,
+  type HostSession,
+  type Pop,
+} from "../../../packages/contracts/collect";
+import { Clock, Dialog, SetupFields, newRequest } from "./shared";
+import type { Options } from "./arrival";
+import { PopSounds } from "./sounds";
+
+type Base = {
+  session: HostSession;
+  command: (value: Command) => Promise<boolean>;
+  close: () => void;
+  error: string;
+};
+export function Settings({ session, command, close, error }: Base) {
+  const [fields, setFields] = useState<Fields>({
+    title: session.title,
+    question: session.question,
+    minutes: session.minutes,
+  });
+  return (
+    <Dialog title="Réglages de l’atelier" close={close}>
+      <form
+        onSubmit={async (e) => {
+          e.preventDefault();
+          if (await command({ type: "configure", ...fields })) close();
+        }}
+      >
+        <SetupFields fields={fields} onChange={setFields} />
+        {session.minutes !== fields.minutes && (
+          <p>Changer la durée réinitialise le minuteur pour tout le monde.</p>
+        )}
+        {error && (
+          <p role="alert" className="row-error">
+            {error}
+          </p>
+        )}
+        <button type="submit" className="primary" disabled={!fields.title.trim()}>
+          Enregistrer
+        </button>
+      </form>
+    </Dialog>
+  );
+}
+
+export function QR({ value }: { value: string }) {
+  const { path, size } = useMemo(() => {
+    const { modules } = QRCode.create(value, { errorCorrectionLevel: "M" });
+    let path = "";
+    for (let y = 0; y < modules.size; y++)
+      for (let x = 0; x < modules.size; x++)
+        if (modules.get(y, x)) path += "M" + (x + 4) + " " + (y + 4) + "h1v1h-1z";
+    return { size: modules.size + 8, path };
+  }, [value]);
+  return (
+    <svg
+      className="join-code"
+      viewBox={"0 0 " + size + " " + size}
+      shapeRendering="crispEdges"
+      aria-label="QR code de participation"
+      role="img"
+    >
+      <rect width={size} height={size} fill="#fff" />
+      <path d={path} fill="#19081c" stroke="none" />
+    </svg>
+  );
+}
+export function Invite({
+  session,
+  close,
+  share,
+  error,
+}: {
+  session: HostSession;
+  close: () => void;
+  share: (on: boolean) => Promise<void>;
+  error: string;
+}) {
+  const [copied, mark] = useState(false),
+    [busy, setBusy] = useState(false);
+  const url = session.sharing,
+    local = "/?participer=" + session.code;
+  return (
+    <Dialog title="Faire participer le groupe" close={close} wide>
+      {url ? (
+        <>
+          <p>Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier.</p>
+          <QR value={url} />
+          <div className="copy-link">
+            <input
+              readOnly
+              aria-label="Lien de participation"
+              value={url}
+              onFocus={(e) => e.target.select()}
+            />
+            <button
+              className="square"
+              aria-label="Copier le lien"
+              onClick={async () => {
+                try {
+                  await navigator.clipboard.writeText(url);
+                  mark(true);
+                } catch {
+                  document.querySelector<HTMLInputElement>(".copy-link input")?.select();
+                }
+              }}
+            >
+              <Copy />
+            </button>
+          </div>
+          {copied && <p role="status">Lien copié.</p>}
+          <p>Le partage s’arrête automatiquement après 3 heures ou au redémarrage du serveur.</p>
+        </>
+      ) : (
+        <>
+          <p>
+            Pour afficher le QR code, autorisez les téléphones du même réseau à rejoindre cet atelier.
+            Les réglages du facilitateur restent sur cet ordinateur.
+          </p>
+          <p>
+            L’accès local utilise HTTP sans chiffrement. Réservez-le aux essais sur un réseau de
+            confiance, avec des idées non confidentielles.
+          </p>
+          {!session.hasNetwork && <p role="alert">Aucun réseau local compatible détecté.</p>}
+        </>
+      )}
+      <button
+        className="primary"
+        disabled={busy || (!url && (!session.hasNetwork || session.status !== "open"))}
+        onClick={async () => {
+          setBusy(true);
+          try {
+            await share(!url);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {url ? (
+          <>
+            <WifiOff />
+            Arrêter le partage Wi-Fi
+          </>
+        ) : (
+          <>
+            <Wifi />
+            Activer le QR code sur ce réseau
+          </>
+        )}
+      </button>
+      {error && (
+        <p className="row-error" role="alert">
+          {error}
+        </p>
+      )}
+      <a className="test-link" target="_blank" rel="noopener noreferrer" href={local}>
+        <ExternalLink /> Tester dans un autre onglet
+      </a>
+    </Dialog>
+  );
+}
+
+export function PopEditor({ session, command, pop, close, error }: Base & { pop?: Pop }) {
+  const [text, setText] = useState(pop?.text || ""),
+    [keyword, setWord] = useState(pop?.keyword || "");
+  const [busy, setBusy] = useState(false);
+  const [request] = useState(newRequest);
+  async function save(e: FormEvent) {
+    e.preventDefault();
+    if (busy || !text.trim()) return;
+    setBusy(true);
+    try {
+      if (
+        await command(
+          pop
+            ? { type: "edit", id: pop.id, text, keyword, version: pop.version }
+            : { type: "write", text, keyword: keyword.trim() || undefined, requestId: request },
+        )
+      )
+        close();
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <Dialog title={pop ? "Modifier le pop" : "Ajouter un pop"} close={close}>
+      <form onSubmit={save}>
+        <label htmlFor="edit-pop">Idée</label>
+        <textarea
+          id="edit-pop"
+          autoFocus
+          maxLength={400}
+          rows={4}
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          required
+        />
+        <label htmlFor="edit-key">Mot-clé</label>
+        <input
+          id="edit-key"
+          placeholder="Choisi dans la phrase si le champ reste vide"
+          maxLength={36}
+          required={!!pop}
+          value={keyword}
+          onChange={(e) => setWord(e.target.value)}
+        />
+        <p>
+          {pop
+            ? "La source et l’auteur resteront intacts."
+            : "L’idée apparaîtra sous le nom « Facilitateur »."}
+        </p>
+        {error && (
+          <p className="row-error" role="alert">
+            {error}
+          </p>
+        )}
+        <button
+          className="primary"
+          disabled={busy || !text.trim() || (pop ? !keyword.trim() : session.status !== "open")}
+        >
+          {pop ? "Enregistrer" : "Envoyer le pop"}
+        </button>
+        {pop && (
+          <button
+            type="button"
+            className="remove-pop"
+            onClick={async () => {
+              if (
+                confirm("Retirer ce pop de la constellation ?") &&
+                (await command({ type: "remove", id: pop.id, deleted: true }))
+              )
+                close();
+            }}
+          >
+            <Trash2 />
+            Retirer le pop
+          </button>
+        )}
+      </form>
+    </Dialog>
+  );
+}
+
+export function Effects({
+  options,
+  update,
+  enable,
+  close,
+  soundError,
+}: {
+  options: Options;
+  update: (p: Partial<Options>) => void;
+  enable: (on: boolean, settings?: Options) => Promise<void>;
+  close: () => void;
+  soundError: string;
+}) {
+  return (
+    <Dialog title="Apparition des pops" close={close}>
+      {(
+        [
+          ["enabled", "Activer le son"],
+          ["phrase", "Montrer la phrase à l’arrivée"],
+          ["animate", "Animer les apparitions"],
+        ] as const
+      ).map(([field, label]) => (
+        <button
+          key={field}
+          className="effect-row"
+          role="switch"
+          aria-checked={options[field]}
+          onClick={() =>
+            field === "enabled" ? enable(!options.enabled) : update({ [field]: !options[field] })
+          }
+        >
+          {label}
+          <span className="switch" />
+        </button>
+      ))}
+      <label htmlFor="tone">Sonorité</label>
+      <select
+        id="tone"
+        value={options.tone}
+        onChange={(e) => {
+          const tone = e.target.value;
+          update({ tone });
+          if (options.enabled) void enable(true, { ...options, tone });
+        }}
+      >
+        {PopSounds.presets.map((id) => (
+          <option key={id} value={id}>
+            {PopSounds.label(id)}
+          </option>
+        ))}
+      </select>
+      <label htmlFor="volume">Volume · {options.volume} %</label>
+      <input
+        id="volume"
+        type="range"
+        min="0"
+        max="100"
+        value={options.volume}
+        onChange={(e) => update({ volume: Number(e.target.value) })}
+      />
+      <button className="primary" onClick={() => enable(true)}>
+        <AudioLines />
+        Activer et écouter
+      </button>
+      {matchMedia("(prefers-reduced-motion: reduce)").matches && (
+        <p>La réduction des animations de cet appareil est prioritaire.</p>
+      )}
+      {soundError && <p role="alert">{soundError}</p>}
+    </Dialog>
+  );
+}
+
+export function TimerControls({
+  session,
+  offset,
+  command,
+}: {
+  session: HostSession;
+  offset: number;
+  command: Base["command"];
+}) {
+  const [, force] = useState(0);
+  const left = remaining(session.timer, Date.now() + offset);
+  const running = !!session.timer.until && left > 0;
+  useEffect(() => {
+    if (!running) return;
+    const id = setTimeout(() => force((x) => x + 1), left + 20);
+    return () => clearTimeout(id);
+  }, [session.timer.until, offset, running]);
+  const action = (a: "plus" | "minus" | "pause" | "start" | "reset") =>
+    void command({ type: "timer", action: a }).then(() => force((x) => x + 1));
+  return (
+    <div className="clock-tools">
+      <Clock session={session} offset={offset} />
+      {session.status === "open" && (
+        <>
+          <button
+            aria-label={running ? "Mettre en pause" : "Démarrer le minuteur"}
+            title={running ? "Pause" : "Démarrer"}
+            onClick={() => action(running ? "pause" : "start")}
+          >
+            {running ? <Pause /> : <Play />}
+          </button>
+          <button
+            aria-label="Retirer une minute"
+            title="Retirer une minute"
+            onClick={() => action("minus")}
+          >
+            <Minus />
+          </button>
+          <button
+            aria-label="Ajouter une minute"
+            title="Ajouter une minute"
+            onClick={() => action("plus")}
+          >
+            <Plus />
+          </button>
+          <button
+            aria-label="Réinitialiser le minuteur"
+            title="Réinitialiser"
+            onClick={() => action("reset")}
+          >
+            <RotateCcw />
+          </button>
+        </>
+      )}
+    </div>
+  );
+}

@@ -1,6 +1,17 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createRoot } from "react-dom/client";
-import { Check, ChevronDown, Cpu, Palette, Plus, RotateCcw, Save, Undo2, X } from "lucide-react";
+import {
+  UsersRound,
+  Check,
+  ChevronDown,
+  Cpu,
+  Palette,
+  Plus,
+  RotateCcw,
+  Save,
+  Undo2,
+  X,
+} from "lucide-react";
 import {
   colors,
   fonts,
@@ -22,6 +33,17 @@ import "@fontsource-variable/dm-sans";
 import "@fontsource-variable/manrope";
 import "@fontsource-variable/fraunces";
 import "./style.css";
+import "./collect/collect.css";
+import { Workshops } from "./collect/home";
+import { Participant } from "./collect/participant";
+import { Projection } from "./collect/projection";
+function currentTab() {
+  return location.hash === "#ia"
+    ? "models"
+    : location.hash === "#apparence"
+      ? "appearance"
+      : "workshops";
+}
 
 const presets: [string, Theme][] = [
   ["Idéosphère", original],
@@ -174,14 +196,23 @@ function App({ initial }: { initial: Bootstrap }) {
   const [draft, setDraft] = useState(
     () => initial.profiles.find((p) => p.id === localStorage.getItem("profile")) ?? initial.profiles[0]!,
   );
-  const [tab, setTab] = useState(() => (location.hash === "#ia" ? "models" : "appearance"));
+  const [tab, setTab] = useState(currentTab);
   useEffect(() => {
-    const navigate = () => setTab(location.hash === "#ia" ? "models" : "appearance");
+    document.title =
+      { workshops: "Ateliers", appearance: "Apparence", models: "Intelligence artificielle" }[tab] +
+      " · Idéosphère";
+  }, [tab]);
+  useEffect(() => {
+    const navigate = () => setTab(currentTab());
     window.addEventListener("hashchange", navigate);
     return () => window.removeEventListener("hashchange", navigate);
   }, []);
-  function openTab(value: "appearance" | "models") {
-    history.replaceState(null, "", value === "models" ? "#ia" : "#apparence");
+  function openTab(value: "appearance" | "models" | "workshops") {
+    history.replaceState(
+      null,
+      "",
+      value === "models" ? "#ia" : value === "appearance" ? "#apparence" : "#ateliers",
+    );
     setTab(value);
   }
   const [busy, setBusy] = useState(false);
@@ -291,7 +322,7 @@ function App({ initial }: { initial: Bootstrap }) {
               <Plus />
             </button>
           </div>
-          <div className="actions">
+          <div className="actions" hidden={tab === "workshops" && !dirty}>
             {dirty && (
               <button
                 className="subtle cancel"
@@ -317,8 +348,11 @@ function App({ initial }: { initial: Bootstrap }) {
       </header>
       <main className="shell">
         <div className="intro">
-          <h1>Réglages client</h1>
-          <nav aria-label="Réglages">
+          <h1>{tab === "workshops" ? "Ateliers" : "Réglages client"}</h1>
+          <nav aria-label="Navigation principale">
+            <button aria-pressed={tab === "workshops"} onClick={() => openTab("workshops")}>
+              <UsersRound /> Ateliers
+            </button>
             <button aria-pressed={tab === "appearance"} onClick={() => openTab("appearance")}>
               <Palette /> Apparence
             </button>
@@ -342,6 +376,9 @@ function App({ initial }: { initial: Bootstrap }) {
               : "")}
         </div>
         <div inert={busy} className="workspace">
+          <div hidden={tab !== "workshops"}>
+            <Workshops key={id} profile={saved} dirty={dirty} />
+          </div>
           <div className="layout" hidden={tab !== "appearance"}>
             <Appearance
               key={reset}
@@ -403,16 +440,20 @@ function App({ initial }: { initial: Bootstrap }) {
 }
 
 const root = createRoot(document.getElementById("root")!);
-root.render(<p className="loading">Chargement des réglages…</p>);
-api<Bootstrap>("settings")
-  .then((data) => root.render(<App initial={data} />))
-  .catch((error) =>
-    root.render(
-      <div className="loading" role="alert">
-        <p>{error.message}</p>
-        <button className="primary" onClick={() => location.reload()}>
-          Réessayer
-        </button>
-      </div>,
-    ),
-  );
+root.render(<p className="loading">Ouverture d’Idéosphère…</p>);
+const query = new URLSearchParams(location.search);
+if (query.has("participer")) root.render(<Participant code={query.get("participer") || ""} />);
+else if (query.has("atelier")) root.render(<Projection id={query.get("atelier") || ""} />);
+else
+  api<Bootstrap>("settings")
+    .then((data) => root.render(<App initial={data} />))
+    .catch((error) =>
+      root.render(
+        <div className="loading" role="alert">
+          <p>{error.message}</p>
+          <button className="primary" onClick={() => location.reload()}>
+            Réessayer
+          </button>
+        </div>,
+      ),
+    );

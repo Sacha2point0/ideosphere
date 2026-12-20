@@ -3,6 +3,8 @@ import { defineConfig } from "vite";
 
 // Bundle the redistribution notices with the self-hosted web fonts.
 export default defineConfig({
+  // Keep even small font subsets on the same origin under the strict content policy.
+  build: { assetsInlineLimit: 0 },
   plugins: [
     {
       name: "font-licenses",
