@@ -20,9 +20,15 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 1. Choisir le client, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
 2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
 3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en faisant glisser la flèche vers le haut. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
-4. Survoler un mot puis cliquer sur **Source** pour voir la phrase exacte et l’auteur. La flèche bas du clavier donne accès au bouton de la bulle quand le mot a le focus. Modifier le pop ou en ajouter un manuellement. La saisie initiale est conservée. Le mot-clé proposé suit une règle locale simple. La collecte écrite ne fait aucun appel aux modèles configurés.
+4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le mot-clé proposé suit une règle locale simple. La collecte écrite ne fait aucun appel aux modèles configurés.
 5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
 6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
+
+### Lire le nuage de mots
+
+Chaque idée garde sa place, même quand son mot-clé apparaît plusieurs fois. Pendant la lecture, les lettres du mot survolé s’animent et les autres mots non sélectionnés s’estompent. Déplacer la souris jusqu’à **Source** garde la bulle ouverte. Sur un petit écran, on peut faire défiler un texte long dans la bulle.
+
+Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle, **↓** rejoint son bouton, **Espace** sélectionne le pop et **Échap** ferme la bulle en conservant la sélection. Désactiver **Animer les apparitions** ou réduire les animations dans le système coupe aussi le mouvement de la bulle et des lettres.
 
 ### Écouter les pops
 

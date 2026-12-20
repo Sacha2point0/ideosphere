@@ -225,6 +225,7 @@ export function Projection({ id }: { id: string }) {
       <div className="live-stage" aria-label="Constellation">
         {active.length ? (
           <Constellation
+            animate={effects.options.animate}
             pops={active}
             selected={selected}
             select={select}

@@ -942,58 +942,6 @@ details.guest-question {
   stroke-width: 2px;
   stroke-dasharray: 6 4;
 }
-.pop-dialog {
-  position: fixed;
-  z-index: 12;
-  display: flex;
-  flex-direction: column;
-  padding: 10px 18px 6px;
-  background: var(--hi);
-  color: var(--board);
-  border-radius: 16px;
-  width: min(420px, calc(100vw - 28px));
-  max-height: 65dvh;
-  box-shadow: 0 12px 40px #15001a38;
-  overflow: auto;
-}
-.pop-dialog strong,
-.pop-dialog button {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  font-size: 14px;
-  font-weight: 730;
-}
-.pop-dialog strong {
-  overflow-wrap: anywhere;
-}
-.pop-dialog p {
-  font-size: clamp(19px, 1.65vw, 27px);
-  line-height: 1.27;
-  font-weight: 650;
-  letter-spacing: -0.026em;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-  padding-bottom: 10px;
-  animation: flip-in 0.32s ease-out;
-}
-.pop-dialog small {
-  font-weight: 610;
-  overflow-wrap: anywhere;
-  padding-block: 4px 10px;
-}
-.pop-dialog .line:last-child {
-  border-top: 1px solid color-mix(in srgb, currentColor 22%, transparent);
-}
-.pop-dialog button:not(:disabled):hover {
-  color: var(--board);
-  text-decoration: underline;
-  text-underline-offset: 4px;
-}
-.pop-dialog button svg {
-  width: 16px;
-  height: 16px;
-}
 .arrival {
   position: absolute;
   inset: 0;
@@ -1049,16 +997,6 @@ details.guest-question {
   }
   to {
     transform: none;
-    opacity: 1;
-  }
-}
-@keyframes flip-in {
-  from {
-    transform: perspective(560px) rotateY(65deg);
-    opacity: 0.2;
-  }
-  to {
-    transform: perspective(560px) rotateY(0);
     opacity: 1;
   }
 }
@@ -1353,8 +1291,7 @@ details.guest-question {
 }
 @media (prefers-reduced-motion: reduce) {
   .kinetic,
-  .kinetic span,
-  .pop-dialog p {
+  .kinetic span {
     animation: none;
   }
 }
