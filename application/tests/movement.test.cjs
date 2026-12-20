@@ -35,7 +35,7 @@ test("Un vrai déplacement se distingue de l’arrivée, de la lecture et des do
   assert.equal(changeOfBoard(initial, board([], words, 100)).kind, "cloud");
 });
 
-test("Pour un groupe, seuls les mots rattachés donnent le nombre de notes", () => {
+test("Pour un groupe, seuls les mots rattachés comptent dans la cascade", () => {
   const group = { number: 1, ids: ["w8", "w11", "w81"] };
   const first = board([group]);
   assert.deepEqual(changeOfBoard(board(), first), { kind: "group", focus: new Set(group.ids) });
@@ -77,43 +77,68 @@ function recordPops(t) {
   return t.mock.method(PopSounds, "play", () => {}).mock;
 }
 
-test("Un seul pop du timbre choisi accompagne le geste, même pour tout le nuage", (t) => {
+test("De 1 à 5 idées, un son par idée, puis une cascade plafonnée à 16 avec chacun des huit timbres", (t) => {
   const calls = recordPops(t);
+  const counts = [0, 1, 2, 3, 4, 5, 6, 10, 15, 50, 100, 102, 5000];
   for (const tone of PopSounds.presets) {
-    const options = { tone, enabled: true, volume: 60 };
     const before = calls.callCount();
-    for (const count of [0, 1, 5, 102, 5000]) soundMovement(options, { kind: "move", count });
-    assert.equal(calls.callCount() - before, 4);
+    const hits = counts.map((count) => {
+      const first = calls.callCount();
+      soundMovement({ tone, enabled: true, volume: 60 }, { kind: "move", count });
+      return calls.callCount() - first;
+    });
+    assert.deepEqual(hits, [0, 1, 2, 3, 4, 5, 6, 8, 9, 13, 16, 16, 16]);
     const plays = calls.calls.slice(before).map((c) => c.arguments);
-    assert(plays.every(([name, p]) => name === tone && p.volume === 0.6 && p.delay === 0));
-    const [one, five, all, limit] = plays.map(([, p]) => p.pitchMultiplier);
-    assert.equal(one, 1);
-    assert(one > five && five > all);
-    assert.equal(all, 2 ** (-5 / 12));
-    assert.equal(all, limit);
+    assert(plays.every(([name, p]) => name === tone && p.volume > 0 && p.volume <= 0.6));
+    const single = plays[0][1];
+    assert.deepEqual(single, { volume: 0.6, pitchMultiplier: 1, pan: 0, delay: 0 });
   }
 });
 
-test("Le groupe joue le même pop à l’arrivée, immédiatement en mouvement réduit", (t) => {
+test("La cascade accélère doucement, monte légèrement et reste courte même pour 102 pops", (t) => {
+  const calls = recordPops(t);
+  for (const kind of ["move", "cloud"]) {
+    for (const count of [3, 5, 15, 102]) {
+      const first = calls.callCount();
+      soundMovement({ tone: "bubble", enabled: true, volume: 70 }, { kind, count, x: 1 });
+      const hits = calls.calls.slice(first).map((c) => c.arguments[1]);
+      assert.equal(hits[0].delay, 0);
+      assert(hits.at(-1).delay < 0.62);
+      assert(hits.every((p) => p.pan === 0.55 && p.pitchMultiplier > 0.93 && p.pitchMultiplier < 1.08));
+      let lastGap = Infinity;
+      for (let i = 1; i < hits.length; i++) {
+        const gap = hits[i].delay - hits[i - 1].delay;
+        assert(gap > 0.035 && gap < lastGap);
+        assert(hits[i].pitchMultiplier > hits[i - 1].pitchMultiplier);
+        lastGap = gap;
+      }
+    }
+  }
+});
+
+test("Le dernier pop suit le dernier mot du groupe, sans attente initiale en mouvement réduit", (t) => {
   const calls = recordPops(t);
   const opts = { tone: "bubble", enabled: true, volume: 70 };
-  for (const [kind, reduced] of [
-    ["move", false],
-    ["cloud", false],
-    ["group", false],
-    ["group", true],
-  ])
-    soundMovement(opts, { kind, count: 4, x: 1, reduced });
-  assert.deepEqual(
-    calls.calls.map((c) => c.arguments[1].delay),
-    [0, 0, 0.52, 0],
-  );
-  for (const {
-    arguments: [name, p],
-  } of calls.calls) {
-    assert.equal(name, "bubble");
-    assert.equal(p.pitchMultiplier, 2 ** (-2 / 12));
-    assert.equal(p.pan, 0.55);
+  for (const [count, last] of [
+    [1, 0.52],
+    [2, 0.558],
+    [3, 0.596],
+    [4, 0.62],
+    [15, 0.62],
+    [102, 0.62],
+  ]) {
+    const play = (reduced) => {
+      const first = calls.callCount();
+      soundMovement(opts, { kind: "group", count, reduced });
+      return calls.calls.slice(first).map((c) => c.arguments[1].delay);
+    };
+    const flight = play(false);
+    const reduced = play(true);
+    assert.equal(flight.length, count <= 5 ? count : count === 15 ? 9 : 16);
+    assert.equal(flight.length, reduced.length);
+    assert(Math.abs(flight.at(-1) - last) < 1e-6);
+    assert.equal(reduced[0], 0);
+    flight.forEach((when, i) => assert(Math.abs(when - flight[0] - reduced[i]) < 1e-6));
   }
 });
 
@@ -208,4 +233,18 @@ test("Le son respecte l’activation, le volume, la visibilité, la stéréo et 
   play(true, 40);
   assert.equal(sounds[1].to.to.to, ctx.destination);
   sounds[1].onended();
+
+  // Muting must also silence every future hit already queued in Web Audio.
+  cue.count = 15;
+  play(true, 60);
+  const pending = sounds.slice(2);
+  assert.equal(pending.length, 9);
+  assert(pending.every((osc) => osc.at > ctx.currentTime));
+  PopSounds.stop();
+  for (const osc of pending) {
+    const gain = osc.to.to;
+    assert.equal(gain.gain.target, 0);
+    osc.onended();
+    assert.equal(gain.to, null);
+  }
 });

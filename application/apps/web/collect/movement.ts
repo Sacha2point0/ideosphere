@@ -4,6 +4,7 @@ import {
   type boardState,
   changeOfBoard,
   delta,
+  groupDelayMs,
   landingFrames,
   type Momentum,
   type Change,
@@ -153,7 +154,7 @@ export class BoardMovement {
     if (distance < 1 && Math.abs(sx - 1) + Math.abs(sy - 1) < 0.02 && change.kind !== "group") return;
     if (order !== undefined) {
       const group = change.kind === "group";
-      const delay = group ? Math.min(order * 38, (100 * order) / Math.max(1, change.focus.size - 1)) : 0;
+      const delay = group ? groupDelayMs(order, change.focus.size) : 0;
       this.animate(
         node,
         landingFrames(d, order + 1, momentum),

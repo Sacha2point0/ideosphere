@@ -1,6 +1,5 @@
 import type { Group } from "../../../packages/contracts/groups";
 import type { Pop } from "../../../packages/contracts/collect";
-import type { MotionCue } from "./movement-sound";
 
 type Slot = { group?: number; index?: number; x?: number; y?: number };
 export function boardState(
@@ -16,7 +15,12 @@ export function boardState(
   return { slots, generation, onlyGroups };
 }
 type State = ReturnType<typeof boardState>;
-export type Change = { kind: MotionCue["kind"]; focus: Set<string> };
+export type Change = { kind: "move" | "group" | "cloud"; focus: Set<string> };
+
+// Keep the last pop in step with the last word, even on a large selection.
+export function groupDelayMs(index: number, count: number) {
+  return Math.min(index * 38, (100 * index) / Math.max(1, count - 1));
+}
 
 // Ignore fresh snapshots, text corrections, formatting and arrivals. Compare
 // identities, never labels. Neighbours making space aren't part of a gesture.
