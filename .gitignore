@@ -2,3 +2,19 @@ __pycache__/
 *.pyc
 .DS_Store
 ~$*
+
+# Fichiers de travail privés et données des ateliers
+/*.html
+/pops-atelier.*
+/Telechargements/
+/apercus/
+/work/
+/Ideosphere-Specifications-*.md
+/DESIGN.md
+/PRODUCT.md
+
+.env
+.env.*
+!.env.example
+*.pem
+*.key

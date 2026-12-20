@@ -1,0 +1,125 @@
+import { z } from "zod";
+
+export const fonts = {
+  anton: "Anton",
+  dm: "DM Sans",
+  manrope: "Manrope",
+  fraunces: "Fraunces",
+} as const;
+
+export const colors = {
+  background: "Fond",
+  words: "Mots-clés",
+  highlight: "Sélection",
+  ink: "Texte",
+} as const;
+export type Color = keyof typeof colors;
+const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
+const font = z.enum(["anton", "dm", "manrope", "fraunces"]);
+export const themeSchema = z.strictObject({
+  background: hex,
+  words: hex,
+  highlight: hex,
+  ink: hex,
+  heading: font,
+  body: font.exclude(["anton"]),
+});
+export type Theme = z.infer<typeof themeSchema>;
+export const original: Theme = {
+  background: "#23002B",
+  words: "#E894FF",
+  highlight: "#93FFE4",
+  ink: "#FFFFFF",
+  heading: "anton",
+  body: "dm",
+};
+function luminance(color: string) {
+  const values = [1, 3, 5]
+    .map((i) => parseInt(color.slice(i, i + 2), 16) / 255)
+    .map((x) => (x <= 0.04045 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4));
+  return values[0]! * 0.2126 + values[1]! * 0.7152 + values[2]! * 0.0722;
+}
+export function contrast(a: string, b: string) {
+  const x = luminance(a),
+    y = luminance(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+export function lowContrast(t: Theme) {
+  return (["words", "highlight", "ink"] as const).filter((key) => contrast(t[key], t.background) < 4.5);
+}
+
+export const tasks = {
+  transcribe: { label: "Transcrire l’audio", kind: "audio" },
+  extract_pops: { label: "Extraire les pops", kind: "chat" },
+  suggest_keyword: { label: "Proposer un mot-clé", kind: "chat" },
+  embed_pops: { label: "Rapprocher les idées", kind: "embedding" },
+  suggest_groups: { label: "Suggérer des groupes", kind: "chat" },
+  summarize_group: { label: "Synthétiser un groupe", kind: "chat" },
+  edit_content: { label: "Reformuler un texte", kind: "chat" },
+  fill_form: { label: "Compléter une fiche", kind: "chat" },
+} as const;
+export type Task = keyof typeof tasks;
+export const taskIds = Object.keys(tasks) as Task[];
+export const providers = {
+  ollama: { label: "Ollama", local: true, kinds: ["chat", "embedding"] },
+  local: { label: "Serveur local", local: true, kinds: ["chat", "embedding", "audio"] },
+  openai: { label: "OpenAI", local: false, kinds: ["chat", "embedding", "audio"] },
+  mistral: { label: "Mistral", local: false, kinds: ["chat", "embedding"] },
+  custom: { label: "API compatible", local: false, kinds: ["chat", "embedding", "audio"] },
+} as const;
+export type Provider = keyof typeof providers;
+export const providerIds = Object.keys(providers) as Provider[];
+export const taskSchema = z.enum(taskIds);
+export const modelSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(140)
+  .regex(/^[a-zA-Z0-9][a-zA-Z0-9_.:/@-]*$/);
+const routeSchema = z.strictObject({ provider: z.enum(providerIds), model: modelSchema });
+export type Route = z.infer<typeof routeSchema>;
+export function allows(task: Task, provider: Provider, localOnly: boolean) {
+  const item = providers[provider];
+  return (!localOnly || item.local) && item.kinds.some((kind) => kind === tasks[task].kind);
+}
+export const aiSchema = z
+  .strictObject({
+    localOnly: z.boolean(),
+    routes: z.record(taskSchema, routeSchema.nullable()),
+  })
+  .superRefine(({ routes, localOnly }, ctx) => {
+    for (const task of taskIds) {
+      const route = routes[task];
+      if (!route) continue;
+      if (
+        !allows(task, route.provider, localOnly) ||
+        (providers[route.provider].local && /(?:^|[-:/])cloud(?:$|[-:/])/i.test(route.model))
+      ) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["routes", task],
+          message: "Modèle ou fournisseur incompatible.",
+        });
+      }
+    }
+  });
+export type AI = z.infer<typeof aiSchema>;
+export function manual(): AI {
+  return { localOnly: true, routes: Object.fromEntries(taskIds.map((t) => [t, null])) as AI["routes"] };
+}
+export const nameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(64)
+  .regex(/^[^\u0000-\u001F\u007F]+$/);
+export const profileSchema = z.strictObject({
+  name: nameSchema,
+  theme: themeSchema.refine((t) => !lowContrast(t).length),
+  ai: aiSchema,
+});
+export const updateSchema = profileSchema.extend({ revision: z.number().int().positive() });
+export type Settings = z.infer<typeof profileSchema>;
+export type Profile = Settings & { id: string; revision: number };
+export type Catalog = Record<Provider, boolean>;
+export type Bootstrap = { profiles: Profile[]; configured: Catalog };
