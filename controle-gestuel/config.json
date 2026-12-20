@@ -1,0 +1,21 @@
+{
+  "delai_activation": 1.0,
+  "delai_desactivation": 0.6,
+  "delai_glisser": 0.35,
+  "delai_raccourci": 0.5,
+  "anti_repetition": 1.0,
+  "seuil_pince": 0.28,
+  "seuil_relache": 0.42,
+  "zone": [
+    0.454,
+    0.278,
+    0.802,
+    0.723
+  ],
+  "filtre_min_cutoff": 1.2,
+  "filtre_beta": 0.02,
+  "raccourcis": {
+    "v": "right",
+    "trois": "left"
+  }
+}
