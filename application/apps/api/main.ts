@@ -17,7 +17,14 @@ import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request, Response, NextFunction } from "express";
 import { resolve } from "node:path";
 import { z } from "zod";
-import { nameSchema, taskSchema, tasks, updateSchema, providers } from "../../packages/contracts";
+import {
+  keyChangeSchema,
+  nameSchema,
+  taskSchema,
+  tasks,
+  updateSchema,
+  providers,
+} from "../../packages/contracts";
 import { AIRouter, ModelError } from "../../packages/ai";
 import { Store } from "./store";
 
@@ -62,6 +69,25 @@ class ProfilesController {
     const { revision, ...settings } = read(updateSchema, body);
     return (await this.store.save(id, revision, settings)) ?? conflict();
   }
+  @Get("clients/:id/connections")
+  async connections(@Param("id", ParseUUIDPipe) id: string) {
+    if (!(await this.store.get(id))) return conflict();
+    return this.ai.connections(id);
+  }
+
+  @Put("clients/:id/connections")
+  async configure(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const result = keyChangeSchema.safeParse(body);
+    if (!result.success) throw new BadRequestException("Vérifiez la clé et le fournisseur.");
+    if (!(await this.store.get(id))) return conflict();
+    const { provider, key } = result.data;
+    const state = this.ai.connections(id)[provider];
+    if (state === "server") throw new BadRequestException("La clé est déjà gérée par le serveur.");
+    if (state === "noEndpoint")
+      throw new BadRequestException("Configurez d’abord l’adresse de cette API sur le serveur.");
+    return this.ai.setTemporaryKey(id, provider, key);
+  }
+
   @Post("clients/:id/probe") async probe(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const { task, revision, confirmRemote } = read(probeSchema, body);
     const profile = await this.store.get(id);
@@ -79,6 +105,7 @@ class ProfilesController {
         tasks[task].kind === "embedding"
           ? { kind: "embedding", texts: [text] }
           : { kind: "chat", instructions: "Réponds uniquement par le nom du jour cité.", text },
+        profile.id,
       );
       return { ok: true };
     } catch (error) {

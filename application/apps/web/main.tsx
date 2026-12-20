@@ -174,7 +174,16 @@ function App({ initial }: { initial: Bootstrap }) {
   const [draft, setDraft] = useState(
     () => initial.profiles.find((p) => p.id === localStorage.getItem("profile")) ?? initial.profiles[0]!,
   );
-  const [tab, setTab] = useState("appearance");
+  const [tab, setTab] = useState(() => (location.hash === "#ia" ? "models" : "appearance"));
+  useEffect(() => {
+    const navigate = () => setTab(location.hash === "#ia" ? "models" : "appearance");
+    window.addEventListener("hashchange", navigate);
+    return () => window.removeEventListener("hashchange", navigate);
+  }, []);
+  function openTab(value: "appearance" | "models") {
+    history.replaceState(null, "", value === "models" ? "#ia" : "#apparence");
+    setTab(value);
+  }
   const [busy, setBusy] = useState(false);
   const [feedback, setFeedback] = useState("");
   const [error, setError] = useState("");
@@ -310,10 +319,10 @@ function App({ initial }: { initial: Bootstrap }) {
         <div className="intro">
           <h1>Réglages client</h1>
           <nav aria-label="Réglages">
-            <button aria-pressed={tab === "appearance"} onClick={() => setTab("appearance")}>
+            <button aria-pressed={tab === "appearance"} onClick={() => openTab("appearance")}>
               <Palette /> Apparence
             </button>
-            <button aria-pressed={tab === "models"} onClick={() => setTab("models")}>
+            <button aria-pressed={tab === "models"} onClick={() => openTab("models")}>
               <Cpu /> Intelligence artificielle
             </button>
           </nav>

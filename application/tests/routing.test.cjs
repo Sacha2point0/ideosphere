@@ -123,3 +123,51 @@ test("Une clé manquante ou une réponse invalide ne provoque aucune substitutio
   await assert.rejects(router.run(setup("ollama"), "suggest_keyword", mockChat), { code: "invalid" });
   assert.equal(calls, 1);
 });
+
+test("Une clé temporaire ne sert qu’au client et au fournisseur choisis", async () => {
+  const calls = [];
+  const router = new AIRouter({}, async (url, opts) => {
+    calls.push([url, opts.headers.Authorization]);
+    return Response.json(success);
+  });
+  const ai = setup("kimi", "modele-test", "edit_content", false);
+  assert.throws(() => router.setTemporaryKey("a", "custom", "test"), { code: "incompatible" });
+  assert.equal(router.setTemporaryKey("a", "kimi", "factice-alpha").kimi, "temporary");
+  assert.doesNotMatch(JSON.stringify(router.connections("a")), /factice-alpha/);
+  assert.equal(router.connections("b").kimi, "missing");
+  assert.equal(new AIRouter({}).connections("a").kimi, "missing");
+  await assert.rejects(router.run(ai, "edit_content", mockChat, "b"), { code: "unconfigured" });
+  await assert.rejects(
+    router.run(setup("openai", "test", "edit_content", false), "edit_content", mockChat, "a"),
+    { code: "unconfigured" },
+  );
+  await assert.rejects(router.run({ ...ai, localOnly: true }, "edit_content", mockChat, "a"), {
+    code: "incompatible",
+  });
+  await router.run(ai, "edit_content", mockChat, "a");
+  assert.equal(router.setTemporaryKey("a", "kimi", null).kimi, "missing");
+  await assert.rejects(router.run(ai, "edit_content", mockChat, "a"), { code: "unconfigured" });
+  assert.deepEqual(calls, [["https://api.moonshot.ai/v1/chat/completions", "Bearer factice-alpha"]]);
+});
+
+test("Une autre API suit l’adresse HTTPS du serveur, sans écraser ses clés", async () => {
+  const calls = [];
+  const router = new AIRouter(
+    { CUSTOM_AI_BASE_URL: "https://provider.example/v1", MISTRAL_API_KEY: "configure" },
+    async (url, request) => {
+      calls.push([url, request.headers.Authorization, request.redirect]);
+      return Response.json(success);
+    },
+  );
+  assert.throws(() => router.setTemporaryKey("a", "mistral", "temp"), { code: "incompatible" });
+  router.setTemporaryKey("a", "custom", "exemple");
+  await router.run(
+    setup("custom", "modele", "summarize_group", false),
+    "summarize_group",
+    mockChat,
+    "a",
+  );
+  assert.deepEqual(calls, [["https://provider.example/v1/chat/completions", "Bearer exemple", "error"]]);
+  assert.equal(aiSchema.safeParse(setup("kimi", "texte", "transcribe", false)).success, false);
+  assert.equal(aiSchema.safeParse(setup("kimi", "texte", "embed_pops", false)).success, false);
+});

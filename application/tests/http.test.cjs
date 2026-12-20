@@ -8,6 +8,7 @@ test("La console protège les écritures et teste le modèle enregistré avec un
   // Processus de test isolé, sans base ni fournisseur réels.
   delete process.env.DATABASE_URL;
   delete process.env.CUSTOM_AI_BASE_URL;
+  delete process.env.MOONSHOT_API_KEY;
   delete process.env.LOCAL_AI_BASE_URL;
   process.env.NODE_ENV = "test";
   process.env.PGLITE_DIR = "memory://";
@@ -42,6 +43,30 @@ test("La console protège les écritures et teste le modèle enregistré avec un
   );
   const { id, ...profile } = await (await send("clients", { name: "Client confidentiel" })).json();
   const path = "clients/" + id;
+  const keys = path + "/connections";
+  const temporary = { provider: "kimi", key: "secret-synthetique" };
+  const keyState = await send(keys, temporary, "PUT");
+  assert.equal(keyState.status, 200);
+  assert.doesNotMatch(await keyState.text(), /secret-synthetique/);
+  const keysFromServer = await (await fetch(base + "/api/" + keys)).json();
+  assert.equal(keysFromServer.kimi, "temporary");
+  assert.equal(keysFromServer.openai, "server");
+  assert.doesNotMatch(JSON.stringify(keysFromServer), /secret-synthetique|cle-factice/);
+  assert.doesNotMatch(await (await fetch(base + "/api/settings")).text(), /secret-synthetique/);
+  for (const invalid of [
+    { ...temporary, url: "https://invalid.example" },
+    { ...temporary, provider: "local" },
+    { ...temporary, provider: "openai" },
+    { ...temporary, provider: "custom" },
+    { ...temporary, key: "" },
+  ]) {
+    assert.equal((await send(keys, invalid, "PUT")).status, 400);
+  }
+  assert.equal(
+    (await send(keys, { ...temporary, key: null }, "PUT", "https://example.invalid")).status,
+    403,
+  );
+  assert.equal((await (await send(keys, { ...temporary, key: null }, "PUT")).json()).kimi, "missing");
   profile.ai.routes.suggest_keyword = { provider: "openai", model: "test" };
   assert.equal((await send(path, profile, "PUT")).status, 400);
   profile.ai.routes.suggest_keyword.provider = "ollama";

@@ -62,10 +62,11 @@ export type Task = keyof typeof tasks;
 export const taskIds = Object.keys(tasks) as Task[];
 export const providers = {
   ollama: { label: "Ollama", local: true, kinds: ["chat", "embedding"] },
-  local: { label: "Serveur local", local: true, kinds: ["chat", "embedding", "audio"] },
+  local: { label: "Autre service local", local: true, kinds: ["chat", "embedding", "audio"] },
   openai: { label: "OpenAI", local: false, kinds: ["chat", "embedding", "audio"] },
   mistral: { label: "Mistral", local: false, kinds: ["chat", "embedding"] },
-  custom: { label: "API compatible", local: false, kinds: ["chat", "embedding", "audio"] },
+  kimi: { label: "Kimi (Moonshot)", local: false, kinds: ["chat"] },
+  custom: { label: "Autre API compatible OpenAI", local: false, kinds: ["chat", "embedding", "audio"] },
 } as const;
 export type Provider = keyof typeof providers;
 export const providerIds = Object.keys(providers) as Provider[];
@@ -121,5 +122,19 @@ export const profileSchema = z.strictObject({
 export const updateSchema = profileSchema.extend({ revision: z.number().int().positive() });
 export type Settings = z.infer<typeof profileSchema>;
 export type Profile = Settings & { id: string; revision: number };
+export const remoteProviderSchema = z.enum(["openai", "mistral", "kimi", "custom"]);
+export type RemoteProvider = z.infer<typeof remoteProviderSchema>;
+export const keyChangeSchema = z.strictObject({
+  provider: remoteProviderSchema,
+  key: z
+    .string()
+    .trim()
+    .min(1)
+    .max(2048)
+    .regex(/^[!-~]+$/)
+    .nullable(),
+});
+export type KeyStatus = "server" | "temporary" | "missing" | "noEndpoint";
+export type Connections = Record<RemoteProvider, KeyStatus>;
 export type Catalog = Record<Provider, boolean>;
 export type Bootstrap = { profiles: Profile[]; configured: Catalog };

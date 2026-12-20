@@ -5,6 +5,9 @@ import {
   providerIds,
   tasks,
   type AI,
+  remoteProviderSchema,
+  type RemoteProvider,
+  type Connections,
   type Catalog,
   type Provider,
   type Task,
@@ -31,7 +34,7 @@ function endpoint(
   key: string | undefined,
   local: boolean,
 ): Endpoint | undefined {
-  if (!base || (!local && !key)) return;
+  if (!base) return;
   const url = new URL(base);
   if (
     url.username ||
@@ -53,6 +56,7 @@ function targets(env: NodeJS.ProcessEnv): Targets {
     local: endpoint(env.LOCAL_AI_BASE_URL, env.LOCAL_AI_KEY, true),
     openai: endpoint("https://api.openai.com/v1", env.OPENAI_API_KEY, false),
     mistral: endpoint("https://api.mistral.ai/v1", env.MISTRAL_API_KEY, false),
+    kimi: endpoint("https://api.moonshot.ai/v1", env.MOONSHOT_API_KEY, false),
     custom: endpoint(env.CUSTOM_AI_BASE_URL, env.CUSTOM_AI_KEY, false),
   };
 }
@@ -110,6 +114,8 @@ function parse(input: Input, data: unknown) {
 }
 export class AIRouter {
   private readonly endpoints: Targets;
+  // Temporary keys never enter the profile, DB, browser storage or the provider catalog.
+  private readonly temporaryKeys = new Map<string, string>();
   constructor(
     env: NodeJS.ProcessEnv = process.env,
     private readonly transport: typeof fetch = fetch,
@@ -117,9 +123,38 @@ export class AIRouter {
     this.endpoints = targets(env);
   }
   catalog(): Catalog {
-    return Object.fromEntries(providerIds.map((id) => [id, !!this.endpoints[id]])) as Catalog;
+    return Object.fromEntries(
+      providerIds.map((id) => [
+        id,
+        !!this.endpoints[id] && (providers[id].local || !!this.endpoints[id]?.key),
+      ]),
+    ) as Catalog;
   }
-  async run(settings: AI, task: Task, input: Input): Promise<string | number[][]> {
+  connections(clientId: string): Connections {
+    return Object.fromEntries(
+      remoteProviderSchema.options.map((id) => {
+        const endpoint = this.endpoints[id];
+        return [
+          id,
+          !endpoint
+            ? "noEndpoint"
+            : endpoint.key
+              ? "server"
+              : this.temporaryKeys.has(clientId + "/" + id)
+                ? "temporary"
+                : "missing",
+        ];
+      }),
+    ) as Connections;
+  }
+  setTemporaryKey(clientId: string, id: RemoteProvider, key: string | null) {
+    const status = this.connections(clientId)[id];
+    if (status !== "temporary" && status !== "missing") throw new ModelError("incompatible");
+    if (key === null) this.temporaryKeys.delete(clientId + "/" + id);
+    else this.temporaryKeys.set(clientId + "/" + id, key);
+    return this.connections(clientId);
+  }
+  async run(settings: AI, task: Task, input: Input, clientId?: string): Promise<string | number[][]> {
     const parsed = aiSchema.safeParse(settings);
     if (!parsed.success || tasks[task].kind !== input.kind) throw new ModelError("incompatible");
     const route = parsed.data.routes[task];
@@ -129,7 +164,13 @@ export class AIRouter {
     if (parsed.data.localOnly && !providers[route.provider].local) throw new ModelError("incompatible");
     const { path, body } = request(input, route.model);
     const headers: Record<string, string> = {};
-    if (target.key) headers.Authorization = "Bearer " + target.key;
+    const key =
+      target.key ||
+      (clientId && !providers[route.provider].local
+        ? this.temporaryKeys.get(clientId + "/" + route.provider)
+        : undefined);
+    if (!providers[route.provider].local && !key) throw new ModelError("unconfigured");
+    if (key) headers.Authorization = "Bearer " + key;
     if (typeof body === "string") headers["Content-Type"] = "application/json";
     let response: Response;
     try {
