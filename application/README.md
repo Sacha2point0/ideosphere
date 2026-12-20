@@ -24,6 +24,12 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
 6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
 
+### Écouter les pops
+
+Dans la barre de projection, ouvrir **Apparition des pops**. Choisir un des huit timbres et régler le volume. Cliquer ou toucher plusieurs endroits dans **Activer et écouter**, ou placer le focus sur la zone et utiliser les flèches du clavier. Le premier essai active le son pour les prochaines contributions. Les essais ne créent aucune idée. Le haut-parleur de la projection permet de revenir au silence.
+
+Un mot placé en haut produit un son plus aigu et un mot placé en bas un son plus grave. Un léger décalage aléatoire varie les répétitions. La balance suit la position horizontale sur une sortie stéréo. Les variations de hauteur restent audibles en mono. Une vague d’arrivées produit au plus un son. Déplacer ou corriger une idée reste silencieux.
+
 ### Inviter des téléphones sur le réseau local
 
 Utiliser des exemples non confidentiels et un réseau de confiance. Le partage de test utilise HTTP sans chiffrement. Sur le même Wi-Fi, les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.

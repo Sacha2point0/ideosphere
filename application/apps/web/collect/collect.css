@@ -502,6 +502,85 @@ details.guest-question {
 .collect-dialog .effect-row:first-of-type {
   margin-top: 12px;
 }
+.collect-dialog #sound-hint {
+  margin: 10px 0 12px;
+}
+.collect-dialog button.sound-pad {
+  position: relative;
+  width: 100%;
+  height: clamp(130px, 19dvh, 176px);
+  border-radius: 12px;
+  overflow: hidden;
+  background-color: var(--board);
+  background-image: radial-gradient(
+    circle,
+    color-mix(in srgb, var(--word) 21%, transparent) 1px,
+    transparent 1.2px
+  );
+  background-size: 18px 18px;
+  background-position: center;
+  cursor: crosshair;
+  user-select: none;
+  touch-action: manipulation;
+}
+.collect-dialog button.sound-pad:focus-visible {
+  outline-color: var(--purple);
+}
+.sound-pad strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 16px;
+  color: var(--paper);
+}
+.sound-pad strong svg {
+  width: 22px;
+  height: 22px;
+  color: var(--hi);
+}
+.sound-pad span {
+  position: absolute;
+  color: var(--word);
+  font-weight: 700;
+  font-size: 13px;
+}
+.pad-high {
+  top: 10px;
+}
+.pad-low {
+  bottom: 10px;
+}
+.pad-left {
+  left: 15px;
+}
+.pad-right {
+  right: 15px;
+}
+.sound-pad .sound-mark {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  background: var(--hi);
+  pointer-events: none;
+  transform: translate(-50%, -50%);
+  animation: sound-pulse 440ms ease-out forwards;
+}
+@keyframes sound-pulse {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+    transform: translate(-50%, -50%) scale(3);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sound-pad .sound-mark {
+    background: transparent;
+    border: 2px solid var(--hi);
+    animation: none;
+  }
+}
 .join-code {
   display: block;
   width: min(78vw, 320px, 40vh);

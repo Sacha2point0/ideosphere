@@ -3,5 +3,5 @@ export declare const PopSounds: {
   prepare(): AudioContext;
   stop(): void;
   label(name: string): string;
-  play(name: string, options: { volume: number; pitchMultiplier?: number }): void;
+  play(name: string, options: { volume: number; pitchMultiplier?: number; pan?: number }): void;
 };

@@ -22,7 +22,9 @@ import {
 } from "../../../packages/contracts/collect";
 import { Clock, Dialog, SetupFields, newRequest } from "./shared";
 import type { Options } from "./arrival";
+import type { Point } from "./layout";
 import { PopSounds } from "./sounds";
+import { relativePoint } from "./spatial";
 
 type Base = {
   session: HostSession;
@@ -259,6 +261,62 @@ export function PopEditor({ session, command, pop, close, error }: Base & { pop?
   );
 }
 
+function SoundPad({ enabled, play }: { enabled: boolean; play: (point: Point) => void }) {
+  const [marker, mark] = useState<Point & { key: number }>();
+  const label = enabled ? "Écouter un pop" : "Activer et écouter";
+  function preview(point: Point) {
+    mark((last) => ({ ...point, key: (last?.key ?? 0) + 1 }));
+    play(point);
+  }
+  return (
+    <>
+      <p id="sound-hint">Cliquez dans la zone ou utilisez les flèches du clavier.</p>
+      <button
+        className="sound-pad"
+        type="button"
+        aria-label={label}
+        aria-describedby="sound-hint"
+        aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
+        onClick={(event) => {
+          const area = event.currentTarget.getBoundingClientRect();
+          preview(
+            event.detail === 0 ? { x: 0.5, y: 0.5 } : relativePoint(area, event.clientX, event.clientY),
+          );
+        }}
+        onKeyDown={(event) => {
+          const directions: Record<string, Point> = {
+            ArrowUp: { x: 0.5, y: 0.08 },
+            ArrowDown: { x: 0.5, y: 0.92 },
+            ArrowLeft: { x: 0.06, y: 0.5 },
+            ArrowRight: { x: 0.94, y: 0.5 },
+          };
+          const point = directions[event.key];
+          if (!point) return;
+          event.preventDefault();
+          if (!event.repeat) preview(point);
+        }}
+      >
+        <span className="pad-high">Aigu</span>
+        <span className="pad-left">G</span>
+        <strong>
+          <AudioLines />
+          {label}
+        </strong>
+        <span className="pad-right">D</span>
+        <span className="pad-low">Grave</span>
+        {marker && (
+          <span
+            key={marker.key}
+            className="sound-mark"
+            aria-hidden="true"
+            style={{ left: marker.x * 100 + "%", top: marker.y * 100 + "%" }}
+          />
+        )}
+      </button>
+    </>
+  );
+}
+
 export function Effects({
   options,
   update,
@@ -268,7 +326,7 @@ export function Effects({
 }: {
   options: Options;
   update: (p: Partial<Options>) => void;
-  enable: (on: boolean, settings?: Options) => Promise<void>;
+  enable: (on: boolean, settings?: Options, position?: Point) => Promise<void>;
   close: () => void;
   soundError: string;
 }) {
@@ -319,10 +377,7 @@ export function Effects({
         value={options.volume}
         onChange={(e) => update({ volume: Number(e.target.value) })}
       />
-      <button className="primary" onClick={() => enable(true)}>
-        <AudioLines />
-        Activer et écouter
-      </button>
+      <SoundPad enabled={options.enabled} play={(point) => void enable(true, options, point)} />
       {matchMedia("(prefers-reduced-motion: reduce)").matches && (
         <p>La réduction des animations de cet appareil est prioritaire.</p>
       )}

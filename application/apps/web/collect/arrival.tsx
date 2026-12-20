@@ -1,5 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PopSounds } from "./sounds";
+import { spatialSound, waveCenter } from "./spatial";
+import type { Point } from "./layout";
 import type { Pop } from "../../../packages/contracts/collect";
 import { read, remember } from "./shared";
 
@@ -17,6 +19,19 @@ export const initialOptions: Options = {
   tone: "bubble",
   enabled: false,
 };
+
+function wordElements(pops: Pop[]) {
+  return pops
+    .map((pop) => document.getElementById("pop-" + pop.id))
+    .filter((node): node is HTMLElement => !!node);
+}
+
+function play(settings: Options, position?: Point) {
+  if (settings.volume > 0) {
+    PopSounds.play(settings.tone, { volume: settings.volume / 100, ...spatialSound(position) });
+  }
+}
+
 export function useEffects() {
   const [options, set] = useState<Options>(() => ({
     ...initialOptions,
@@ -32,7 +47,7 @@ export function useEffects() {
       return next;
     });
   }
-  async function enable(on: boolean, settings = options) {
+  async function enable(on: boolean, settings = options, position?: Point) {
     const version = ++generation.current;
     setError("");
     PopSounds.stop();
@@ -45,7 +60,7 @@ export function useEffects() {
       await audio.resume();
       if (version !== generation.current) return;
       if (audio.state !== "running") throw new Error();
-      PopSounds.play(settings.tone, { volume: settings.volume / 100 });
+      play(settings, position);
       update({ enabled: true });
     } catch {
       setError("Son bloqué. Cliquez sur le haut-parleur pour réessayer.");
@@ -106,8 +121,20 @@ export function Arrival({
       last.current = now;
       if (options.enabled && options.volume > 0) {
         try {
-          if (PopSounds.prepare().state === "running")
-            PopSounds.play(options.tone, { volume: options.volume / 100 });
+          if (PopSounds.prepare().state === "running") {
+            // Constellation has laid out the final labels before this effect.
+            // The transient sentence in the middle is not the sound source.
+            const words = wordElements(fresh);
+            const area = words[0]?.closest(".space")?.getBoundingClientRect();
+            play(
+              options,
+              area &&
+                waveCenter(
+                  area,
+                  words.map((word) => word.getBoundingClientRect()),
+                ),
+            );
+          }
         } catch {
           /* The board remains usable without Web Audio. */
         }
@@ -122,9 +149,7 @@ export function Arrival({
   useEffect(() => {
     if (!wave.length) return;
 
-    const targets = wave
-      .map((p) => document.getElementById("pop-" + p.id))
-      .filter((el): el is HTMLElement => !!el);
+    const targets = wordElements(wave);
     for (const node of targets) node.classList.add("just-in");
     const clear = () => {
       for (const node of targets) node.classList.remove("just-in");

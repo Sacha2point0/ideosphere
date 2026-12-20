@@ -130,6 +130,7 @@ export const PopSounds = (() => {
      * @param {number} [options.pitchMultiplier=1] - Multiplicateur de hauteur (ex: 1.2 = plus aigu, 0.8 = plus grave)
      * @param {number} [options.durationMultiplier=1] - Multiplicateur de durée
      * @param {number} [options.volume=0.8] - Volume de 0 à 1
+     * @param {number} [options.pan=0] - Balance stéréo, de -1 à gauche à +1 à droite
      * @param {number} [options.delay=0] - Délai avant lecture en secondes
      */
     play(presetName = "ui_soft", options = {}) {
@@ -147,7 +148,17 @@ export const PopSounds = (() => {
 
       const masterGain = ctx.createGain();
       masterGain.gain.setValueAtTime(volume, now);
-      masterGain.connect(ctx.destination);
+      // Appliquer la même balance au son principal, aux harmoniques et au bruit.
+      // La hauteur reste modulée sur une sortie mono ou sans StereoPannerNode.
+      let panner;
+      if (ctx.destination.channelCount > 1 && typeof ctx.createStereoPanner === "function") {
+        panner = ctx.createStereoPanner();
+        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, options.pan ?? 0)), now);
+        masterGain.connect(panner);
+        panner.connect(ctx.destination);
+      } else {
+        masterGain.connect(ctx.destination);
+      }
 
       // Oscillateur principal (glissando exponentiel)
       const osc = ctx.createOscillator();
@@ -166,6 +177,7 @@ export const PopSounds = (() => {
       osc.onended = () => {
         sounding.delete(masterGain);
         masterGain.disconnect();
+        panner?.disconnect();
       };
       osc.start(now);
       osc.stop(now + dur + 0.01);
