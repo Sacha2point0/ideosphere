@@ -25,6 +25,7 @@ import { Clock, Dialog, SetupFields, newRequest } from "./shared";
 import type { Options } from "./arrival";
 import type { Point } from "./layout";
 import { PopSounds } from "./sounds";
+import type { MotionCue } from "./movement-sound";
 import { relativePoint } from "./spatial";
 
 type Base = {
@@ -370,7 +371,7 @@ export function Effects({
 }: {
   options: Options;
   update: (p: Partial<Options>) => void;
-  enable: (on: boolean, settings?: Options, position?: Point) => Promise<void>;
+  enable: (on: boolean, settings?: Options, position?: Point, cue?: MotionCue) => Promise<void>;
   close: () => void;
   soundError: string;
 }) {
@@ -380,7 +381,7 @@ export function Effects({
         [
           ["enabled", "Activer le son"],
           ["phrase", "Montrer la phrase à l’arrivée"],
-          ["animate", "Animer les apparitions"],
+          ["animate", "Animer les apparitions et les déplacements"],
         ] as const
       ).map(([field, label]) => (
         <button
@@ -396,7 +397,7 @@ export function Effects({
           <span className="switch" />
         </button>
       ))}
-      <label htmlFor="tone">Sonorité</label>
+      <label htmlFor="tone">Son à l’arrivée</label>
       <select
         id="tone"
         value={options.tone}
@@ -422,6 +423,33 @@ export function Effects({
         onChange={(e) => update({ volume: Number(e.target.value) })}
       />
       <SoundPad enabled={options.enabled} play={(point) => void enable(true, options, point)} />
+      <fieldset className="motion-try">
+        <legend>{options.enabled ? "Écouter les déplacements" : "Activer le son et essayer"}</legend>
+        {(
+          [
+            ["1 pop", "move", 1],
+            ["5 pops", "move", 5],
+            ["Nuage", "cloud", 102],
+            ["Groupe", "group", 4],
+          ] as const
+        ).map(([label, kind, count]) => (
+          <button
+            type="button"
+            key={kind + count}
+            onClick={() =>
+              void enable(true, options, undefined, {
+                kind,
+                count,
+                from: 0.25,
+                to: 0.75,
+                reduced: !options.animate || matchMedia("(prefers-reduced-motion: reduce)").matches,
+              })
+            }
+          >
+            {label}
+          </button>
+        ))}
+      </fieldset>
       {matchMedia("(prefers-reduced-motion: reduce)").matches && (
         <p>La réduction des animations de cet appareil est prioritaire.</p>
       )}

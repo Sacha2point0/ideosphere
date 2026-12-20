@@ -2,10 +2,16 @@ import { useEffect, useRef, useState, type RefObject, type PointerEvent as Point
 import { groupName, membership, type BoardAction, type Group } from "../../../packages/contracts/groups";
 import { inside, type Point } from "./layout";
 import type { Apply } from "./bento";
+import type { Options } from "./arrival";
+import type { BoardMovement } from "./movement";
+import { velocity } from "./tactile-flick";
+import { relativePoint } from "./spatial";
+import { soundMovement } from "./movement-sound";
 
 export type Gesture = {
   start: Point;
   points: Point[];
+  samples: (Point & { t: number })[];
   node?: HTMLElement;
   nodes: HTMLElement[];
   moved: boolean;
@@ -17,6 +23,9 @@ export type Gesture = {
   hold?: number;
 };
 type Tool = {
+  movement: BoardMovement;
+  motion: boolean;
+  options: Options;
   gesture: RefObject<Gesture | null>;
   suppress: RefObject<boolean>;
   viewport: RefObject<HTMLDivElement | null>;
@@ -80,9 +89,10 @@ function surface(root: HTMLElement, screen: Point): Point {
   const rect = root.getBoundingClientRect();
   return { x: screen.x - rect.left, y: screen.y - rect.top };
 }
-function clean(g: Gesture) {
+function clean(g: Gesture, keepPosition = false) {
   if (g.frame !== undefined) cancelAnimationFrame(g.frame);
   window.clearTimeout(g.hold);
+  if (keepPosition) return;
   for (const node of g.nodes) {
     node.style.transform = "";
     delete node.dataset.moving;
@@ -164,6 +174,9 @@ function destination(
 }
 
 export function useGestures({
+  movement,
+  motion,
+  options,
   gesture,
   suppress,
   viewport,
@@ -220,6 +233,7 @@ export function useGestures({
       (e.target as Element).closest(".detail-source,.bento-title")
     )
       return;
+    movement.clear();
     const word = (e.target as Element).closest<HTMLElement>("[data-word]") ?? undefined;
     const node = lasso || e.shiftKey ? undefined : word;
     if (!node && !lasso && e.pointerType === "touch") return;
@@ -237,6 +251,7 @@ export function useGestures({
     const g: Gesture = {
       start,
       points: [start],
+      samples: [{ ...screen, t: performance.now() }],
       node,
       nodes,
       screen,
@@ -261,9 +276,23 @@ export function useGestures({
     if (g.node) {
       const dx = current.x - g.start.x,
         dy = current.y - g.start.y;
+      const { vx, vy } = velocity(g.samples, performance.now());
+      const stretch = motion ? Math.min(0.06, Math.hypot(vx, vy) / 10000) : 0;
+      const tilt = motion ? clamp(vx * 0.002, -3, 3) : 0;
       for (const node of g.nodes) {
         node.dataset.moving = "true";
-        node.style.transform = "translate(" + dx + "px," + dy + "px)";
+        node.style.transform =
+          "translate3d(" +
+          dx +
+          "px," +
+          dy +
+          "px,0) rotate(" +
+          tilt +
+          "deg) scale(" +
+          (1 - stretch * 0.3) +
+          "," +
+          (1 + stretch) +
+          ")";
       }
       show(destination(root, g, latest.current).feedback);
     } else {
@@ -302,7 +331,24 @@ export function useGestures({
     if (!g || g.pointer !== e.pointerId) return;
     const point = surface(e.currentTarget, { x: e.clientX, y: e.clientY });
     if (!g.moved && Math.hypot(point.x - g.start.x, point.y - g.start.y) < 6) return;
+    const now = performance.now();
+    if (g.node) {
+      g.samples.push({ x: e.clientX, y: e.clientY, t: now });
+      g.samples = g.samples.filter((p) => now - p.t < 115);
+    }
     if (!g.moved) {
+      if (g.node) {
+        const { vx, vy } = velocity(g.samples, now);
+        const area = viewport.current!.getBoundingClientRect();
+        const from = relativePoint(area, g.screen.x, g.screen.y).x;
+        soundMovement(options, {
+          kind: "move",
+          count: g.nodes.length,
+          from,
+          to: relativePoint(area, e.clientX + vx * 0.13, e.clientY).x,
+          speed: Math.hypot(vx, vy),
+        });
+      }
       close();
       freeze(true);
       g.moved = true;
@@ -331,7 +377,8 @@ export function useGestures({
     const root = e.currentTarget;
     const action = g.node && g.moved ? destination(root, g, latest.current).action : undefined;
     const tapped = (e.target as Element).closest<HTMLElement>("[data-word]");
-    clean(g);
+    const release = action ? movement.hold(g.nodes, velocity(g.samples, performance.now())) : undefined;
+    clean(g, !!release);
     gesture.current = null;
     show(undefined);
     freeze(false);
@@ -341,7 +388,10 @@ export function useGestures({
       return;
     }
     suppress.current = true;
-    if (action) void apply(action);
+    if (action)
+      void apply(action).then((ok) => {
+        if (!ok) release?.();
+      });
     else if (!g.node) {
       select(selection(root, g));
       finishLasso();

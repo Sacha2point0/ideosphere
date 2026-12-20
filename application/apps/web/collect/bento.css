@@ -4,18 +4,31 @@
   color: var(--tile-ink);
   overflow: hidden;
 }
-@keyframes open-bento {
-  from {
-    opacity: 0;
-    transform: scale(0.965);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
+.word-surface .live-word[data-flying] {
+  z-index: 6;
+  transition: none;
 }
-.space[data-motion="true"] .bento-tile {
-  animation: open-bento 0.3s cubic-bezier(0.22, 0.7, 0.21, 1);
+.word-surface .detail-source[data-flying] {
+  z-index: 7;
+  transition: none;
+}
+.word-surface .live-word[data-flying]::after {
+  visibility: hidden;
+}
+/* Carry the destination colour across the dark canvas until the word lands. */
+.word-surface[data-cloud] .live-word[data-flying][data-member]:not(.expanded) .live-keyword {
+  background-color: var(--tile-fill);
+  color: var(--tile-ink);
+  box-shadow: 0 0 0 0.12em var(--tile-fill);
+  border-radius: 0.09em;
+}
+.word-surface .live-word.expanded[data-flying] {
+  background: var(--tile-fill, var(--board));
+}
+.word-surface .live-word[data-flying]:not([data-member]):not(.expanded) .live-keyword {
+  background-color: var(--board);
+  box-shadow: 0 0 0 0.065em var(--board);
+  border-radius: 0.08em;
 }
 .bento-title {
   color: inherit;
@@ -195,12 +208,12 @@
   font-size: clamp(16px, 1.6vw, 25px);
 }
 .gesture-note.joining {
-  background: #40f48c;
-  color: #23002b;
+  background: var(--bento-0, #b4d3c0);
+  color: var(--bento-text, #2b1533);
 }
 .gesture-note.exit {
-  background: #ff962f;
-  color: #23002b;
+  background: var(--bento-1, #ebc29e);
+  color: var(--bento-text, #2b1533);
 }
 .group-count {
   white-space: nowrap;

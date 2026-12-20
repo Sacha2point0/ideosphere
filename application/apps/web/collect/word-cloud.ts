@@ -267,11 +267,11 @@ export function measureWords(words: (Pop & { ordinal: number })[], nodes: HTMLEl
     const m = context.measureText(keyword.toUpperCase());
     const em =
       (Math.max(m.width, m.actualBoundingBoxRight) + Math.max(0, m.actualBoundingBoxLeft)) / 100;
-    const note = detail
-      ? {
-          w: Math.ceil(nodes[i]!.getBoundingClientRect().width),
-          h: Math.ceil(nodes[i]!.getBoundingClientRect().height),
-        }
+    // A repeated snapshot may arrive during a flight. A transformed card's
+    // visual bounds are transient, its computed layout dimensions are stable.
+    const box = detail ? getComputedStyle(nodes[i]!) : undefined;
+    const note = box
+      ? { w: Math.ceil(parseFloat(box.width)), h: Math.ceil(parseFloat(box.height)) }
       : undefined;
     return { ordinal, id, position, em, note };
   });

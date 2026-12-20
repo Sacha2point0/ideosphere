@@ -26,19 +26,20 @@ import type { Bento, Tile } from "./bento-layout";
 import { placeSelection } from "./gestures";
 import "./bento.css";
 
+// Muted mineral and paper colours keep the projected words prominent.
 const paints = [
-  ["#40f48c"],
-  ["#ff962f"],
-  ["#5b36c6", "#fff"],
-  ["linear-gradient(98deg,#075ef0,#6655c3)", "#fff"],
-  ["#fff862"],
-  ["#ff6587"],
-  ["linear-gradient(98deg,#ff9461,#a48bff)"],
-  ["#84e5ff"],
-  ["#f7a3fb"],
-  ["#49dcca"],
-  ["#ff835f"],
-];
+  ["#B4D3C0"],
+  ["#EBC29E"],
+  ["#BFB2D9"],
+  ["#455472", "#FFF9F2"],
+  ["#E7D59F"],
+  ["#DEACB8"],
+  ["#A6C6D7"],
+  ["#D8CADB"],
+  ["#E8C7BA"],
+  ["#ACCFCD"],
+  ["#C4C7E1"],
+] as const;
 export function clientPaints(theme: Theme): CSSProperties {
   if (
     (["ink", "background", "words", "highlight"] as const).every(
@@ -70,11 +71,13 @@ export function clientPaints(theme: Theme): CSSProperties {
 }
 export function tileColor(number: number, capsule = false) {
   const index = (number - 1) % paints.length;
-  const [paint, ink = "#23002b"] = paints[index]!;
+  const [paint, ink = "#2B1533"] = paints[index]!;
+  const fill = capsule ? "color-mix(in srgb, " + paint + " 40%, #FFF8EE)" : paint;
   return {
-    "--tile-fill": capsule ? "var(--paper)" : "var(--bento-" + index + ", " + paint + ")",
-    "--tile-ink": capsule ? "var(--board)" : "var(--bento-text," + ink + ")",
-    "--tile-selected": "var(--bento-selected," + (!capsule && ink === "#fff" ? "#23002b" : "#fff") + ")",
+    "--tile-fill": "var(--bento-" + index + ", " + fill + ")",
+    "--tile-ink": "var(--bento-text," + (capsule ? "#2B1533" : ink) + ")",
+    "--tile-selected":
+      "var(--bento-selected," + (!capsule && ink === "#FFF9F2" ? "#2B1533" : "#FFF9F2") + ")",
   } as CSSProperties;
 }
 function MiniGraph({ group }: { group: Group }) {

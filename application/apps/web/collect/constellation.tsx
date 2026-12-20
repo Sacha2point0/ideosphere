@@ -20,9 +20,13 @@ import { membership, type Group } from "../../../packages/contracts/groups";
 import { bentoLayout, type Bento } from "./bento-layout";
 import { Tiles, tileColor, type Apply } from "./bento";
 import { useGestures, type Gesture } from "./gestures";
+import { BoardMovement } from "./movement";
+import { boardState } from "./movement-model";
+import type { Options } from "./arrival";
 
 type Props = {
-  animate: boolean;
+  options: Options;
+  onlyGroups: boolean;
   theme: Theme;
   pops: (Pop & { ordinal: number })[];
   selected: Set<string>;
@@ -52,44 +56,9 @@ function tones(theme: Theme) {
   );
 }
 
-function travel(node: HTMLElement, before: DOMRect, n: number, forward: boolean, regroup = false) {
-  const after = node.getBoundingClientRect();
-  const dx = before.x + before.width / 2 - after.x - after.width / 2;
-  const dy = before.y + before.height / 2 - after.y - after.height / 2;
-  const distance = Math.hypot(dx, dy);
-  if (distance < 3 || !after.height) return;
-  const wave = Math.min(45, distance * 0.065) * Math.sin(n * 0.93);
-  const scale = Math.max(0.65, Math.min(1.42, before.height / after.height));
-  if (regroup)
-    return node.animate(
-      [
-        { translate: dx + "px " + dy + "px", scale: String(scale), opacity: 0.65 },
-        { translate: "0px 0px", scale: "1", opacity: 1 },
-      ],
-      { duration: 420, easing: "cubic-bezier(.22,.7,.21,1)" },
-    );
-  return node.animate(
-    [
-      { translate: dx + "px " + dy + "px", scale: String(scale), opacity: 1 },
-      {
-        translate: dx * 0.46 + wave * 0.5 + "px " + (dy * 0.46 + wave) + "px",
-        scale: ".73",
-        opacity: 0.37,
-        offset: 0.49,
-      },
-      { translate: "0px 0px", scale: "1", opacity: 1 },
-    ],
-    {
-      duration: forward ? 1190 : 810,
-      delay: ((n * 43) % 17) * 10,
-      easing: "cubic-bezier(.39,.02,.18,1)",
-      fill: "backwards",
-    },
-  );
-}
-
 export function Constellation({
-  animate,
+  options,
+  onlyGroups,
   theme,
   pops,
   selected,
@@ -109,7 +78,8 @@ export function Constellation({
     board = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<Preview>();
   const [reduced, setReduced] = useState(() => matchMedia("(prefers-reduced-motion: reduce)").matches);
-  const motion = animate && !reduced;
+  const motion = options.animate && !reduced;
+  const [movement] = useState(() => new BoardMovement());
   const [tiles, setTiles] = useState<Bento>();
   const owner = useMemo(() => membership(groups), [groups]);
   const gesture = useRef<Gesture | null>(null);
@@ -119,8 +89,17 @@ export function Constellation({
   const pop = pops.find((p) => p.id === preview?.id);
   const reading = preview?.leaving ? undefined : pop;
   const peers = reading && projection?.neighbors[reading.id]?.slice(0, 3);
-  const generation = useRef<number | null>(null);
-  const previousGroups = useRef<string | undefined>(undefined);
+  useLayoutEffect(() => {
+    const stop = () => movement.clear();
+    document.addEventListener("visibilitychange", stop);
+    return () => {
+      document.removeEventListener("visibilitychange", stop);
+      stop();
+    };
+  }, [movement]);
+  useLayoutEffect(() => {
+    if (tiles && board.current) movement.tiles(board.current);
+  }, [tiles, movement]);
   useEffect(() => {
     inspect(reading?.id);
     return () => inspect(undefined);
@@ -135,6 +114,9 @@ export function Constellation({
   }, [stay]);
   const { handlers, feedback } = useGestures({
     gesture,
+    movement,
+    options,
+    motion,
     suppress,
     viewport,
     board,
@@ -164,7 +146,7 @@ export function Constellation({
     });
   }
   function hover(id: string) {
-    if (gesture.current || lasso) return;
+    if (gesture.current || lasso || movement.busy) return;
     stay();
     if (reading?.id === id) return;
     timer.current = window.setTimeout(() => show(id), reading ? 115 : 155);
@@ -225,7 +207,6 @@ export function Constellation({
       !groups.length &&
       !projection &&
       details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
-    const animations: Animation[] = [];
     let lastSize = "";
     let active = true;
     const layout = () => {
@@ -236,19 +217,9 @@ export function Constellation({
       const key = [w, h, innerWidth <= 700, document.fonts.status].join("/");
       if (key === lastSize) return;
       const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-word]"));
-      const current = projection?.generation ?? 0;
-      const signature = groups.map((g) => g.number + "=" + g.ids.join(",")).join("/");
-      const regroup =
-        motion && previousGroups.current !== undefined && previousGroups.current !== signature;
-      previousGroups.current = signature;
-      const moving =
-        motion && generation.current !== null && (generation.current !== current || regroup);
-      const targets = moving
-        ? Array.from(root.querySelectorAll<HTMLElement>("[data-word],.detail-source"))
-        : [];
-      const before = targets.map((el) => el.getBoundingClientRect());
-      generation.current = current;
-      if (moving) close();
+      const state = boardState(pops, groups, projection?.generation ?? 0, onlyGroups);
+      const finish = movement.before(root, state, motion, options);
+      if (finish) close();
       for (const node of nodes) node.style.removeProperty("width");
       const words = !dense && measureWords(pops, nodes);
       const byId = new Map(nodes.map((node) => [node.dataset.word!, node]));
@@ -310,10 +281,7 @@ export function Constellation({
           direct.style.top = rect.y + 4 + "px";
         }
       });
-      targets.forEach((node, i) => {
-        const animation = travel(node, before[i]!, i + 1, !!projection, regroup);
-        if (animation) animations.push(animation);
-      });
+      finish?.();
       reposition();
       lastSize = key;
     };
@@ -327,10 +295,20 @@ export function Constellation({
       });
     return () => {
       active = false;
-      animations.forEach((a) => a.cancel());
       observer.disconnect();
     };
-  }, [pops, groups, theme.heading, theme.body, projection, motion, close]);
+  }, [
+    pops,
+    groups,
+    theme.heading,
+    theme.body,
+    projection,
+    onlyGroups,
+    movement,
+    motion,
+    options,
+    close,
+  ]);
   useLayoutEffect(reposition, [pop, preview?.touch]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {

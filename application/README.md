@@ -28,7 +28,7 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 
 Le nuage forme une silhouette arrondie sur grand écran. Les mots sont mesurés dans la police du client. Sept nuances et de légères variations de taille donnent du relief au nuage. Elles ne représentent ni la fréquence ni un vote. Chaque idée conserve sa propre place, même quand son mot-clé apparaît plusieurs fois. Pendant la lecture, les lettres du mot survolé s’animent et les autres mots non sélectionnés s’estompent. Déplacer la souris jusqu’à **Source** garde la bulle ouverte. Sur un petit écran, on peut faire défiler un texte long dans la bulle.
 
-Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle, **↓** rejoint son bouton, **Espace** sélectionne le pop et **Échap** ferme la bulle en conservant la sélection. Désactiver **Animer les apparitions** ou réduire les animations dans le système coupe aussi le mouvement de la bulle et des lettres.
+Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle, **↓** rejoint son bouton, **Espace** sélectionne le pop et **Échap** ferme la bulle en conservant la sélection. Désactiver **Animer les apparitions et les déplacements** ou réduire les animations dans le système coupe aussi le mouvement de la bulle et des lettres.
 
 ### Rapprocher et comparer
 
@@ -61,7 +61,13 @@ La confirmation **Pop envoyé** attend la réponse du serveur. Si la connexion s
 
 Dans la barre de projection, ouvrir **Apparition des pops**. Choisir un des huit timbres et régler le volume. Cliquer ou toucher plusieurs endroits dans **Activer et écouter**, ou placer le focus sur la zone et utiliser les flèches du clavier. Le premier essai active le son pour les prochaines contributions. Les essais ne créent aucune idée. Le haut-parleur de la projection permet de revenir au silence.
 
-Un mot placé en haut produit un son plus aigu et un mot placé en bas un son plus grave. Un léger décalage aléatoire varie les répétitions. La balance suit la position horizontale sur une sortie stéréo. Les variations de hauteur restent audibles en mono. Une vague d’arrivées produit au plus un son. Déplacer ou corriger une idée reste silencieux.
+Un mot placé en haut produit un son plus aigu et un mot placé en bas un son plus grave. Un léger décalage aléatoire varie les répétitions. La balance suit la position horizontale sur une sortie stéréo. Les variations de hauteur restent audibles en mono. Une vague d’arrivées produit au plus un son. Une correction ou une reconnexion ne rejoue aucun son d’arrivée.
+
+Dans **Apparition des pops**, les quatre boutons **1 pop**, **5 pops**, **Nuage** et **Groupe** permettent d’écouter les déplacements sans modifier l’atelier. L’essai active le son pour cette projection. Le haut-parleur et le volume commandent aussi bien les arrivées que les déplacements.
+
+Lors d’un glisser-déposer, le son part une fois au début du déplacement. Il s’enrichit et descend dans le grave avec le nombre d’idées. La vitesse du geste module l’attaque. Le rapprochement et le retour au nuage accompagnent le mouvement des mots d’un seul souffle. Un clic de sélection, le lasso et le redimensionnement de la fenêtre restent silencieux.
+
+Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se déplacent et grandissent à l’approche de leur destination. Deux notes marquent leur arrivée. Les autres mots s’estompent le temps de faire de la place. La réduction des animations préserve la confirmation sonore si le son est activé. La création du bloc ne déclenche aucune synthèse.
 
 ### Inviter des téléphones sur le réseau local
 

@@ -107,6 +107,31 @@ export const PopSounds = (() => {
   }
 
   const sounding = new Set();
+  // All sounds share the same mute control, including a sweep still in flight.
+  function output(ctx, volume, pan, until, endPan = pan) {
+    const master = ctx.createGain();
+    master.gain.setValueAtTime(volume, ctx.currentTime);
+    let panner;
+    if (ctx.destination.channelCount > 1 && typeof ctx.createStereoPanner === "function") {
+      panner = ctx.createStereoPanner();
+      const clamp = (x) => Math.max(-1, Math.min(1, x));
+      panner.pan.setValueAtTime(clamp(pan), ctx.currentTime);
+      if (pan !== endPan) panner.pan.linearRampToValueAtTime(clamp(endPan), until);
+      master.connect(panner);
+      panner.connect(ctx.destination);
+    } else {
+      master.connect(ctx.destination);
+    }
+    sounding.add(master);
+    return {
+      master,
+      release() {
+        sounding.delete(master);
+        master.disconnect();
+        panner?.disconnect();
+      },
+    };
+  }
   const PopSounds = {
     label: (name) => PRESETS[name]?.label || PRESETS.bubble.label,
     prepare: getAudioContext,
@@ -122,6 +147,17 @@ export const PopSounds = (() => {
       sounding.clear();
     },
     presets: Object.keys(PRESETS),
+    movement(samples, rate, volume, from, to) {
+      const ctx = getAudioContext();
+      if (ctx.state !== "running" || !samples.length || volume <= 0) return;
+      const source = ctx.createBufferSource();
+      source.buffer = ctx.createBuffer(1, samples.length, rate);
+      source.buffer.copyToChannel(samples, 0);
+      const bus = output(ctx, volume, from, ctx.currentTime + source.buffer.duration, to);
+      source.connect(bus.master);
+      source.onended = bus.release;
+      source.start();
+    },
 
     /**
      * Joue un son de pop.
@@ -146,20 +182,7 @@ export const PopSounds = (() => {
       const startF = Math.max(20, p.startFreq * pitch);
       const endF = Math.max(20, p.endFreq * pitch);
 
-      const masterGain = ctx.createGain();
-      masterGain.gain.setValueAtTime(volume, now);
-      // Appliquer la même balance au son principal, aux harmoniques et au bruit.
-      // La hauteur reste modulée sur une sortie mono ou sans StereoPannerNode.
-      let panner;
-      if (ctx.destination.channelCount > 1 && typeof ctx.createStereoPanner === "function") {
-        panner = ctx.createStereoPanner();
-        panner.pan.setValueAtTime(Math.max(-1, Math.min(1, options.pan ?? 0)), now);
-        masterGain.connect(panner);
-        panner.connect(ctx.destination);
-      } else {
-        masterGain.connect(ctx.destination);
-      }
-
+      const { master: masterGain, release } = output(ctx, volume, options.pan ?? 0, now);
       // Oscillateur principal (glissando exponentiel)
       const osc = ctx.createOscillator();
       const oscGain = ctx.createGain();
@@ -173,12 +196,7 @@ export const PopSounds = (() => {
 
       osc.connect(oscGain);
       oscGain.connect(masterGain);
-      sounding.add(masterGain);
-      osc.onended = () => {
-        sounding.delete(masterGain);
-        masterGain.disconnect();
-        panner?.disconnect();
-      };
+      osc.onended = release;
       osc.start(now);
       osc.stop(now + dur + 0.01);
 

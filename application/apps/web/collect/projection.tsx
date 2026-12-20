@@ -393,7 +393,8 @@ export function Projection({ id }: { id: string }) {
             lasso={lasso}
             apply={apply}
             openGroup={open}
-            animate={effects.options.animate}
+            options={effects.options}
+            onlyGroups={onlyGroups}
             theme={session.theme}
             pops={displayed}
             projection={projection}

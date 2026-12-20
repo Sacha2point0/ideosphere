@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PopSounds } from "./sounds";
+import { soundMovement, type MotionCue } from "./movement-sound";
 import { spatialSound, waveCenter } from "./spatial";
 import type { Point } from "./layout";
 import type { Pop } from "../../../packages/contracts/collect";
@@ -41,13 +42,14 @@ export function useEffects() {
   const [soundError, setError] = useState("");
   const generation = useRef(0);
   function update(patch: Partial<Options>) {
+    if (patch.volume === 0) PopSounds.stop();
     set((current) => {
       const next = { ...current, ...patch };
       remember("collect.effects", next);
       return next;
     });
   }
-  async function enable(on: boolean, settings = options, position?: Point) {
+  async function enable(on: boolean, settings = options, position?: Point, cue?: MotionCue) {
     const version = ++generation.current;
     setError("");
     PopSounds.stop();
@@ -60,7 +62,8 @@ export function useEffects() {
       await audio.resume();
       if (version !== generation.current) return;
       if (audio.state !== "running") throw new Error();
-      play(settings, position);
+      if (cue) soundMovement({ ...settings, enabled: true }, cue);
+      else play(settings, position);
       update({ enabled: true });
     } catch {
       setError("Son bloqué. Cliquez sur le haut-parleur pour réessayer.");
