@@ -93,12 +93,15 @@ class ProfilesController {
     const profile = await this.store.get(id);
     if (!profile || profile.revision !== revision) return conflict();
     const route = profile.ai.routes[task];
-    if (!route || tasks[task].kind === "audio")
-      throw new BadRequestException("Test de texte indisponible.");
+    if (!route) throw new BadRequestException("Cette tâche est désactivée.");
     if (!providers[route.provider].local && !confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
     const text = "Le jardin est ouvert le mercredi.";
     try {
+      if (task === "transcribe") {
+        await this.ai.checkAudioModel(profile.ai, profile.id);
+        return { ok: true, check: "access" };
+      }
       await this.ai.run(
         profile.ai,
         task,

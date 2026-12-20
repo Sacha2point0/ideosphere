@@ -63,7 +63,9 @@ export const taskIds = Object.keys(tasks) as Task[];
 export const providers = {
   ollama: { label: "Ollama", local: true, kinds: ["chat", "embedding"] },
   local: { label: "Autre service local", local: true, kinds: ["chat", "embedding", "audio"] },
+  anthropic: { label: "Anthropic (Claude)", local: false, kinds: ["chat"] },
   openai: { label: "OpenAI", local: false, kinds: ["chat", "embedding", "audio"] },
+  gemini: { label: "Google Gemini", local: false, kinds: ["chat", "embedding", "audio"] },
   mistral: { label: "Mistral", local: false, kinds: ["chat", "embedding"] },
   kimi: { label: "Kimi (Moonshot)", local: false, kinds: ["chat"] },
   custom: { label: "Autre API compatible OpenAI", local: false, kinds: ["chat", "embedding", "audio"] },
@@ -94,6 +96,8 @@ export const aiSchema = z
       if (!route) continue;
       if (
         !allows(task, route.provider, localOnly) ||
+        (route.provider === "gemini" &&
+          !/^(?:models\/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(route.model)) ||
         (providers[route.provider].local && /(?:^|[-:/])cloud(?:$|[-:/])/i.test(route.model))
       ) {
         ctx.addIssue({
@@ -122,7 +126,9 @@ export const profileSchema = z.strictObject({
 export const updateSchema = profileSchema.extend({ revision: z.number().int().positive() });
 export type Settings = z.infer<typeof profileSchema>;
 export type Profile = Settings & { id: string; revision: number };
-export const remoteProviderSchema = z.enum(["openai", "mistral", "kimi", "custom"]);
+export const primaryProviders = ["anthropic", "openai", "gemini"] as const;
+export type PrimaryProvider = (typeof primaryProviders)[number];
+export const remoteProviderSchema = z.enum([...primaryProviders, "mistral", "kimi", "custom"]);
 export type RemoteProvider = z.infer<typeof remoteProviderSchema>;
 export const keyChangeSchema = z.strictObject({
   provider: remoteProviderSchema,

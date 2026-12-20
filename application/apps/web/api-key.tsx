@@ -3,6 +3,7 @@ import { KeyRound, X } from "lucide-react";
 import {
   providers,
   remoteProviderSchema,
+  primaryProviders,
   type Connections,
   type Profile,
   type RemoteProvider,
@@ -80,11 +81,22 @@ export function ApiKeys({
           setError("");
         }}
       >
-        {remoteProviderSchema.options.map((provider) => (
-          <option value={provider} key={provider}>
-            {providers[provider].label}
-          </option>
-        ))}
+        <optgroup label="Vos fournisseurs">
+          {primaryProviders.map((provider) => (
+            <option value={provider} key={provider}>
+              {providers[provider].label}
+            </option>
+          ))}
+        </optgroup>
+        <optgroup label="Autres fournisseurs">
+          {remoteProviderSchema.options
+            .filter((id) => !primaryProviders.some((preferred) => preferred === id))
+            .map((provider) => (
+              <option value={provider} key={provider}>
+                {providers[provider].label}
+              </option>
+            ))}
+        </optgroup>
       </select>
       {state === "noEndpoint" ? (
         <p>

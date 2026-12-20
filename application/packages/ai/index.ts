@@ -54,13 +54,15 @@ function targets(env: NodeJS.ProcessEnv): Targets {
   return {
     ollama: endpoint(env.OLLAMA_BASE_URL || "http://127.0.0.1:11434/v1", undefined, true),
     local: endpoint(env.LOCAL_AI_BASE_URL, env.LOCAL_AI_KEY, true),
+    anthropic: endpoint("https://api.anthropic.com/v1", env.ANTHROPIC_API_KEY, false),
+    gemini: endpoint("https://generativelanguage.googleapis.com/v1beta", env.GEMINI_API_KEY, false),
     openai: endpoint("https://api.openai.com/v1", env.OPENAI_API_KEY, false),
     mistral: endpoint("https://api.mistral.ai/v1", env.MISTRAL_API_KEY, false),
     kimi: endpoint("https://api.moonshot.ai/v1", env.MOONSHOT_API_KEY, false),
     custom: endpoint(env.CUSTOM_AI_BASE_URL, env.CUSTOM_AI_KEY, false),
   };
 }
-function request(input: Input, model: string) {
+function compatibleRequest(input: Input, model: string) {
   switch (input.kind) {
     case "audio": {
       const body = new FormData();
@@ -84,7 +86,120 @@ function request(input: Input, model: string) {
       };
   }
 }
-function parse(input: Input, data: unknown) {
+async function request(provider: Provider, input: Input, model: string) {
+  if (provider === "anthropic") {
+    if (input.kind !== "chat") throw new ModelError("incompatible");
+    return {
+      path: "messages",
+      body: JSON.stringify({
+        model,
+        max_tokens: 4096,
+        system: input.instructions,
+        messages: [{ role: "user", content: input.text }],
+      }),
+    };
+  }
+  if (provider !== "gemini") return compatibleRequest(input, model);
+  const name = "models/" + model.replace(/^models\//, "");
+  if (input.kind === "embedding") {
+    return {
+      path: name + ":batchEmbedContents",
+      body: JSON.stringify({
+        requests: input.texts.map((text) => ({ model: name, content: { parts: [{ text }] } })),
+      }),
+    };
+  }
+  const content =
+    input.kind === "chat"
+      ? {
+          systemInstruction: { parts: [{ text: input.instructions }] },
+          contents: [{ role: "user", parts: [{ text: input.text }] }],
+        }
+      : {
+          contents: [
+            {
+              role: "user",
+              parts: [
+                {
+                  text: "Transcris fidèlement les propos en français sans commentaire, sans résumer ni compléter.",
+                },
+                { inlineData: await inlineAudio(input.audio) },
+              ],
+            },
+          ],
+        };
+  return { path: name + ":generateContent", body: JSON.stringify(content) };
+}
+
+// Leave room for base64 expansion and the prompt within a 20 MB inline request.
+async function inlineAudio(audio: Blob) {
+  const format = audio.type.split(";")[0]?.trim();
+  const mimeType = format === "audio/mp4" ? "audio/m4a" : format;
+  if (
+    !mimeType ||
+    !/^audio\/(wav|webm|mpeg|mp3|m4a|ogg|flac|aac|aiff|opus)$/.test(mimeType) ||
+    audio.size === 0 ||
+    audio.size > 14_000_000
+  )
+    throw new ModelError("incompatible");
+  return { mimeType, data: Buffer.from(await audio.arrayBuffer()).toString("base64") };
+}
+
+function parse(provider: Provider, input: Input, data: unknown) {
+  const text = z.string().trim().min(1);
+  if (provider === "anthropic") {
+    const { content, stop_reason } = z
+      .object({
+        content: z.array(z.object({ type: z.string(), text: z.string().optional() })),
+        stop_reason: z.string().nullish(),
+      })
+      .parse(data);
+    if (stop_reason && !["end_turn", "stop_sequence"].includes(stop_reason))
+      throw new ModelError("invalid");
+    return text.parse(
+      content
+        .filter((part) => part.type === "text")
+        .map((part) => part.text)
+        .join(""),
+    );
+  }
+  if (provider === "gemini") {
+    if (input.kind === "embedding") {
+      const { embeddings } = z
+        .object({
+          embeddings: z
+            .array(z.object({ values: z.array(z.number().finite()).min(1) }))
+            .length(input.texts.length),
+        })
+        .parse(data);
+      if (!embeddings.length || embeddings.some((e) => e.values.length !== embeddings[0]!.values.length))
+        throw new ModelError("invalid");
+      return embeddings.map((e) => e.values);
+    }
+    const candidate = z
+      .object({
+        candidates: z
+          .array(
+            z.object({
+              finishReason: z.string().optional(),
+              content: z.object({
+                parts: z.array(
+                  z.object({ text: z.string().optional(), thought: z.boolean().optional() }),
+                ),
+              }),
+            }),
+          )
+          .min(1),
+      })
+      .parse(data).candidates[0]!;
+    if (candidate.finishReason && candidate.finishReason !== "STOP") throw new ModelError("invalid");
+    return text.parse(
+      candidate.content.parts
+        .filter((p) => !p.thought)
+        .map((p) => p.text)
+        .join(""),
+    );
+  }
   if (input.kind === "embedding") {
     const { data: rows } = z
       .object({
@@ -106,7 +221,6 @@ function parse(input: Input, data: unknown) {
       throw new ModelError("invalid");
     return rows.map((row) => row.embedding);
   }
-  const text = z.string().trim().min(1);
   if (input.kind === "audio") return z.object({ text }).parse(data).text;
   return z
     .object({ choices: z.array(z.object({ message: z.object({ content: text }) })).min(1) })
@@ -154,32 +268,75 @@ export class AIRouter {
     else this.temporaryKeys.set(clientId + "/" + id, key);
     return this.connections(clientId);
   }
-  async run(settings: AI, task: Task, input: Input, clientId?: string): Promise<string | number[][]> {
+  private connection(settings: AI, task: Task, clientId?: string) {
     const parsed = aiSchema.safeParse(settings);
-    if (!parsed.success || tasks[task].kind !== input.kind) throw new ModelError("incompatible");
+    if (!parsed.success) throw new ModelError("incompatible");
     const route = parsed.data.routes[task];
     if (!route) throw new ModelError("disabled");
-    const target = this.endpoints[route.provider];
+    const { provider, model } = route;
+    const target = this.endpoints[provider];
     if (!target) throw new ModelError("unconfigured");
-    if (parsed.data.localOnly && !providers[route.provider].local) throw new ModelError("incompatible");
-    const { path, body } = request(input, route.model);
     const headers: Record<string, string> = {};
     const key =
       target.key ||
-      (clientId && !providers[route.provider].local
-        ? this.temporaryKeys.get(clientId + "/" + route.provider)
+      (clientId && !providers[provider].local
+        ? this.temporaryKeys.get(clientId + "/" + provider)
         : undefined);
-    if (!providers[route.provider].local && !key) throw new ModelError("unconfigured");
-    if (key) headers.Authorization = "Bearer " + key;
+    if (!providers[provider].local && !key) throw new ModelError("unconfigured");
+    if (key && provider === "anthropic") {
+      headers["x-api-key"] = key;
+      headers["anthropic-version"] = "2023-06-01";
+    } else if (key && provider === "gemini") headers["x-goog-api-key"] = key;
+    else if (key) headers.Authorization = "Bearer " + key;
+    return { base: target.base, provider, model, headers };
+  }
+
+  // Check access to a transcription model without uploading or creating any recording.
+  async checkAudioModel(settings: AI, clientId: string) {
+    const { base, provider, model, headers } = this.connection(settings, "transcribe", clientId);
+    if (provider !== "openai" && provider !== "gemini") throw new ModelError("incompatible");
+    const id = provider === "gemini" ? model.replace(/^models\//, "") : model;
+    const data = await this.send(
+      base + "/models/" + encodeURIComponent(id),
+      { method: "GET", headers },
+      10000,
+    );
+    const schema =
+      provider === "gemini"
+        ? z.object({
+            name: z.string().min(1),
+            supportedGenerationMethods: z
+              .array(z.string())
+              .refine((methods) => methods.includes("generateContent")),
+          })
+        : z.object({ id: z.string().min(1) });
+    if (!schema.safeParse(data).success) throw new ModelError("invalid");
+  }
+
+  async run(settings: AI, task: Task, input: Input, clientId?: string): Promise<string | number[][]> {
+    if (tasks[task].kind !== input.kind) throw new ModelError("incompatible");
+    const { base, provider, model, headers } = this.connection(settings, task, clientId);
+    const { path, body } = await request(provider, input, model);
     if (typeof body === "string") headers["Content-Type"] = "application/json";
+    const data = await this.send(
+      base + "/" + path,
+      { method: "POST", headers, body },
+      input.kind === "audio" ? 120000 : 30000,
+    );
+    try {
+      return parse(provider, input, data);
+    } catch {
+      throw new ModelError("invalid");
+    }
+  }
+
+  private async send(url: string, init: RequestInit, timeout: number): Promise<unknown> {
     let response: Response;
     try {
-      response = await this.transport(target.base + "/" + path, {
-        method: "POST",
-        headers,
-        body,
+      response = await this.transport(url, {
+        ...init,
         redirect: "error",
-        signal: AbortSignal.timeout(input.kind === "audio" ? 120000 : 30000),
+        signal: AbortSignal.timeout(timeout),
       });
     } catch {
       throw new ModelError("unavailable");
@@ -190,7 +347,7 @@ export class AIRouter {
       throw new ModelError("unavailable");
     }
     try {
-      return parse(input, await response.json());
+      return await response.json();
     } catch {
       throw new ModelError("invalid");
     }

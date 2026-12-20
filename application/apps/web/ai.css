@@ -321,3 +321,112 @@
     transition: none;
   }
 }
+.provider-strip {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0;
+  margin: 24px 0 0;
+  border-block: 1px solid var(--line);
+  padding: 10px 0;
+}
+.provider-strip button {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  text-align: left;
+  gap: 4px 10px;
+  padding: 8px 18px;
+  font-size: 15px;
+  min-height: 44px;
+}
+.provider-strip button + button {
+  border-left: 1px solid var(--line);
+}
+.provider-strip button:hover:not(:disabled) {
+  background: var(--faint);
+}
+.key-state {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--purple);
+  font-size: 13px;
+  font-weight: 600;
+}
+.key-state svg {
+  height: 15px;
+  width: 15px;
+}
+.key-state[data-ready="true"] {
+  color: #14654a;
+}
+.preset-line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin: 12px 0;
+  padding: 0 0 14px;
+  border-bottom: 1px solid var(--line);
+}
+.models dialog.proposal {
+  width: min(580px, 94vw);
+  max-height: 92dvh;
+}
+.proposal dl > div {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  align-items: center;
+  border-bottom: 1px solid var(--line);
+  padding: 8px 0;
+  font-size: 14px;
+}
+.proposal dt {
+  font-weight: 550;
+}
+.proposal dd {
+  margin: 0;
+  font-weight: 650;
+}
+.proposal dd small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 450;
+}
+@media (max-width: 1040px) {
+  .provider-strip button {
+    flex-direction: column;
+    justify-content: center;
+    align-items: flex-start;
+    padding: 8px 12px;
+  }
+}
+@media (max-width: 600px) {
+  .provider-strip {
+    grid-template-columns: 1fr;
+    padding-block: 4px;
+    margin-top: 12px;
+  }
+  .provider-strip button {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    padding: 8px 0;
+    font-size: 14px;
+  }
+  .provider-strip button + button {
+    border-left: none;
+    border-top: 1px solid var(--line);
+  }
+  .preset-line {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .proposal .prompt-actions {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+}

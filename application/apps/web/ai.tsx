@@ -4,6 +4,7 @@ import {
   aiSchema,
   allows,
   providers,
+  primaryProviders,
   providerIds,
   taskIds,
   tasks,
@@ -16,6 +17,7 @@ import {
   type Route,
   type Task,
 } from "../../packages/contracts";
+import { modelOptions, suggestion } from "../../packages/contracts/suggestions";
 import { api } from "./api";
 import { ApiKeys } from "./api-key";
 import "./ai.css";
@@ -35,6 +37,7 @@ type Mode = keyof typeof modes;
 type Prompt =
   | { kind: "allow"; task?: Task }
   | { kind: "block" }
+  | { kind: "preset" }
   | { kind: "probe"; task: Task }
   | { kind: "key"; provider: RemoteProvider };
 type Probe = { task: Task; pending?: boolean; message: string; success?: boolean };
@@ -69,6 +72,13 @@ export function Models({
   const request = useRef(0);
   const external = taskIds.filter((t) => selectedMode(ai.routes[t]) === "external");
   const issues = aiSchema.safeParse(ai).error?.issues;
+  const empty = taskIds.filter((t) => !ai.routes[t]);
+  function applyPreset() {
+    const routes = { ...ai.routes };
+    for (const id of empty) routes[id] = suggestion(id);
+    update({ localOnly: false, routes });
+    close();
+  }
   useEffect(() => {
     let current = true;
     api<Connections>("clients/" + draft.id + "/connections")
@@ -83,8 +93,13 @@ export function Models({
     };
   }, [draft.id]);
   useEffect(() => {
-    if (prompt) modal.current?.showModal();
-    else modal.current?.close();
+    if (prompt) {
+      modal.current?.showModal();
+      if (prompt.kind === "preset" && modal.current) {
+        modal.current.querySelector<HTMLElement>("#modal-title")?.focus({ preventScroll: true });
+        modal.current.scrollTop = 0;
+      }
+    } else modal.current?.close();
   }, [prompt]);
   function close() {
     setPrompt(undefined);
@@ -101,11 +116,11 @@ export function Models({
     if (selectedMode(ai.routes[task]) === mode) return;
     if (mode === "off") return setRoute(task, null);
     if (mode === "external" && ai.localOnly) return setPrompt({ kind: "allow", task });
-    setRoute(task, { provider: services(task, mode === "local")[0]!, model: "" });
+    setRoute(task, mode === "local" ? suggestion(task, services(task, true)[0]!) : suggestion(task));
   }
   function allow(task?: Task) {
     const routes = { ...ai.routes };
-    if (task) routes[task] = { provider: services(task, false)[0]!, model: "" };
+    if (task) routes[task] = suggestion(task);
     update({ localOnly: false, routes });
     close();
   }
@@ -120,18 +135,25 @@ export function Models({
     const token = ++request.current;
     setProbe({ task, pending: true, message: "Test en cours…" });
     try {
-      await api("clients/" + draft.id + "/probe", "POST", {
+      const result = await api<{ check?: "access" }>("clients/" + draft.id + "/probe", "POST", {
         task,
         revision: draft.revision,
         confirmRemote: selectedMode(ai.routes[task]) === "external",
       });
       if (token === request.current)
-        setProbe({ task, success: true, message: "Le modèle a répondu au test." });
+        setProbe({
+          task,
+          success: true,
+          message:
+            result.check === "access"
+              ? "Modèle accessible. Aucun audio n’a été envoyé."
+              : "Le modèle a répondu au test.",
+        });
     } catch (e) {
       if (token === request.current) setProbe({ task, message: (e as Error).message });
     }
   }
-  function openKeys(provider: RemoteProvider = "openai") {
+  function openKeys(provider: RemoteProvider = "anthropic") {
     setPrompt({ kind: "key", provider });
   }
   return (
@@ -170,6 +192,26 @@ export function Models({
           {keyError}
         </p>
       )}
+      <div className="provider-strip" role="group" aria-label="Vos fournisseurs">
+        {primaryProviders.map((id) => {
+          const status = connections?.[id];
+          return (
+            <button key={id} disabled={!connections} onClick={() => openKeys(id)}>
+              <span>{providers[id].label}</span>
+              <span className="key-state" data-ready={status === "server" || status === "temporary"}>
+                <KeyRound />
+                {status === "server"
+                  ? "Clé du serveur"
+                  : status === "temporary"
+                    ? "Clé temporaire"
+                    : status === "missing"
+                      ? "Ajouter la clé"
+                      : "…"}
+              </span>
+            </button>
+          );
+        })}
+      </div>
       <div className="ai-guide">
         <div>
           <HardDrive />
@@ -186,12 +228,20 @@ export function Models({
           <div>
             <h3>API externe</h3>
             <p>
-              Un fournisseur comme OpenAI, Mistral ou Kimi reçoit les données de cette tâche. Une clé
-              d’API est nécessaire.
+              Seul le fournisseur choisi reçoit les données de la tâche. Ajouter une clé n’active aucun
+              appel.
             </p>
           </div>
         </div>
       </div>
+      {empty.length > 0 && (
+        <div className="preset-line">
+          <p>Une proposition pour répartir les tâches entre vos trois fournisseurs.</p>
+          <button className="key-button" onClick={() => setPrompt({ kind: "preset" })}>
+            Voir la répartition
+          </button>
+        </div>
+      )}
       {taskIds.map((task) => {
         const row = ai.routes[task];
         const label = tasks[task].label;
@@ -226,15 +276,36 @@ export function Models({
                       id={"provider-" + task}
                       aria-label={"Fournisseur · " + label}
                       value={row.provider}
-                      onChange={(e) =>
-                        setRoute(task, { provider: e.target.value as Provider, model: "" })
-                      }
+                      onChange={(e) => setRoute(task, suggestion(task, e.target.value as Provider))}
                     >
-                      {services(task, local).map((id) => (
-                        <option key={id} value={id}>
-                          {nameFor(id, task)}
-                        </option>
-                      ))}
+                      {local ? (
+                        services(task, true).map((id) => (
+                          <option key={id} value={id}>
+                            {nameFor(id, task)}
+                          </option>
+                        ))
+                      ) : (
+                        <>
+                          <optgroup label="Vos fournisseurs">
+                            {primaryProviders
+                              .filter((id) => allows(task, id, false))
+                              .map((id) => (
+                                <option key={id} value={id}>
+                                  {providers[id].label}
+                                </option>
+                              ))}
+                          </optgroup>
+                          <optgroup label="Autres fournisseurs">
+                            {services(task, false)
+                              .filter((id) => !primaryProviders.some((preferred) => preferred === id))
+                              .map((id) => (
+                                <option key={id} value={id}>
+                                  {providers[id].label}
+                                </option>
+                              ))}
+                          </optgroup>
+                        </>
+                      )}
                     </select>
                     <ChevronDown />
                   </div>
@@ -243,6 +314,7 @@ export function Models({
                   <label htmlFor={"model-" + task}>Identifiant du modèle</label>
                   <input
                     id={"model-" + task}
+                    list={modelOptions(task, row.provider).length ? "choices-" + task : undefined}
                     aria-label={"Modèle · " + label}
                     maxLength={140}
                     spellCheck={false}
@@ -252,10 +324,15 @@ export function Models({
                     aria-invalid={!!invalid && !!row.model}
                     onChange={(e) => setRoute(task, { ...row, model: e.target.value })}
                   />
+                  <datalist id={"choices-" + task}>
+                    {modelOptions(task, row.provider).map((id) => (
+                      <option key={id} value={id} />
+                    ))}
+                  </datalist>
                 </div>
                 <div className="ai-connect">
                   {ready ? (
-                    tasks[task].kind === "audio" ? (
+                    task === "transcribe" && row.provider !== "gemini" && row.provider !== "openai" ? (
                       <span>Test audio indisponible</span>
                     ) : (
                       <button
@@ -263,7 +340,7 @@ export function Models({
                         disabled={dirty || !!probe?.pending}
                         onClick={() => (local ? check(task) : setPrompt({ kind: "probe", task }))}
                       >
-                        <Play /> Tester
+                        <Play /> {task === "transcribe" ? "Vérifier l’accès" : "Tester"}
                       </button>
                     )
                   ) : keyStatus === "missing" ? (
@@ -295,7 +372,13 @@ export function Models({
                           : keyStatus === "server"
                             ? "Clé configurée sur le serveur."
                             : "Une clé est nécessaire pour appeler ce fournisseur."}
-                  {ready && dirty && tasks[task].kind !== "audio" ? " Enregistrez avant de tester." : ""}
+                  {!!modelOptions(task, row.provider).length &&
+                    " Vous pouvez modifier le modèle proposé."}
+                  {ready &&
+                  dirty &&
+                  (task !== "transcribe" || row.provider === "openai" || row.provider === "gemini")
+                    ? " Enregistrez avant de tester."
+                    : ""}
                 </p>
                 {invalid && !!row.model && (
                   <p className="row-error">
@@ -315,11 +398,16 @@ export function Models({
       <div className="notice">
         <LockKeyhole />
         <p>
-          Enregistrer ne déclenche aucun appel. Le test utilise une phrase fictive. En cas d’échec, aucun
-          autre fournisseur ne reçoit les données.
+          Enregistrer ne déclenche aucun appel. Les tests utilisent une phrase fictive ou vérifient
+          l’accès au modèle sans envoyer d’audio. Aucun transfert automatique vers un autre fournisseur.
         </p>
       </div>
-      <dialog ref={modal} aria-labelledby="modal-title" onCancel={close}>
+      <dialog
+        className={prompt?.kind === "preset" ? "proposal" : undefined}
+        ref={modal}
+        aria-labelledby="modal-title"
+        onCancel={close}
+      >
         {prompt?.kind === "key" && connections && (
           <ApiKeys
             client={draft}
@@ -332,6 +420,42 @@ export function Models({
             }}
             close={close}
           />
+        )}
+        {prompt?.kind === "preset" && (
+          <>
+            <h2 tabIndex={-1} id="modal-title">
+              Répartition proposée
+            </h2>
+            <p>
+              Pour le profil <strong>« {draft.name} »</strong>, seules les tâches désactivées seront
+              modifiées.
+            </p>
+            <dl>
+              {empty.map((id) => {
+                const route = suggestion(id);
+                return (
+                  <div key={id}>
+                    <dt>{tasks[id].label}</dt>
+                    <dd>
+                      {providers[route.provider].label}
+                      <small>{route.model}</small>
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            <p>
+              Appliquer cette proposition autorise les API externes pour ce client. Les appels peuvent
+              être facturés. Vous pourrez modifier ou annuler les choix avant d’enregistrer. Aucun appel
+              n’est lancé ici.
+            </p>
+            <div className="prompt-actions">
+              <button onClick={close}>Annuler</button>
+              <button className="primary" onClick={applyPreset}>
+                Appliquer aux réglages
+              </button>
+            </div>
+          </>
         )}
         {prompt?.kind === "allow" && (
           <>
@@ -369,16 +493,24 @@ export function Models({
         {prompt?.kind === "probe" && (
           <>
             <h2 id="modal-title">
-              Tester l’API de {providers[ai.routes[prompt.task]!.provider].label} ?
+              {prompt.task === "transcribe" ? "Vérifier l’accès au modèle" : "Tester la connexion"} avec{" "}
+              {providers[ai.routes[prompt.task]!.provider].label} ?
             </h2>
-            <p>
-              Le test envoie uniquement la phrase « Le jardin est ouvert le mercredi. » au modèle{" "}
-              <strong>{ai.routes[prompt.task]!.model}</strong>. Cet appel peut être facturé.
-            </p>
+            {prompt.task === "transcribe" ? (
+              <p>
+                Le fournisseur recevra une demande d’accès aux informations du modèle{" "}
+                <strong>{ai.routes[prompt.task]!.model}</strong>. Aucun audio ne sera transmis.
+              </p>
+            ) : (
+              <p>
+                Le test envoie uniquement la phrase « Le jardin est ouvert le mercredi. » au modèle{" "}
+                <strong>{ai.routes[prompt.task]!.model}</strong>. Cet appel peut être facturé.
+              </p>
+            )}
             <div className="prompt-actions">
               <button onClick={close}>Annuler</button>
               <button className="primary" onClick={() => check(prompt.task)}>
-                Envoyer le test
+                {prompt.task === "transcribe" ? "Vérifier" : "Envoyer le test"}
               </button>
             </div>
           </>

@@ -25,6 +25,8 @@ services:
       - "127.0.0.1:4317:4317"
     environment:
       DATABASE_URL: postgresql://ideosphere:${POSTGRES_PASSWORD:?Renseigner POSTGRES_PASSWORD}@db:5432/ideosphere
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
       MISTRAL_API_KEY: ${MISTRAL_API_KEY:-}
       MOONSHOT_API_KEY: ${MOONSHOT_API_KEY:-}
