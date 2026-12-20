@@ -20,6 +20,8 @@ import {
   Undo2,
   LockKeyholeOpen,
   CircleStop,
+  Orbit,
+  SquareSplitHorizontal,
 } from "lucide-react";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
 import { variables, Atom } from "../preview";
@@ -28,8 +30,9 @@ import { useSession, Waiting, Brand, Connection, message } from "./shared";
 import { Effects, Invite, Settings, TimerControls, PopEditor } from "./controls";
 import { Arrival, useEffects } from "./arrival";
 import { Constellation } from "./constellation";
+import { useProximities, Nearby, Compare } from "./proximities";
 
-type Panel = "settings" | "invite" | "effects" | "write" | Pop;
+type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | Pop;
 export function Projection({ id }: { id: string }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
@@ -45,6 +48,14 @@ export function Projection({ id }: { id: string }) {
     [session?.pops],
   );
   const ids = active.filter((p) => selected.has(p.id)).map((p) => p.id);
+  const near = useProximities(id, session, active, setError);
+  const projection = near.projection;
+  const byId = useMemo(() => new Map(active.map((p) => [p.id, p])), [active]);
+  const selection = Array.from(selected).flatMap((id) => byId.get(id) ?? []);
+  useEffect(() => {
+    if ((panel === "nearby" && ids.length !== 1) || (panel === "compare" && ids.length < 2))
+      setPanel(undefined);
+  }, [ids.length, panel]);
   const detail = active.filter((p) => selected.has(p.id) && p.detail).length;
   const command = useCallback(
     async (cmd: Command) => {
@@ -109,6 +120,7 @@ export function Projection({ id }: { id: string }) {
       if (
         e.defaultPrevented ||
         panel ||
+        near.dialog ||
         e.target instanceof HTMLInputElement ||
         e.target instanceof HTMLTextAreaElement
       )
@@ -225,17 +237,26 @@ export function Projection({ id }: { id: string }) {
           </button>
         )}
         {session.minutes > 0 && <TimerControls session={session} command={command} offset={offset} />}
+        {near.controls}
       </div>
       <Connection offline={offline} />
-      <div className="live-stage" aria-label="Constellation">
+      <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
         {active.length ? (
           <Constellation
             animate={effects.options.animate}
             theme={session.theme}
-            pops={active}
+            pops={projection?.pops ?? active}
+            projection={projection}
+            inspect={near.inspect}
             selected={selected}
             select={select}
-            command={command}
+            command={async (cmd) => {
+              if (projection && cmd.type === "position") {
+                near.move(cmd.id, cmd.x, cmd.y);
+                return true;
+              }
+              return command(cmd);
+            }}
             edit={open}
           />
         ) : (
@@ -308,6 +329,18 @@ export function Projection({ id }: { id: string }) {
               <List />
               Détail
             </button>
+            {ids.length === 1 && projection && (
+              <button onClick={() => open("nearby")}>
+                <Orbit />
+                Idées proches
+              </button>
+            )}
+            {ids.length >= 2 && (
+              <button onClick={() => open("compare")}>
+                <SquareSplitHorizontal />
+                Comparer
+              </button>
+            )}
             {ids.length === 1 && first && (
               <button onClick={() => open(first)}>
                 <Pencil />
@@ -354,6 +387,11 @@ export function Projection({ id }: { id: string }) {
                 Restaurer
               </button>
             )}
+            {near.hint && (
+              <span className="near-hint" title={near.hint}>
+                {near.hint}
+              </span>
+            )}
             <button
               className="footer-end"
               onClick={() => {
@@ -381,6 +419,28 @@ export function Projection({ id }: { id: string }) {
           </>
         )}
       </footer>
+      {near.dialog}
+      {panel === "nearby" && first && projection && (
+        <Nearby
+          seed={first}
+          others={(projection.neighbors[first.id] ?? []).flatMap((id) => byId.get(id) ?? [])}
+          close={close}
+          compare={(ids) => {
+            select(new Set(ids));
+            open("compare");
+          }}
+        />
+      )}
+      {panel === "compare" && selection.length > 1 && (
+        <Compare
+          pops={selection}
+          close={close}
+          detail={() => {
+            level(true);
+            close();
+          }}
+        />
+      )}
       {panel === "invite" && <Invite session={session} close={close} share={share} error={error} />}
       {panel === "settings" && <Settings {...props} />}
       {panel === "effects" && <Effects {...effects} close={close} />}

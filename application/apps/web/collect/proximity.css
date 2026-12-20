@@ -1,0 +1,181 @@
+.near-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-left: auto;
+  flex: none;
+}
+.near-controls .near-toggle {
+  min-height: 42px;
+  padding-inline: 16px;
+  font-size: 15px;
+  border-color: var(--rule);
+}
+.near-controls .near-toggle svg,
+.near-controls .near-refresh svg {
+  color: var(--word);
+  width: 18px;
+}
+.near-controls .near-refresh:has(span) {
+  display: flex;
+  width: auto;
+  gap: 6px;
+  padding: 0 12px;
+  border-radius: 24px;
+  font-size: 14px;
+}
+.near-method {
+  display: grid;
+  font-weight: 700;
+  font-size: 15px;
+  line-height: 1.28;
+}
+.near-method small {
+  color: var(--word);
+  font-size: 12px;
+  font-weight: 550;
+}
+.near-hint {
+  min-width: 0;
+  flex: 1 1 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14px;
+  font-weight: 620;
+  text-align: center;
+}
+.word-surface.reading-pop .live-word.near-peer:not([aria-pressed="true"]),
+.word-surface.reading-pop .live-word.near-peer:not([aria-pressed="true"]) + .detail-source {
+  color: var(--paper);
+  opacity: 1;
+}
+.word-surface.reading-pop .near-peer:not(.expanded):not([aria-pressed="true"]) .live-keyword {
+  text-decoration: underline;
+  text-decoration-color: var(--hi);
+  text-decoration-thickness: 0.068em;
+  text-underline-offset: 0.09em;
+}
+.near-local {
+  margin-top: 8px;
+  width: 100%;
+}
+.collect-dialog:has(.idea-comparison) {
+  width: min(94vw, 1160px);
+}
+.collect-dialog:has(.idea-comparison > :last-child:nth-child(2)) {
+  width: min(94vw, 860px);
+}
+.idea-comparison {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr));
+  gap: 14px;
+  margin: 20px 0 4px;
+}
+.idea-reading {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  padding: 20px 22px 12px;
+  background: var(--faint);
+  border-radius: 12px;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.collect-dialog > .idea-reading {
+  margin-top: 18px;
+}
+.idea-reading h3 {
+  color: var(--purple);
+  font:
+    var(--weight) 30px/1.17 var(--display),
+    sans-serif;
+  text-transform: uppercase;
+}
+.idea-reading p {
+  margin: 12px 0 18px;
+  white-space: pre-wrap;
+  font-size: clamp(17px, 1.52vw, 22px);
+  line-height: 1.38;
+  color: var(--ink);
+  flex: 1;
+}
+.idea-reading small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 650;
+}
+.idea-reading button {
+  align-self: flex-end;
+  color: var(--purple);
+}
+.near-question {
+  margin: 20px 0 8px;
+}
+.collect-dialog .near-choice {
+  display: flex;
+  align-items: flex-start;
+  border-top: 1px solid var(--line);
+  padding: 14px 0;
+  gap: 12px;
+  margin: 0;
+  cursor: pointer;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.near-choice strong {
+  display: block;
+  color: var(--purple);
+  margin-bottom: 3px;
+}
+.near-choice input {
+  width: 20px;
+  min-height: 20px;
+  height: 20px;
+  margin: 2px 0 0;
+  flex: none;
+  accent-color: var(--purple);
+  cursor: pointer;
+}
+.near-choice + button.primary,
+.compare-detail {
+  margin-top: 12px;
+}
+@media (max-width: 1180px) {
+  .near-method {
+    display: none;
+  }
+  .near-controls {
+    gap: 4px;
+  }
+  .host-footer:has(.selection-size) {
+    gap: 4px;
+  }
+}
+@media (max-width: 900px) {
+  .near-hint {
+    display: none;
+  }
+  .near-controls .near-toggle {
+    font-size: 14px;
+    min-height: 39px;
+    padding: 0 12px;
+    gap: 6px;
+  }
+}
+@media (max-width: 540px) {
+  .near-controls .near-toggle {
+    font-size: 13px;
+  }
+  .near-controls .near-refresh:has(span) {
+    padding: 0 4px;
+    font-size: 12px;
+  }
+  .near-controls .near-refresh:has(span) svg {
+    display: none;
+  }
+  .idea-reading {
+    padding: 16px 16px 9px;
+  }
+}

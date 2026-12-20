@@ -1,6 +1,6 @@
 # Idéosphère · Collect et réglages client
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Les proximités sémantiques, le regroupement, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. La vue Proximités compare les idées avant tout regroupement. Le regroupement, la synthèse, la captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -20,7 +20,7 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 1. Choisir le client, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
 2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
 3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en lançant la carte vers le haut. Un geste trop court laisse le texte en place. Pour un texte long, faire défiler la saisie et utiliser la bande sous le texte pour lancer la carte. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
-4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le mot-clé proposé suit une règle locale simple. La collecte écrite ne fait aucun appel aux modèles configurés.
+4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le mot-clé proposé suit une règle locale simple. La saisie et l’apparition des pops ne sollicitent aucun modèle.
 5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
 6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
 
@@ -29,6 +29,17 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 Le nuage forme une silhouette arrondie sur grand écran. Les mots sont mesurés dans la police du client. Sept nuances et de légères variations de taille donnent du relief au nuage. Elles ne représentent ni la fréquence ni un vote. Chaque idée conserve sa propre place, même quand son mot-clé apparaît plusieurs fois. Pendant la lecture, les lettres du mot survolé s’animent et les autres mots non sélectionnés s’estompent. Déplacer la souris jusqu’à **Source** garde la bulle ouverte. Sur un petit écran, on peut faire défiler un texte long dans la bulle.
 
 Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle, **↓** rejoint son bouton, **Espace** sélectionne le pop et **Échap** ferme la bulle en conservant la sélection. Désactiver **Animer les apparitions** ou réduire les animations dans le système coupe aussi le mouvement de la bulle et des lettres.
+
+### Rapprocher et comparer
+
+1. À partir de deux pops, choisir **Rapprocher par le sens**. Les idées se déplacent selon le contenu des phrases. Les espaces entre elles suggèrent des voisinages. Aucune catégorie n’est créée.
+2. Survoler un mot pour repérer jusqu’à trois voisins. Sélectionner ce mot, ouvrir **Idées proches** et cocher une ou plusieurs des quatre suggestions possibles. **Comparer** affiche les phrases côte à côte. Chaque bouton **Source** retrouve le texte d’origine, son auteur et l’heure. On peut aussi comparer directement une sélection au lasso.
+3. **Afficher en détail sur le plateau** garde les phrases ouvertes. Les déplacements manuels dans la vue Proximités sont propres à cette vue. **Retour au nuage** retrouve les positions de la constellation. Un nouveau calcul repart des phrases et réinitialise les déplacements de la vue Proximités.
+4. Si les contributions ou la consigne changent, **Actualiser** relance le calcul. Les arrivées et les corrections ne déclenchent aucun envoi à un fournisseur. Le navigateur conserve la vue active, les identifiants, les versions et les positions de cette projection tant que le stockage local est disponible.
+
+**Vocabulaire local** fonctionne sans clé. Le navigateur pondère les mots des phrases actuelles, tient compte de quelques familles de synonymes français et réduit le poids du vocabulaire de la consigne et du titre. Des formulations éloignées peuvent lui échapper. Pour essayer, saisir trois idées avec le mot-clé « Temps » sur le gain de productivité, la formation et les échanges, puis ajouter une idée voisine pour chacune.
+
+Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglages IA du client. Au moment du calcul, le facilitateur choisit le modèle indiqué ou le vocabulaire local. Un envoi externe nécessite une confirmation à chaque lancement et peut être facturé. Le serveur transmet les phrases actuelles des pops actifs, la question et le titre, par lots de 64 au maximum. Les auteurs, les sources et les mots-clés ne sont pas joints. Les phrases peuvent elles-mêmes contenir des données personnelles. Le serveur compare les vecteurs en mémoire et renvoie seulement les identifiants ordonnés. Si le profil ou la séance change pendant le calcul, il faut relancer la demande.
 
 ### Lancer une idée sur téléphone
 

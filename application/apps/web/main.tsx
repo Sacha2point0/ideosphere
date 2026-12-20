@@ -36,7 +36,6 @@ import "./style.css";
 import "./collect/collect.css";
 import { Workshops } from "./collect/home";
 import { Participant } from "./collect/participant";
-import { Projection } from "./collect/projection";
 function currentTab() {
   return location.hash === "#ia"
     ? "models"
@@ -443,10 +442,15 @@ const root = createRoot(document.getElementById("root")!);
 root.render(<p className="loading">Ouverture d’Idéosphère…</p>);
 const query = new URLSearchParams(location.search);
 if (query.has("participer")) root.render(<Participant code={query.get("participer") || ""} />);
-else if (query.has("atelier")) root.render(<Projection id={query.get("atelier") || ""} />);
-else
-  api<Bootstrap>("settings")
-    .then((data) => root.render(<App initial={data} />))
+else {
+  // Participant phones do not need the facilitator's layout and comparison tools.
+  const screen = query.has("atelier")
+    ? import("./collect/projection").then(({ Projection }) => (
+        <Projection id={query.get("atelier") || ""} />
+      ))
+    : api<Bootstrap>("settings").then((data) => <App initial={data} />);
+  screen
+    .then((page) => root.render(page))
     .catch((error) =>
       root.render(
         <div className="loading" role="alert">
@@ -457,3 +461,4 @@ else
         </div>,
       ),
     );
+}

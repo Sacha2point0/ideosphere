@@ -9,6 +9,7 @@ import {
   ForbiddenException,
   NotFoundException,
   ConflictException,
+  BadGatewayException,
 } from "@nestjs/common";
 import { randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -25,6 +26,9 @@ import {
 import { apply, initialSession, type Actor, type SessionData } from "./collect-domain";
 import { LiveHub } from "./live";
 import { Store } from "./store";
+import { AIRouter, ModelError } from "../../packages/ai";
+import { providers } from "../../packages/contracts";
+import { vectorProximity } from "../../packages/contracts/proximity";
 
 type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
 function check<T>(schema: z.ZodType<T>, body: unknown) {
@@ -51,6 +55,7 @@ export class CollectController {
   constructor(
     private store: Store,
     private live: LiveHub,
+    private ai: AIRouter,
   ) {}
   private async find(value: string, column: "code" | "id" = "id") {
     const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE " + column + "=$1", [
@@ -149,6 +154,67 @@ export class CollectController {
   @Post("workshops/:id/commands")
   command(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.change(id, check(command, body), { id: "host", name: "Facilitateur" });
+  }
+  @Post("workshops/:id/proximity")
+  async proximity(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(
+      z.strictObject({
+        revision: z.number().int().nonnegative(),
+        profileRevision: z.number().int().positive(),
+        confirmRemote: z.boolean(),
+      }),
+      body,
+    );
+    // Neither the provider nor the sentences are supplied by the browser.
+    // Check both snapshots again between batches, before sending more text.
+    const snapshot = async () => {
+      const row = await this.find(id);
+      const profile = await this.store.get(row.profile_id);
+      if (!profile || profile.revision !== request.profileRevision || row.revision !== request.revision)
+        throw new ConflictException("L’atelier ou le modèle a changé. Relancez le rapprochement.");
+      return { data: row.data, profile };
+    };
+    const { data, profile } = await snapshot();
+    const route = profile.ai.routes.embed_pops;
+    if (!route) throw new BadRequestException("Le modèle de rapprochement est désactivé.");
+    if (!providers[route.provider].local && !request.confirmRemote)
+      throw new BadRequestException("Confirmez l’envoi externe.");
+    const ideas = data.pops.filter((p) => !p.deleted);
+    if (ideas.length < 2) throw new BadRequestException("Il faut au moins deux pops.");
+    const vectors: number[][] = [];
+    for (let start = 0; start < ideas.length; start += 64) {
+      if (start) await snapshot();
+      const texts = ideas
+        .slice(start, start + 64)
+        .map((p) => [p.text, data.question, data.title].filter(Boolean).join("\n"));
+      try {
+        const batch = await this.ai.run(
+          profile.ai,
+          "embed_pops",
+          { kind: "embedding", texts },
+          profile.id,
+        );
+        if (typeof batch === "string" || batch.length !== texts.length) throw new ModelError("invalid");
+        vectors.push(...batch);
+      } catch (error) {
+        if (error instanceof ModelError)
+          throw new BadGatewayException(
+            error.code === "unconfigured"
+              ? "Vérifiez la connexion du modèle dans les réglages du client."
+              : "Le modèle n’a pas pu rapprocher ces idées. Vérifiez le modèle et ses accès.",
+          );
+        throw error;
+      }
+    }
+    await snapshot();
+    try {
+      return vectorProximity(
+        ideas.map((p) => p.id),
+        vectors,
+      );
+    } catch {
+      throw new BadGatewayException("Le modèle a renvoyé des données incompatibles.");
+    }
   }
   @Post("workshops/:id/share")
   async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {

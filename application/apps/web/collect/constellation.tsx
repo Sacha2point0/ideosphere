@@ -14,6 +14,7 @@ import { positionBubble } from "./bubble-placement";
 import { cloudLayout, measureWords, toneIndex } from "./word-cloud";
 import { contrast, original, type Theme } from "../../../packages/contracts";
 import type { Command, Pop } from "../../../packages/contracts/collect";
+import type { Proximity } from "../../../packages/contracts/proximity";
 import { arrange, flow, inside, type Point } from "./layout";
 
 type Props = {
@@ -24,6 +25,8 @@ type Props = {
   select: (value: Set<string>) => void;
   command: (cmd: Command) => Promise<boolean>;
   edit: (pop: Pop) => void;
+  projection?: Proximity & { generation: number };
+  inspect: (id?: string) => void;
 };
 type Gesture = {
   start: Point;
@@ -48,7 +51,45 @@ function tones(theme: Theme) {
   );
 }
 
-export function Constellation({ animate, theme, pops, selected, select, command, edit }: Props) {
+function travel(node: HTMLElement, before: DOMRect, n: number, forward: boolean) {
+  const after = node.getBoundingClientRect();
+  const dx = before.x + before.width / 2 - after.x - after.width / 2;
+  const dy = before.y + before.height / 2 - after.y - after.height / 2;
+  const distance = Math.hypot(dx, dy);
+  if (distance < 3 || !after.height) return;
+  const wave = Math.min(45, distance * 0.065) * Math.sin(n * 0.93);
+  const scale = Math.max(0.65, Math.min(1.42, before.height / after.height));
+  return node.animate(
+    [
+      { translate: dx + "px " + dy + "px", scale: String(scale), opacity: 1 },
+      {
+        translate: dx * 0.46 + wave * 0.5 + "px " + (dy * 0.46 + wave) + "px",
+        scale: ".73",
+        opacity: 0.37,
+        offset: 0.49,
+      },
+      { translate: "0px 0px", scale: "1", opacity: 1 },
+    ],
+    {
+      duration: forward ? 1190 : 810,
+      delay: ((n * 43) % 17) * 10,
+      easing: "cubic-bezier(.39,.02,.18,1)",
+      fill: "backwards",
+    },
+  );
+}
+
+export function Constellation({
+  animate,
+  theme,
+  pops,
+  selected,
+  select,
+  command,
+  edit,
+  projection,
+  inspect,
+}: Props) {
   const palette = tones(theme);
   const viewport = useRef<HTMLDivElement>(null),
     board = useRef<HTMLDivElement>(null);
@@ -62,6 +103,12 @@ export function Constellation({ animate, theme, pops, selected, select, command,
   const suppress = useRef(false);
   const pop = pops.find((p) => p.id === preview?.id);
   const reading = preview?.leaving ? undefined : pop;
+  const peers = reading && projection?.neighbors[reading.id]?.slice(0, 3);
+  const generation = useRef<number | null>(null);
+  useEffect(() => {
+    inspect(reading?.id);
+    return () => inspect(undefined);
+  }, [reading?.id, inspect]);
   const stay = useCallback(() => {
     clearTimeout(timer.current);
     timer.current = 0;
@@ -136,7 +183,9 @@ export function Constellation({ animate, theme, pops, selected, select, command,
     const root = board.current!,
       scroller = viewport.current!;
     const details = pops.filter((p) => p.detail).length;
-    const dense = details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
+    const dense =
+      !projection && details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
+    const animations: Animation[] = [];
     let lastSize = "";
     let active = true;
     const layout = () => {
@@ -147,8 +196,16 @@ export function Constellation({ animate, theme, pops, selected, select, command,
       const key = [w, h, innerWidth <= 700, document.fonts.status].join("/");
       if (key === lastSize) return;
       const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-word]"));
+      const current = projection?.generation ?? 0;
+      const moving = motion && generation.current !== null && generation.current !== current;
+      const targets = moving
+        ? Array.from(root.querySelectorAll<HTMLElement>("[data-word],.detail-source"))
+        : [];
+      const before = targets.map((el) => el.getBoundingClientRect());
+      generation.current = current;
+      if (moving) close();
       const words = !dense && measureWords(pops, nodes);
-      const cloud = words ? cloudLayout(words, w, h, innerWidth <= 700) : null;
+      const cloud = words ? cloudLayout(words, w, h, innerWidth <= 700, projection?.areas) : null;
       root.toggleAttribute("data-cloud", !!cloud);
       // A dense document of open ideas uses the normal card sizes and can scroll.
       const placeDetails = () => {
@@ -164,6 +221,11 @@ export function Constellation({ animate, theme, pops, selected, select, command,
             w: node.offsetWidth,
             h: node.offsetHeight,
           }));
+          if (projection) {
+            const order = new Map(projection.areas.flat().map((id, i) => [id, i]));
+            items.sort((a, b) => (order.get(a.pop.id) ?? Infinity) - (order.get(b.pop.id) ?? Infinity));
+            return flow(items, w, h);
+          }
           const result = arrange(items, w, h);
           if (result) return result;
           if (size === min) return flow(items, w, h);
@@ -189,6 +251,10 @@ export function Constellation({ animate, theme, pops, selected, select, command,
           direct.style.top = rect.y + 4 + "px";
         }
       });
+      targets.forEach((node, i) => {
+        const animation = travel(node, before[i]!, i + 1, !!projection);
+        if (animation) animations.push(animation);
+      });
       reposition();
       lastSize = key;
     };
@@ -202,9 +268,10 @@ export function Constellation({ animate, theme, pops, selected, select, command,
       });
     return () => {
       active = false;
+      animations.forEach((a) => a.cancel());
       observer.disconnect();
     };
-  }, [pops, theme.heading, theme.body]);
+  }, [pops, theme.heading, theme.body, projection, motion, close]);
   useLayoutEffect(reposition, [pop, preview?.touch]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
@@ -351,6 +418,7 @@ export function Constellation({ animate, theme, pops, selected, select, command,
               type="button"
               className={
                 "live-word" +
+                (peers?.includes(item.id) ? " near-peer" : "") +
                 (item.detail ? " expanded" : "") +
                 (reading === item ? " reading-this" : "")
               }

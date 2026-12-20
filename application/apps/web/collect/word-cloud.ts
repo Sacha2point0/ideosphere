@@ -1,4 +1,5 @@
 import type { Pop } from "../../../packages/contracts/collect";
+import { proximityLayout } from "./proximity-layout.ts";
 
 export type CloudWord = Pick<Pop, "id" | "position"> & {
   ordinal: number;
@@ -17,9 +18,8 @@ type Block = {
   tx: number;
   ty: number;
   bias: number;
-  priority: number;
 };
-type Placed = Block & { x: number; y: number };
+export type Placed = Pick<Block, "id" | "w" | "h" | "font" | "squeeze"> & { x: number; y: number };
 type Bounds = { left: number; right: number; top: number; bottom: number };
 const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(v, hi));
 
@@ -194,6 +194,7 @@ function fitNotes(words: CloudWord[], plan: Placed[], width: number, height: num
         w,
         h,
         tx: position ? 6 + position.x * (width - w - 12) + w / 2 : item.x,
+        ty: item.y,
         bw: w + (note ? 8 : Math.min(7, item.font * 0.24)),
         bh: h + (note ? 8 : Math.min(6, item.font * 0.17)),
         priority: (position ? 1e8 : note ? 1e6 : 0) + w * h,
@@ -222,18 +223,21 @@ export function cloudLayout(
   stageWidth: number,
   stageHeight: number,
   phone: boolean,
+  areas?: string[][],
 ) {
   const width = stageWidth - 4;
   if (width < 32 || stageHeight <= 0 || !words.length) return null;
-  const height = phone
+  let height = phone
     ? Math.max(stageHeight, Math.ceil(words.length / 3.15) * 37)
     : Math.max(
         stageHeight,
         stageHeight < 385 ? Math.ceil(words.length / 8) * 35 : 0,
         Math.ceil((words.length * 1840) / width),
       );
-  const plan = compose(words, width, height, phone);
-  if (!plan) return null;
+  const near = areas && proximityLayout(words, areas, width, height, phone);
+  if (near) height = near.height;
+  const plan = near ? near.plan : compose(words, width, height, phone);
+  if (!plan || plan.length !== words.length) return null;
   const moved = respectMoves(words, plan, width, height);
   const result = words.some((w) => w.note)
     ? fitNotes(words, moved, width, height)
