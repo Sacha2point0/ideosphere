@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { tactileFlick } from "./tactile-flick";
 import { ArrowRight, ArrowUp, Check, UserRound, RefreshCw } from "lucide-react";
 import type { PublicSession } from "../../../packages/contracts/collect";
 import { api } from "../api";
@@ -32,8 +33,18 @@ export function Participant({ code }: { code: string }) {
   const [confirmed, confirm] = useState(false);
   const locked = useRef(false);
   const writing = useRef<HTMLTextAreaElement>(null);
-  const start = useRef<{ x: number; y: number } | undefined>(undefined);
-  const [distance, move] = useState(0);
+  const card = useRef<HTMLDivElement>(null);
+  const flick = useRef<ReturnType<typeof tactileFlick> | null>(null);
+  useLayoutEffect(() => {
+    if (!card.current || session?.status !== "open") return;
+    const motion = tactileFlick(card.current);
+    flick.current = motion;
+    return () => {
+      motion.dispose();
+      flick.current = null;
+    };
+  }, [identity, session?.status]);
+  useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session?.status]);
   useEffect(() => {
     document.title = (session?.title || "Participer") + " · Idéosphère";
   }, [session?.title]);
@@ -58,23 +69,29 @@ export function Participant({ code }: { code: string }) {
       setBusy(false);
     }
   }
-  async function send() {
+  async function send(gesture = false) {
     if (!identity || locked.current || !draft.text.trim() || session?.status !== "open") return;
     locked.current = true;
     setBusy(true);
     setError("");
     confirm(false);
     store({ ...draft, pending: true });
+    const motion = flick.current;
     try {
-      await api(base + "/ideas", "POST", {
-        text: draft.text,
-        requestId: draft.requestId,
-        token: identity.token,
-      });
+      await Promise.all([
+        api(base + "/ideas", "POST", {
+          text: draft.text,
+          requestId: draft.requestId,
+          token: identity.token,
+        }),
+        motion?.launch(gesture),
+      ]);
       store(fresh());
       confirm(true);
+      if (flick.current === motion) motion?.restore(true);
       requestAnimationFrame(() => writing.current?.focus());
     } catch (e) {
+      if (flick.current === motion) motion?.restore(false);
       setError(message(e));
       if ((e as { status?: number }).status === 403) {
         remember(prefix + "user", null);
@@ -85,18 +102,6 @@ export function Participant({ code }: { code: string }) {
       locked.current = false;
       setBusy(false);
     }
-  }
-  function drag(e: PointerEvent<HTMLButtonElement>) {
-    if (e.button !== 0 || locked.current) return;
-    e.currentTarget.setPointerCapture(e.pointerId);
-    start.current = { x: e.clientX, y: e.clientY };
-  }
-  function release(e: PointerEvent<HTMLButtonElement>) {
-    if (!start.current) return;
-    const fire = start.current.y - e.clientY > 63 && Math.abs(start.current.x - e.clientX) < 90;
-    start.current = undefined;
-    move(0);
-    if (fire) void send();
   }
   if (!session) return <Waiting error={failure} retry={reload} />;
   const open = session.status === "open",
@@ -164,21 +169,58 @@ export function Participant({ code }: { code: string }) {
                 {identity.alias}
               </span>
             </div>
-            <textarea
-              id="guest-idea"
-              ref={writing}
-              rows={5}
-              value={draft.text}
-              readOnly={busy || draft.pending}
-              placeholder="Et si on…"
-              required
-              maxLength={400}
-              onChange={(e) => {
-                confirm(false);
-                setError("");
-                store({ ...draft, text: e.target.value });
-              }}
-            />
+            <div className="flick-stage">
+              <div
+                ref={card}
+                className="flick-card"
+                onPointerDown={(e) => {
+                  if (canSend && !draft.pending && !locked.current) flick.current?.press(e.nativeEvent);
+                }}
+                onPointerMove={(e) => flick.current?.drag(e.nativeEvent)}
+                onPointerUp={(e) => {
+                  if (flick.current?.release(e.pointerId)) void send(true);
+                }}
+                onPointerCancel={(e) => flick.current?.release(e.pointerId, true)}
+                onLostPointerCapture={(e) => flick.current?.release(e.pointerId, true)}
+              >
+                <textarea
+                  id="guest-idea"
+                  ref={writing}
+                  rows={4}
+                  value={draft.text}
+                  readOnly={busy || draft.pending}
+                  placeholder="Et si on…"
+                  required
+                  maxLength={400}
+                  onChange={(e) => {
+                    confirm(false);
+                    setError("");
+                    store({ ...draft, text: e.target.value });
+                  }}
+                />
+                <button
+                  type="button"
+                  className="swipe"
+                  aria-label="Lancer l’idée vers le haut"
+                  disabled={!canSend || draft.pending}
+                  onClick={(e) => {
+                    if (e.detail === 0) void send();
+                  }}
+                  onKeyDown={(e) => {
+                    if (e.key === "ArrowUp") {
+                      e.preventDefault();
+                      if (!e.repeat) void send();
+                    }
+                  }}
+                >
+                  <span>
+                    <ArrowUp />
+                  </span>
+                  <span>Glissez la carte vers le haut</span>
+                  <span>Lâchez pour envoyer</span>
+                </button>
+              </div>
+            </div>
             <div className="guest-receipt" role="status">
               <span>
                 {busy ? (
@@ -204,7 +246,7 @@ export function Participant({ code }: { code: string }) {
                 </>
               )}
             </button>
-            {draft.pending && !busy ? (
+            {draft.pending && !busy && (
               <button
                 type="button"
                 className="edit-pending"
@@ -220,30 +262,6 @@ export function Participant({ code }: { code: string }) {
                 }}
               >
                 Reprendre le texte
-              </button>
-            ) : (
-              <button
-                type="button"
-                className="swipe"
-                aria-label="Lancer l’idée vers le haut"
-                disabled={!canSend}
-                onPointerDown={drag}
-                onPointerMove={(e) => {
-                  if (start.current) move(Math.max(0, Math.min(86, start.current.y - e.clientY)));
-                }}
-                onPointerUp={release}
-                onPointerCancel={() => {
-                  move(0);
-                  start.current = undefined;
-                }}
-                onClick={(e) => {
-                  if (e.detail === 0) void send();
-                }}
-              >
-                <span style={{ transform: "translateY(-" + distance + "px)" }}>
-                  <ArrowUp />
-                </span>
-                Ou glissez cette flèche vers le haut
               </button>
             )}
           </form>

@@ -11,12 +11,15 @@ import {
 import { Quote } from "lucide-react";
 import { MovingLetters, PopBubble, type Preview } from "./pop-bubble";
 import { positionBubble } from "./bubble-placement";
+import { cloudLayout, measureWords, toneIndex } from "./word-cloud";
+import { contrast, original, type Theme } from "../../../packages/contracts";
 import type { Command, Pop } from "../../../packages/contracts/collect";
 import { arrange, flow, inside, type Point } from "./layout";
 
 type Props = {
   animate: boolean;
-  pops: Pop[];
+  theme: Theme;
+  pops: (Pop & { ordinal: number })[];
   selected: Set<string>;
   select: (value: Set<string>) => void;
   command: (cmd: Command) => Promise<boolean>;
@@ -31,7 +34,22 @@ type Gesture = {
   pointer: number;
 };
 
-export function Constellation({ animate, pops, selected, select, command, edit }: Props) {
+const lilacs = ["#ebb0ff", "#e796ff", "#f2caff", "#d989f4", "#f8ddff", "#e894ff", "#df92f9"];
+function tones(theme: Theme) {
+  if (
+    theme.words.toUpperCase() === original.words &&
+    theme.background.toUpperCase() === original.background
+  )
+    return lilacs;
+  const toward =
+    contrast("#FFFFFF", theme.background) > contrast("#000000", theme.background) ? "white" : "black";
+  return [16, 3, 33, 0, 49, 6, 10].map(
+    (percent) => "color-mix(in srgb, var(--word), " + toward + " " + percent + "%)",
+  );
+}
+
+export function Constellation({ animate, theme, pops, selected, select, command, edit }: Props) {
+  const palette = tones(theme);
   const viewport = useRef<HTMLDivElement>(null),
     board = useRef<HTMLDivElement>(null);
   const [preview, setPreview] = useState<Preview>();
@@ -117,39 +135,54 @@ export function Constellation({ animate, pops, selected, select, command, edit }
   useLayoutEffect(() => {
     const root = board.current!,
       scroller = viewport.current!;
+    const details = pops.filter((p) => p.detail).length;
+    const dense = details >= Math.min(pops.length, Math.max(7, Math.ceil(pops.length * 0.4)));
+    let lastSize = "";
     let active = true;
     const layout = () => {
       if (!active) return;
       const w = scroller.clientWidth,
         h = scroller.clientHeight;
       if (!w || !h || !pops.length) return;
+      const key = [w, h, innerWidth <= 700, document.fonts.status].join("/");
+      if (key === lastSize) return;
       const nodes = Array.from(root.querySelectorAll<HTMLElement>("[data-word]"));
-      const min = w < 550 ? 19 : 21;
-      let size = Math.max(
-        min,
-        Math.min(w < 550 ? 42 : 81, Math.sqrt((w * h) / Math.max(1, pops.length) / 12)),
-      );
-      let placed;
-      do {
-        root.style.setProperty("--size", size + "px");
-        const items = nodes.map((node, i) => ({
-          pop: pops[i]!,
-          w: node.offsetWidth,
-          h: node.offsetHeight,
-        }));
-        placed = arrange(items, w, h);
-        if (placed) break;
-        if (size === min) {
-          placed = flow(items, w, h);
-          break;
-        }
-        size = Math.max(min, Math.floor(size * 0.83));
-      } while (true);
+      const words = !dense && measureWords(pops, nodes);
+      const cloud = words ? cloudLayout(words, w, h, innerWidth <= 700) : null;
+      root.toggleAttribute("data-cloud", !!cloud);
+      // A dense document of open ideas uses the normal card sizes and can scroll.
+      const placeDetails = () => {
+        const min = w < 550 ? 19 : 21;
+        let size = Math.max(
+          min,
+          Math.min(w < 550 ? 42 : 81, Math.sqrt((w * h) / Math.max(1, pops.length) / 12)),
+        );
+        do {
+          root.style.setProperty("--size", size + "px");
+          const items = nodes.map((node, i) => ({
+            pop: pops[i]!,
+            w: node.offsetWidth,
+            h: node.offsetHeight,
+          }));
+          const result = arrange(items, w, h);
+          if (result) return result;
+          if (size === min) return flow(items, w, h);
+          size = Math.max(min, Math.floor(size * 0.83));
+        } while (true);
+      };
+      const placed = cloud ?? placeDetails();
       root.style.height = placed.bottom + "px";
       nodes.forEach((node) => {
         const rect = placed.positions.get(node.dataset.word!)!;
         node.style.left = rect.x + "px";
         node.style.top = rect.y + "px";
+        const word = cloud?.positions.get(node.dataset.word!);
+        if (word) {
+          node.style.setProperty("--cloud-width", word.w + "px");
+          node.style.setProperty("--cloud-height", word.h + "px");
+          node.style.setProperty("--cloud-size", word.font + "px");
+          node.style.setProperty("--squeeze", String(word.squeeze));
+        }
         const direct = node.nextElementSibling;
         if (direct instanceof HTMLButtonElement && direct.classList.contains("detail-source")) {
           direct.style.left = rect.x + rect.w - 48 + "px";
@@ -157,16 +190,21 @@ export function Constellation({ animate, pops, selected, select, command, edit }
         }
       });
       reposition();
+      lastSize = key;
     };
     const observer = new ResizeObserver(layout);
     observer.observe(scroller);
     layout();
-    void document.fonts.ready.then(layout);
+    if (document.fonts.status === "loading")
+      void document.fonts.ready.then(() => {
+        lastSize = "";
+        layout();
+      });
     return () => {
       active = false;
       observer.disconnect();
     };
-  }, [pops]);
+  }, [pops, theme.heading, theme.body]);
   useLayoutEffect(reposition, [pop, preview?.touch]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
@@ -273,12 +311,11 @@ export function Constellation({ animate, pops, selected, select, command, edit }
         id: g.id,
         x: normalized(
           n.offsetLeft + current.x - g.start.x,
-          viewport.current!.clientWidth - n.offsetWidth,
+          board.current!.clientWidth -
+            (board.current!.hasAttribute("data-cloud") ? 4 : 0) -
+            n.offsetWidth,
         ),
-        y: normalized(
-          n.offsetTop + current.y - g.start.y,
-          viewport.current!.clientHeight - n.offsetHeight,
-        ),
+        y: normalized(n.offsetTop + current.y - g.start.y, board.current!.clientHeight - n.offsetHeight),
       });
     } else {
       const ids = new Set<string>(e.shiftKey ? selected : []);
@@ -319,7 +356,12 @@ export function Constellation({ animate, pops, selected, select, command, edit }
               }
               id={"pop-" + item.id}
               data-word={item.id}
-              style={{ "--scale": [1, 0.97, 1.04, 0.99, 1.03][i % 5] } as CSSProperties}
+              style={
+                {
+                  "--scale": [1, 0.97, 1.04, 0.99, 1.03][i % 5],
+                  "--tone": palette[toneIndex(item.ordinal)],
+                } as CSSProperties
+              }
               aria-label={item.keyword + " · Pop " + (i + 1) + (item.detail ? " · " + item.text : "")}
               aria-keyshortcuts="ArrowDown Enter"
               aria-expanded={reading === item}
@@ -369,7 +411,7 @@ export function Constellation({ animate, pops, selected, select, command, edit }
               <span className={item.detail ? undefined : "live-keyword"}>
                 {item.keyword}
                 {reading === item && !item.detail && motion && (
-                  <MovingLetters word={item.keyword} number={i + 1} />
+                  <MovingLetters word={item.keyword} number={item.ordinal} />
                 )}
               </span>
               {item.detail && <span className="live-phrase">{item.text}</span>}

@@ -40,7 +40,10 @@ export function Projection({ id }: { id: string }) {
   const [showAll, setShowAll] = useState(false);
   const effects = useEffects();
   const [undo, setUndo] = useState<string>();
-  const active = useMemo(() => session?.pops.filter((p) => !p.deleted) ?? [], [session?.pops]);
+  const active = useMemo(
+    () => session?.pops.flatMap((p, index) => (p.deleted ? [] : [{ ...p, ordinal: index + 1 }])) ?? [],
+    [session?.pops],
+  );
   const ids = active.filter((p) => selected.has(p.id)).map((p) => p.id);
   const detail = active.filter((p) => selected.has(p.id) && p.detail).length;
   const command = useCallback(
@@ -228,6 +231,7 @@ export function Projection({ id }: { id: string }) {
         {active.length ? (
           <Constellation
             animate={effects.options.animate}
+            theme={session.theme}
             pops={active}
             selected={selected}
             select={select}

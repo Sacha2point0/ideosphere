@@ -300,6 +300,7 @@
   --rule: color-mix(in srgb, var(--paper) 23%, transparent);
 }
 .guest-page {
+  overflow-x: clip;
   min-height: 100dvh;
   padding: 0 24px 24px;
 }
@@ -408,21 +409,105 @@ details.guest-question {
   overflow-wrap: anywhere;
   max-width: 64%;
 }
-.swipe {
+.flick-stage {
+  position: relative;
+  perspective: 650px;
+  --flick-shadow: color-mix(in srgb, var(--board) 35%, transparent);
+}
+.flick-stage[data-phase] {
+  z-index: 3;
+}
+.flick-stage::before {
+  content: "";
+  position: absolute;
+  inset: -35% -10%;
+  background: radial-gradient(
+    ellipse at center,
+    color-mix(in srgb, var(--hi) 27%, transparent),
+    transparent 68%
+  );
+  opacity: var(--glow, 0);
+  pointer-events: none;
+}
+.flick-card {
+  position: relative;
+  background: color-mix(in srgb, var(--paper) 93%, var(--hi));
+  color: var(--board);
+  border-radius: 22px;
+  box-shadow: 0 10px 24px var(--flick-shadow);
+  transform-style: preserve-3d;
+}
+.flick-stage[data-phase] .flick-card {
+  will-change: transform, opacity;
+}
+.flick-stage[data-phase="flight"] .flick-card {
+  pointer-events: none;
+}
+.flick-stage[data-phase="flight"] .swipe {
+  visibility: hidden;
+}
+.flick-stage[data-armed] .flick-card {
+  background: color-mix(in srgb, var(--hi) 42%, var(--paper));
+}
+.guest-form .flick-card textarea {
   width: 100%;
-  flex-direction: column;
-  font-weight: 510;
+  min-height: 132px;
+  resize: none;
+  border-radius: 22px 22px 0 0;
+  background: transparent;
+  padding: 18px 20px 14px;
+  font:
+    610 clamp(19px, 5vw, 23px) / 1.28 var(--reading),
+    sans-serif;
+  letter-spacing: -0.025em;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.flick-card:has(textarea:focus-visible) {
+  outline: 3px solid var(--hi);
+  outline-offset: 3px;
+}
+.guest-form .flick-card textarea:focus-visible {
+  outline: none;
+}
+.guest-form .swipe {
+  width: calc(100% - 32px);
+  margin: 0 16px;
+  min-height: 52px;
+  color: var(--board);
+  border-top: 1px solid color-mix(in srgb, var(--board) 16%, transparent);
+  font-weight: 650;
   font-size: 14px;
   touch-action: none;
-  min-height: 95px;
-  margin: 12px 0;
+  -webkit-touch-callout: none;
   user-select: none;
+  cursor: grab;
 }
-.swipe span {
-  border: 1px solid var(--rule);
-  padding: 10px;
+.guest-form .swipe:not(:disabled):hover {
+  color: var(--board);
+}
+.guest-form .swipe:focus-visible {
+  outline-offset: -5px;
+  border-radius: 14px;
+}
+.swipe span:first-child {
+  display: grid;
+  place-items: center;
+  width: 27px;
+  height: 27px;
+  flex: none;
   border-radius: 50%;
-  background: var(--board);
+  background: var(--hi);
+}
+.swipe span:last-child,
+.flick-stage[data-armed] .swipe span:nth-child(2) {
+  display: none;
+}
+.flick-stage[data-armed] .swipe span:last-child {
+  display: inline;
+}
+.flick-stage[data-phase="drag"] .swipe {
+  cursor: grabbing;
 }
 .edit-pending {
   width: 100%;
@@ -875,7 +960,7 @@ details.guest-question {
 .space {
   position: absolute;
   inset: 14px -5px;
-  overflow: auto;
+  overflow: hidden auto;
   overscroll-behavior: contain;
 }
 .word-surface {
@@ -902,6 +987,48 @@ details.guest-question {
   touch-action: none;
   cursor: grab;
   text-align: center;
+}
+.live-word:where(:not(.expanded)) {
+  color: var(--tone, var(--word));
+}
+.word-surface[data-cloud] .live-word:not(.expanded) {
+  display: flex;
+  width: var(--cloud-width);
+  height: var(--cloud-height);
+  min-height: 0;
+  max-width: none;
+  padding: 0;
+  font-size: var(--cloud-size);
+  line-height: 1;
+  letter-spacing: 0.006em;
+}
+.word-surface[data-cloud] .live-keyword {
+  max-width: none;
+  flex: none;
+  white-space: nowrap;
+  transform: scaleX(var(--squeeze));
+  pointer-events: none;
+}
+.word-surface[data-cloud] .live-word[aria-pressed="true"]:not(.expanded) {
+  z-index: 3;
+  color: var(--board);
+  outline-color: var(--hi);
+}
+.word-surface[data-cloud] .live-word[aria-pressed="true"]:not(.expanded):not(:focus-visible) {
+  outline: none;
+}
+.word-surface[data-cloud] .live-word[aria-pressed="true"]:not(.expanded)::before {
+  display: none;
+}
+.word-surface[data-cloud] [aria-pressed="true"] .live-keyword {
+  background: var(--hi);
+  border-radius: 0.103em;
+  box-shadow:
+    0 0 0 0.047em var(--hi),
+    0 0 0 calc(0.047em + 1.4px) var(--board);
+}
+.word-surface[data-cloud] [aria-pressed="true"] .moving-letters {
+  color: var(--board);
 }
 .live-word[aria-pressed="true"],
 .live-word:focus-visible {
