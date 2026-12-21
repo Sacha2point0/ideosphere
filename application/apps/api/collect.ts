@@ -24,7 +24,14 @@ import {
   type SessionItem,
 } from "../../packages/contracts/collect";
 import { extractKeywords } from "./structured";
-import { apply, publishKeywords, initialSession, type Actor, type SessionData } from "./collect-domain";
+import {
+  apply,
+  publishKeywords,
+  initialSession,
+  workshopContext,
+  type Actor,
+  type SessionData,
+} from "./collect-domain";
 import { LiveHub } from "./live";
 import { Store } from "./store";
 import { AIRouter, ModelError } from "../../packages/ai";
@@ -32,7 +39,8 @@ import { localModels, providers } from "../../packages/contracts";
 import { vectorProximity } from "../../packages/contracts/proximity";
 import { hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
-import { themeRequest } from "../../packages/contracts/themes";
+import { Rewrites } from "./rewrite";
+import { rewriteRequest, themeRequest } from "../../packages/contracts/themes";
 import { makeTheme, themeBasis } from "./themes";
 
 type Row = { id: string; code: string; charter_id: string; revision: number; data: SessionData };
@@ -303,6 +311,8 @@ export class CollectController {
     }
     return {
       ...participantView(row),
+      context: workshopContext(row.data).context,
+      contextRevision: workshopContext(row.data).revision,
       board: hostBoard(row.data.board),
       keywords: {
         waiting: row.data.inbox?.filter((p) => !p.issue).length ?? 0,
@@ -321,6 +331,7 @@ export class CollectController {
       sharing: this.live.url(row.code),
       otherShare,
       hasNetwork: !!this.live.address(),
+      ...(this.live.onlineHost ? { online: true } : {}),
     };
   }
   @Post("workshops/:id/commands")
@@ -387,6 +398,14 @@ export class CollectController {
       throw new BadGatewayException("Le modèle a renvoyé des données incompatibles.");
     }
   }
+  private readonly rewrites = new Rewrites();
+  @Post("workshops/:id/rewrite")
+  async rewrite(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(rewriteRequest, body);
+    return this.rewrites.propose(id, request, this.ai, async () =>
+      this.rewrites.basis((await this.find(id)).data, await this.store.getModels(), request),
+    );
+  }
   @Post("workshops/:id/themes")
   async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const request = check(themeRequest, body);
@@ -403,6 +422,8 @@ export class CollectController {
       if (models && (await this.store.getModels())?.revision !== models.revision)
         throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
       themeBasis(current.data, request);
+      if (request.method === "edit" && request.edits?.length)
+        result.edits = this.rewrites.origins(id, current.data, request);
       const themes = (current.data.themes ??= {});
       (themes[request.group] ??= []).push(result);
       return undefined;

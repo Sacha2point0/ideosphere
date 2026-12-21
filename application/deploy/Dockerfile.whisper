@@ -1,0 +1,19 @@
+FROM debian:bookworm-slim AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential ca-certificates cmake curl && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL --retry 3 https://codeload.github.com/ggml-org/whisper.cpp/tar.gz/refs/tags/v1.9.6 -o /tmp/source.tgz \
+    && echo '7ab15dc88022d2425ad94dcffd8abbf1b6d7018089b4e48d6b40780738e0b445  /tmp/source.tgz' | sha256sum -c - \
+    && tar -xzf /tmp/source.tgz --strip-components=1
+RUN cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DWHISPER_BUILD_TESTS=OFF -DBUILD_SHARED_LIBS=OFF -DGGML_NATIVE=OFF \
+    && cmake --build build --target whisper-server --parallel 2
+RUN curl -fsSL --retry 3 https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin -o /src/base.bin \
+    && echo '60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe  /src/base.bin' | sha256sum -c -
+
+FROM debian:bookworm-slim
+RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libgomp1 curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /src/build/bin/whisper-server /usr/local/bin/whisper-server
+COPY --from=build /src/base.bin /opt/whisper/base.bin
+WORKDIR /tmp
+USER 65534:65534
+ENTRYPOINT ["whisper-server","-m","/opt/whisper/base.bin","-l","fr","-t","2","--host","127.0.0.1","--port","8080","--inference-path","/v1/audio/transcriptions","--convert"]

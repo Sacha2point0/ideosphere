@@ -129,6 +129,7 @@ export function localCollect(): AI {
       model: tasks[task].kind === "embedding" ? localModels.embedding : localModels.chat,
     };
   }
+  ai.routes.edit_content = { provider: "ollama", model: localModels.chat };
   return ai;
 }
 export const nameSchema = z

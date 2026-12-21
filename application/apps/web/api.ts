@@ -1,13 +1,20 @@
-export async function api<T>(url: string, method = "GET", data?: unknown): Promise<T> {
+export async function api<T>(
+  url: string,
+  method = "GET",
+  data?: unknown,
+  signal?: AbortSignal,
+): Promise<T> {
   const response = await fetch("/api/" + url, {
     method,
-    signal: url.endsWith("/themes")
-      ? AbortSignal.timeout(200000)
-      : url.endsWith("/proximity") || url.endsWith("/keywords")
-        ? AbortSignal.timeout(120000)
-        : /^(workshops|participate)(\/|$)/.test(url)
-          ? AbortSignal.timeout(15000)
-          : undefined,
+    signal:
+      signal ??
+      (url.endsWith("/themes")
+        ? AbortSignal.timeout(200000)
+        : url.endsWith("/proximity") || url.endsWith("/keywords")
+          ? AbortSignal.timeout(120000)
+          : /^(workshops|participate)(\/|$)/.test(url)
+            ? AbortSignal.timeout(15000)
+            : undefined),
     headers: data ? { "Content-Type": "application/json" } : {},
     body: data ? JSON.stringify(data) : undefined,
   }).catch(() => {

@@ -7,6 +7,12 @@ export const sessionFields = z.strictObject({
   title: z.string().trim().min(1).max(100),
   question: z.string().trim().max(500),
   minutes: z.number().int().min(0).max(240),
+  context: z
+    .string()
+    .trim()
+    .max(3000)
+    .refine((t) => !t.includes("\0"))
+    .optional(),
 });
 export type Fields = z.infer<typeof sessionFields>;
 const charterRef = z.strictObject({ id: z.uuid(), revision: z.number().int().positive() });
@@ -35,6 +41,7 @@ export const command = z.discriminatedUnion("type", [
     type: z.literal("configure"),
     ...sessionFields.shape,
     charter: charterRef.optional(),
+    contextRevision: z.number().int().nonnegative().optional(),
   }),
   z.strictObject({
     type: z.literal("timer"),
@@ -64,7 +71,7 @@ export const command = z.discriminatedUnion("type", [
 ]);
 export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
-export type PublicSession = Fields & {
+export type PublicSession = Omit<Fields, "context"> & {
   theme: Theme;
   status: "ready" | "open" | "closed";
   timer: Timer;
@@ -84,6 +91,8 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  context: string;
+  contextRevision: number;
   keywords: { waiting: number; retry: string[]; confirmation: string[] };
   themes: Themes;
   board: Board;
@@ -98,6 +107,7 @@ export type HostSession = PublicSession & {
   sharing: string | null;
   otherShare: { title: string; version: string } | null;
   hasNetwork: boolean;
+  online?: boolean;
 };
 export type SessionItem = Pick<
   HostSession,

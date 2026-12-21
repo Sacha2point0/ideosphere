@@ -30,8 +30,22 @@ BEGIN
  END IF;
 END $$`;
 
-function initialModels(legacy: { ai: ModelSettings["ai"]; revision: number }[]): ModelSettings {
+function initialModels(
+  legacy: { ai: ModelSettings["ai"]; revision: number }[],
+  kvm: boolean,
+): ModelSettings {
   const fallback = { ai: localCollect(), revision: 1 };
+  if (kvm && !legacy.length) {
+    // MLX is specific to the facilitator’s Mac. The VPS runs the CPU build.
+    for (const task of [
+      "suggest_keyword",
+      "summarize_group",
+      "choose_illustration",
+      "edit_content",
+    ] as const)
+      fallback.ai.routes[task] = { provider: "ollama", model: "qwen3.5:4b" };
+    fallback.ai.routes.transcribe = { provider: "local", model: "whisper-base" };
+  }
   // Different former permissions must never grant external access across workshops.
   if (legacy.length !== 1) return fallback;
   const { ai, revision } = legacy[0]!;
@@ -64,7 +78,7 @@ export class Store {
       const legacy = await store.query<ModelSettings>(
         "SELECT settings->'ai' AS ai,revision FROM charters LIMIT 2",
       );
-      const { ai, revision } = initialModels(legacy);
+      const { ai, revision } = initialModels(legacy, env.IDEOSPHERE_PRESET === "kvm2");
       await store.query("INSERT INTO model_settings(ai,revision) VALUES($1,$2) ON CONFLICT DO NOTHING", [
         JSON.stringify(ai),
         revision,

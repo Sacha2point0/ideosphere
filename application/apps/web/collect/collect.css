@@ -48,6 +48,32 @@
   min-height: 106px;
   display: block;
 }
+.workshop-context {
+  margin: 14px 0 4px;
+}
+.workshop-context summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-weight: 650;
+  line-height: 40px;
+}
+.workshop-context summary span {
+  color: var(--muted);
+  font-size: 13px;
+  font-weight: 500;
+  float: right;
+}
+.workshop-context label {
+  display: block;
+  margin: 4px 0 7px;
+  font-weight: 600;
+}
+.workshop-context small {
+  display: block;
+  color: var(--muted);
+  font-size: 13px;
+  margin: 6px 0 12px;
+}
 .duration {
   min-height: 64px;
   border-block: 1px solid var(--line);

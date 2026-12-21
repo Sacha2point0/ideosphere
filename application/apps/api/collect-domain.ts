@@ -21,6 +21,7 @@ export type WaitingIdea = Pick<
   "id" | "requestId" | "authorId" | "author" | "source" | "at"
 > & { issue?: "failed" | "remote" };
 export type SessionData = Omit<PublicSession, "revision" | "now"> & {
+  contexts?: { revision: number; title: string; question: string; context: string; at: number }[];
   created: number;
   charterRevision: number;
   charterName: string;
@@ -30,8 +31,29 @@ export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   themes?: Themes;
 };
 export type Actor = { id: string; name: string };
+export function workshopContext(data: SessionData) {
+  return (
+    data.contexts?.at(-1) ?? {
+      revision: 0,
+      title: data.title,
+      question: data.question,
+      context: "",
+      at: data.created,
+    }
+  );
+}
 export function initialSession(charter: Charter, fields: Fields, open: boolean): SessionData {
+  const created = Date.now();
   return {
+    contexts: [
+      {
+        revision: fields.context ? 1 : 0,
+        at: created,
+        title: fields.title,
+        question: fields.question,
+        context: fields.context ?? "",
+      },
+    ],
     title: fields.title,
     question: fields.question,
     minutes: fields.minutes,
@@ -40,7 +62,7 @@ export function initialSession(charter: Charter, fields: Fields, open: boolean):
     charterRevision: charter.revision,
     status: open ? "open" : "ready",
     timer: { remaining: fields.minutes * 60000, until: null },
-    created: Date.now(),
+    created,
     pops: [],
   };
 }
@@ -73,7 +95,20 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
       data.status = cmd.open ? "open" : "closed";
       if (!cmd.open) data.timer = { remaining: left, until: null };
       return;
-    case "configure":
+    case "configure": {
+      const current = workshopContext(data);
+      if ((cmd.contextRevision ?? 0) !== current.revision)
+        throw new ConflictException("Le contexte de l’atelier a changé. Rouvrez les réglages.");
+      const context = cmd.context ?? current.context;
+      if (context !== current.context || cmd.title !== data.title || cmd.question !== data.question) {
+        (data.contexts ??= [current]).push({
+          revision: current.revision + 1,
+          at: now,
+          title: cmd.title,
+          question: cmd.question,
+          context,
+        });
+      }
       data.title = cmd.title;
       data.question = cmd.question;
       if (data.minutes !== cmd.minutes) {
@@ -81,6 +116,7 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
         data.timer = { remaining: cmd.minutes * 60000, until: null };
       }
       return;
+    }
     case "timer": {
       if (!data.minutes || data.status !== "open")
         throw new BadRequestException("Ouvrez une collecte avec minuteur.");

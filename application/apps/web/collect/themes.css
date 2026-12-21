@@ -746,7 +746,7 @@
   scrollbar-width: thin;
   margin: 6px 0 18px;
 }
-.collect-dialog :is(.summaries-choices, .bullet-edit) label {
+.collect-dialog :is(.summaries-choices, .edit-sources) label {
   display: flex;
   align-items: flex-start;
   gap: 12px;
@@ -788,49 +788,38 @@
   color: var(--purple);
 }
 .theme-edit {
-  padding-top: 14px;
-}
-.theme-edit > label {
-  display: block;
-  margin: 14px 0 20px;
-}
-.theme-edit > label :is(input, textarea) {
-  margin-top: 6px;
+  padding-top: 12px;
 }
 .theme-art-preview {
   display: flex;
   align-items: center;
-  gap: 14px;
-  margin-bottom: 20px;
+  gap: 12px;
+  margin: 2px 0 16px;
 }
 .theme-art-preview small {
+  display: block;
   color: var(--muted);
+  font-size: 13px;
 }
 .bullet-edit {
   position: relative;
-  margin: 12px 0;
+  margin: 18px 0 0;
 }
-.collect-dialog .bullet-edit textarea {
-  min-height: 80px;
-  display: block;
-  font-weight: 500;
-  resize: vertical;
-}
-.bullet-edit > div {
+.bullet-edit > .bullet-order {
   display: flex;
   position: absolute;
   right: 0;
   gap: 3px;
   margin-top: 3px;
 }
-.bullet-edit button {
+.bullet-order button {
   min-width: 36px;
   color: var(--muted);
 }
-.theme-edit .bullet-edit button:disabled {
-  opacity: 0.32;
+.bullet-order button:disabled {
+  opacity: 0.35;
 }
-.collect-dialog :is(.bullet-edit, .theme-past) summary {
+.collect-dialog :is(.edit-sources, .theme-past) summary {
   cursor: pointer;
   color: var(--purple);
   font-weight: 640;
@@ -838,10 +827,10 @@
   padding: 11px 0;
   font-size: 14px;
 }
-.bullet-edit summary {
+.edit-sources summary {
   margin-right: 119px;
 }
-.collect-dialog .bullet-edit label {
+.collect-dialog .edit-sources label {
   padding: 8px 0;
 }
 .theme-sources article,

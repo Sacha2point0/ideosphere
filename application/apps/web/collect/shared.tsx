@@ -231,6 +231,23 @@ export function SetupFields({
         value={fields.question}
         onChange={(e) => set({ question: e.target.value })}
       />
+      <details className="workshop-context">
+        <summary>
+          Contexte pour l’IA <span>{fields.context?.trim() ? "Renseigné" : "Facultatif"}</span>
+        </summary>
+        <label htmlFor="workshop-context">Objectifs, secteur ou vocabulaire métier</label>
+        <textarea
+          id="workshop-context"
+          maxLength={3000}
+          rows={4}
+          value={fields.context ?? ""}
+          onChange={(e) => set({ context: e.target.value })}
+          placeholder="Notre équipe organise des chantiers. Ici, « réception » désigne la livraison des travaux."
+        />
+        <small>
+          Ce contexte guide les synthèses et les reformulations. Il reste masqué sur les téléphones.
+        </small>
+      </details>
       <div className="line duration">
         <label htmlFor="minutes">
           <Clock3 /> Minuteur

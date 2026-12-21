@@ -81,7 +81,7 @@ export function Workshops({
                       year: "numeric",
                     })}
                     {" · "}
-                    {w.charterName} {w.shared && <strong className="shared-label">Wi-Fi actif</strong>}
+                    {w.charterName} {w.shared && <strong className="shared-label">Partage actif</strong>}
                   </span>
                 </div>
                 <span className={"work-status " + w.status}>

@@ -163,9 +163,11 @@ export async function makeApp() {
     if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
     const host = req.get("host") || "";
     const origin = req.get("origin");
+    // Requests on the second listener have already passed its exact host, origin and route checks.
+    const guest = live.guestRequests.has(req);
     if (
-      (!live.guestRequests.has(req) && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||
-      (origin && origin !== "http://" + host) ||
+      (!guest && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||
+      (!guest && origin && origin !== "http://" + host) ||
       (!["GET", "HEAD"].includes(req.method) && (!origin || !req.is("application/json")))
     ) {
       res.status(403).json({ message: "Accès local uniquement." });

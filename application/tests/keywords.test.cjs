@@ -13,17 +13,17 @@ const { guestPath } = require("../dist/apps/api/live");
 const { localCollect, collectTasks } = require("../dist/packages/contracts");
 const { labels, waitFor, published } = require("./keywords-fixture.cjs");
 
-test("Les quatre tâches obligatoires de Collect démarrent sur deux modèles locaux indépendants", () => {
+test("Les quatre tâches obligatoires de Collect et l’éditeur démarrent sur deux modèles locaux indépendants", () => {
   const ai = localCollect();
   assert(ai.localOnly);
   assert.deepEqual(
     Object.keys(ai.routes)
       .filter((k) => ai.routes[k])
       .sort(),
-    [...collectTasks].sort(),
+    [...collectTasks, "edit_content"].sort(),
   );
   assert.equal(ai.routes.embed_pops.model, "qwen3-embedding:0.6b");
-  for (const task of ["suggest_keyword", "summarize_group", "choose_illustration"]) {
+  for (const task of ["suggest_keyword", "summarize_group", "choose_illustration", "edit_content"]) {
     assert.deepEqual(ai.routes[task], { provider: "ollama", model: "qwen3.5:4b-mlx" });
   }
   ai.routes.choose_illustration.model = "autre";

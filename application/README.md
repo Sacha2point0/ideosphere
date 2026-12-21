@@ -1,6 +1,6 @@
 # Idéosphère · Collect et chartes graphiques
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA du client. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA configurée pour Collect. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -77,7 +77,7 @@ Le regroupement manuel fonctionne sans appel à une IA. Les contributions arriv�
 4. Cliquer sur une idée clé pour retrouver les pops cités ou choisir **Sources** pour consulter tout le groupe. **Source originale** affiche la saisie initiale et son auteur. **Modifier** permet de corriger le titre et le texte, réordonner les idées et préciser leurs références.
 5. Passer à **Classique** ou **Carte mentale** et replier les branches. Les trois vues présentent le même contenu. Une modification de phrase ou de composition signale **À actualiser**. Une nouvelle version conserve les précédentes dans **Historique**. La dissolution d’un groupe synthétisé demande confirmation et archive le thème. **Annuler** restaure le groupe et son historique.
 
-La synthèse transmet le titre, la question et les phrases actuelles du seul groupe traité, avec des numéros temporaires. Le serveur exclut les champs auteur et source. Les phrases peuvent elles-mêmes contenir des informations personnelles. Le choix du dessin utilise seulement le titre et la synthèse. La fenêtre indique les destinations et demande confirmation avant le premier appel si l’une des tâches utilise une API externe. Les traitements se suivent groupe par groupe et peuvent être arrêtés après le groupe en cours. Les résultats déjà enregistrés restent disponibles. Le serveur refuse une référence hors groupe ou une réponse qui écraserait une correction plus récente.
+La synthèse transmet le titre, la question, le contexte facultatif et les phrases actuelles du seul groupe traité, avec des numéros temporaires. Le serveur exclut les champs auteur et source. Les phrases peuvent elles-mêmes contenir des informations personnelles. Le choix du dessin utilise seulement le titre et la synthèse. La fenêtre indique les destinations et demande confirmation avant le premier appel si l’une des tâches utilise une API externe. Les traitements se suivent groupe par groupe et peuvent être arrêtés après le groupe en cours. Les résultats déjà enregistrés restent disponibles. Le serveur refuse une référence hors groupe ou une réponse qui écraserait une correction plus récente.
 
 ### Lancer une idée sur téléphone
 
@@ -103,7 +103,7 @@ Utiliser des exemples non confidentiels et un réseau de confiance. Le partage d
 
 - Dans une collecte ouverte, choisir **Inviter** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
 - Un seul atelier à la fois peut ouvrir ce second accès. Le serveur utilise une adresse IPv4 privée du poste et le port 4318 par défaut, configurable par `PARTICIPANT_PORT`. Le serveur participant autorise uniquement la page et les ressources nécessaires, les notifications de cette séance, sa consigne, l’identification et l’envoi. Il ne distribue ni sources ni réglages d’administration.
-- Dans **Reprendre un atelier**, **Wi-Fi actif** indique l’atelier partagé. Pour en changer, ouvrir l’atelier souhaité, choisir **Inviter**, puis **Transférer le partage Wi-Fi**. Vérifier les deux titres avant de confirmer. L’ancien lien réseau cesse de fonctionner, ses téléphones sont déconnectés et les pops sont conservés. Une confirmation périmée ne peut pas remplacer un autre partage.
+- Dans **Reprendre un atelier**, **Partage actif** indique l’atelier partagé. Pour en changer, ouvrir l’atelier souhaité, choisir **Inviter**, puis **Transférer le partage Wi-Fi**. Vérifier les deux titres avant de confirmer. L’ancien lien réseau cesse de fonctionner, ses téléphones sont déconnectés et les pops sont conservés. Une confirmation périmée ne peut pas remplacer un autre partage.
 - Pour essayer sur cet ordinateur sans déconnecter les autres téléphones, choisir **Tester dans un autre onglet**.
 - **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Le partage est désactivé dans le conteneur.
 - Les données d’atelier, les identités de participation et les corrections sont conservées dans la base locale. Retirer un pop est réversible. L’effacement définitif et la politique de conservation restent à mettre en place avant utilisation avec des contenus sensibles.
@@ -164,11 +164,19 @@ Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. 
 
 L’application interdit la redirection et le remplacement automatique d’un fournisseur. Le mode local limite les destinations directes à la boucle locale du serveur. L’opérateur doit également désactiver le relais cloud dans le service d’inférence et vérifier les modèles installés. Dans Docker, la boucle locale appartient au conteneur. Un moteur sur un autre ordinateur nécessite une liaison privée terminée dans ce contexte. Aucun modèle n’est installé avec l’application.
 
+## Éditeur des thèmes
+
+Dans la préparation ou les réglages, **Contexte pour l’IA** précise le secteur, les objectifs ou des termes métier. Il reste privé côté facilitateur. Le titre, la question et le contexte sont versionnés ensemble. Les anciennes synthèses gardent leurs références et leur version de contexte. Les mots-clés et les proximités continuent à utiliser les phrases seules.
+
+Dans **Thèmes → Modifier**, chaque titre, idée clé et version rédigée possède son assistant. Choisir **Plus synthétique**, **Plus détaillé**, **Reformuler** ou donner une consigne. Les références du point délimitent les pops transmis au modèle. Une proposition ne crée aucune version. Relire le texte et les pops cités, puis choisir **Appliquer** ou **Écarter**. **Enregistrer** conserve les changements de tous les champs. **Annuler la modification** revient en arrière pendant l’édition. Dans **Historique**, rétablir une ancienne version en crée une nouvelle, sources et illustration comprises.
+
+Le micro à côté du champ permet d’insérer ou de remplacer du texte. Celui de la consigne dicte uniquement la demande. L’application exige le traitement embarqué du navigateur et le français installé. Elle n’active aucun service de reconnaissance distant par défaut. Si le navigateur est incompatible, l’opérateur peut utiliser la dictée de son clavier selon les réglages de son appareil.
+
+Le serveur conserve en mémoire les références des 1 024 dernières propositions, sans leurs textes ni les consignes. Un redémarrage ou une proposition expirée peut nécessiter de relancer l’assistant ou d’enregistrer explicitement une correction manuelle. Seules les versions enregistrées sont persistantes.
+
 ## Cible Hostinger KVM 2
 
-Le fichier `compose.yaml` prépare un service applicatif et une base PostgreSQL persistante. Pour un essai privé, renseigner dans `.env` une valeur `POSTGRES_PASSWORD` aléatoire, longue et alphanumérique, compatible avec une URL. Vérifier la configuration avec `docker compose config --quiet`, puis démarrer avec `docker compose up --build -d`. La base ne publie aucun port. L’interface d’administration reste liée à la boucle locale de l’hôte. Un tunnel SSH permet d’y accéder depuis le poste du facilitateur.
-
-Cette console s’adresse à un opérateur local de confiance. Elle n’a pas encore de gestion de comptes. Avant une ouverture en ligne, intégrer l’authentification et les autorisations par rôle, HTTPS, les sauvegardes hors serveur et un test de restauration. Le volume de données seul ne constitue pas une sauvegarde. Tester la charge avant d’envisager une montée en gamme. L’inférence lourde est dimensionnée séparément du VPS.
+Déploiement privé sur un VPS Linux dédié, avec Docker Compose, PostgreSQL, Ollama et Whisper.cpp. Voir le [guide d’installation](deploy/README.md). La console reste accessible par tunnel SSH. Un nom DNS optionnel permet de servir uniquement l’accès participant en HTTPS. Les comptes d’animation, les sauvegardes hors site et les essais de charge restent à mettre en place avant une mise en production.
 
 ## Organisation
 

@@ -34,11 +34,40 @@ export const themeContent = z.strictObject({
   prose: z.string().trim().min(1).max(2000000),
 });
 export type Content = z.infer<typeof themeContent>;
+const field = z.enum(["title", "bullet", "prose"]);
+const contextRevision = z.number().int().nonnegative();
+export const actions = {
+  shorten: "Plus synthétique",
+  expand: "Plus détaillé",
+  rewrite: "Reformuler",
+  instruct: "Consigne libre",
+} as const;
+const action = z.enum(["shorten", "expand", "rewrite", "instruct"]);
+export type Action = z.infer<typeof action>;
+export type EditField = z.infer<typeof field>;
+export type EditOrigin = {
+  field: EditField;
+  index?: number;
+  action: Action | "dictation";
+  at: number;
+  model?: string;
+  modelRevision?: number;
+  contextRevision?: number;
+  prompt?: string;
+  references?: string[];
+  adjusted?: boolean;
+};
 export type ThemeVersion = Content & {
   group: number;
   version: number;
   at: number;
-  method: "draft" | "model" | "edit";
+  method: "draft" | "model" | "edit" | "restore";
+  restoredFrom?: number;
+  edits?: EditOrigin[];
+  contextRevision?: number;
+  prompt?: string;
+  modelRevision?: number;
+  sourceVersions?: Record<string, number>;
   model?: string;
   illustrationModel?: string;
   sources: { id: string; text: string }[];
@@ -50,10 +79,41 @@ const base = {
 };
 const basis = {
   ...base,
+  contextRevision: contextRevision.optional(),
   members: z.record(z.uuid(), z.number().int().positive()),
   title: z.string().max(100),
   question: z.string().max(500),
 };
+const edit = z
+  .strictObject({
+    field,
+    index: z.number().int().nonnegative().optional(),
+    origin: z.union([z.literal("dictation"), z.string().uuid()]),
+  })
+  .refine((e) => (e.field === "bullet") === (e.index !== undefined));
+export type AppliedEdit = z.infer<typeof edit>;
+export const rewriteRequest = z
+  .strictObject({
+    ...base,
+    field,
+    action,
+    version: z.number().int().positive(),
+    contextRevision,
+    modelRevision: z.number().int().positive(),
+    confirmRemote: z.boolean(),
+    ids: z.array(z.uuid()).min(1).max(5000).optional(),
+    text: z.string().trim().min(1).max(16000),
+    instruction: z.string().trim().min(1).max(600).optional(),
+  })
+  .refine(
+    (r) =>
+      (r.field === "bullet") === (r.ids !== undefined) &&
+      (r.action === "instruct") === (r.instruction !== undefined) &&
+      (r.field !== "title" || r.text.length <= 120) &&
+      (r.field !== "bullet" || r.text.length <= 3000),
+  );
+export type RewriteRequest = z.infer<typeof rewriteRequest>;
+export type Proposal = { text: string; origin: string; references: string[] };
 export const themeRequest = z.discriminatedUnion("method", [
   z.strictObject({
     ...basis,
@@ -61,7 +121,13 @@ export const themeRequest = z.discriminatedUnion("method", [
     modelRevision: z.number().int().positive(),
     confirmRemote: z.boolean(),
   }),
-  z.strictObject({ ...base, method: z.literal("edit"), content: themeContent }),
+  z.strictObject({
+    ...base,
+    method: z.literal("edit"),
+    content: themeContent,
+    edits: z.array(edit).max(5002).optional(),
+  }),
+  z.strictObject({ ...base, method: z.literal("restore"), from: z.number().int().positive() }),
 ]);
 export type ThemeRequest = z.infer<typeof themeRequest>;
 export function outdated(theme: ThemeVersion, group: Group, byId: ReadonlyMap<string, Pop>) {

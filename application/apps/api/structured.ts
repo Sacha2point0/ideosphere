@@ -6,7 +6,7 @@ import { AIRouter, ModelError } from "../../packages/ai";
 export async function structured<T>(
   ai: AIRouter,
   models: ModelSettings,
-  task: "suggest_keyword" | "summarize_group" | "choose_illustration",
+  task: "suggest_keyword" | "summarize_group" | "choose_illustration" | "edit_content",
   instructions: string,
   data: unknown,
   schema: z.ZodType<T>,

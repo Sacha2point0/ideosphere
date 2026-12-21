@@ -400,6 +400,7 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
       )}
       {modal?.kind === "history" && (
         <Past
+          reload={reload}
           session={session}
           number={modal.number}
           close={close}

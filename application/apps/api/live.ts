@@ -41,15 +41,26 @@ export function guestPath(method: string, url: string, code: string) {
     );
   return method === "POST" && (path === base + "/identity" || path === base + "/ideas");
 }
-function allowed(req: IncomingMessage, host?: string) {
+export function participantHost(value = process.env.PARTICIPANT_HOST) {
+  if (!value) return undefined;
+  if (value.length > 253 || !/^(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.)+[a-z]{2,63}$/.test(value))
+    throw new Error("PARTICIPANT_HOST doit contenir un nom de domaine sans protocole ni port.");
+  return value;
+}
+type Guest = { host: string; code: string; origin: string };
+function allowed(req: IncomingMessage, guest?: Guest) {
   const name = req.headers.host || "";
-  if (host ? name !== host : !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(name)) return false;
+  if (guest) return name === guest.host && req.headers.origin === guest.origin;
+  if (!/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(name)) return false;
   return req.headers.origin === "http://" + name;
 }
 
 @Injectable()
 export class LiveHub implements OnModuleDestroy {
+  readonly onlineHost = participantHost();
   address() {
+    // When enabled the second listener is reachable only by the HTTPS reverse proxy.
+    if (this.onlineHost) return process.env.CONTAINER === "1" ? "0.0.0.0" : "127.0.0.1";
     return privateAddress();
   }
   private handler?: RequestListener;
@@ -57,7 +68,7 @@ export class LiveHub implements OnModuleDestroy {
   private sharing?: {
     id: string;
     version: string;
-    guest: { host: string; code: string };
+    guest: Guest;
     server: HttpServer;
     io: Server;
     timer: NodeJS.Timeout;
@@ -69,12 +80,12 @@ export class LiveHub implements OnModuleDestroy {
     this.handler = handler;
     this.hostIO = this.socket(host);
   }
-  private socket(server: HttpServer, guest?: { host: string; code: string }) {
+  private socket(server: HttpServer, guest?: Guest) {
     const io = new Server(server, {
       transports: ["websocket"],
       serveClient: false,
       maxHttpBufferSize: 2048,
-      allowRequest: (req, done) => done(null, allowed(req, guest?.host)),
+      allowRequest: (req, done) => done(null, allowed(req, guest)),
     });
     io.on("connection", (s) => {
       const room = s.handshake.auth.room;
@@ -105,10 +116,10 @@ export class LiveHub implements OnModuleDestroy {
   }
   url(code: string) {
     const guest = this.sharing?.guest;
-    return guest?.code === code ? "http://" + guest.host + "/?participer=" + code : null;
+    return guest?.code === code ? guest.origin + "/?participer=" + code : null;
   }
   async share(id: string, code: string, enable: boolean, replace?: string) {
-    if (this.busy) throw new ConflictException("Le partage Wi-Fi change. Réessayez dans un instant.");
+    if (this.busy) throw new ConflictException("Le partage change. Réessayez dans un instant.");
     const active = this.sharing;
     if (!enable) {
       if (active?.id === id) await this.stopShare();
@@ -117,14 +128,12 @@ export class LiveHub implements OnModuleDestroy {
     if (active?.id === id) return;
     // A transfer is valid only for the specific sharing period the facilitator saw.
     if (active?.version !== replace)
-      throw new ConflictException(
-        "Le partage Wi-Fi a changé. Vérifiez l’atelier affiché avant de continuer.",
-      );
+      throw new ConflictException("Le partage a changé. Vérifiez l’atelier affiché avant de continuer.");
     const address = this.address(),
       port = Number(process.env.PARTICIPANT_PORT || 4318);
     if (!address || !this.handler)
       throw new BadRequestException("Aucun réseau local compatible. Testez dans un autre onglet.");
-    const host = address + ":" + port;
+    const host = this.onlineHost ?? address + ":" + port;
     if (active) {
       if (active.guest.host !== host)
         throw new ConflictException("Le réseau a changé. Arrêtez le partage précédent puis réessayez.");
@@ -139,13 +148,13 @@ export class LiveHub implements OnModuleDestroy {
       return;
     }
     this.busy = true;
-    const guest = { host, code };
+    const guest = { host, code, origin: (this.onlineHost ? "https://" : "http://") + host };
     const server = createServer((req, res) => {
       if (
         req.headers.host !== host ||
         !guestPath(req.method || "", req.url || "", guest.code) ||
-        (req.headers.origin && !allowed(req, host)) ||
-        (req.method === "POST" && !allowed(req, host))
+        (req.headers.origin && !allowed(req, guest)) ||
+        (req.method === "POST" && !allowed(req, guest))
       ) {
         res.writeHead(403);
         res.end();
@@ -170,7 +179,7 @@ export class LiveHub implements OnModuleDestroy {
     } catch {
       void io.close();
       throw new BadRequestException(
-        "Partage indisponible sur ce réseau. Vérifiez le port et la connexion Wi-Fi.",
+        "Partage indisponible sur ce réseau. Vérifiez le port et la connexion.",
       );
     } finally {
       this.busy = false;

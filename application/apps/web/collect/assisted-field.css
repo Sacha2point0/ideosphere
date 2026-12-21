@@ -1,0 +1,310 @@
+.collect-dialog.roomy:has(.theme-edit) {
+  width: min(94vw, 660px);
+  padding-bottom: 0;
+  scroll-padding-bottom: 84px;
+}
+.theme-edit > .add-bullet {
+  color: var(--purple);
+  margin: 7px 0 16px;
+}
+.field-heading {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.collect-dialog .field-heading label {
+  margin: 0 auto 0 0;
+  font-size: 15px;
+  line-height: 1.3;
+}
+.field-heading button.subtle {
+  min-width: 36px;
+  padding: 0 9px;
+  border-radius: 8px;
+}
+.field-heading button[aria-expanded="true"],
+.field-heading button:not(:disabled):hover {
+  background: #f3e8f8;
+  color: var(--purple);
+}
+.field-heading .field-changed {
+  color: var(--purple);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+}
+.field-changed svg {
+  width: 14px;
+}
+.assisted-field > input,
+.assisted-field > textarea {
+  font-weight: 500;
+  line-height: 1.45;
+  font-size: 16px;
+  margin-top: 4px;
+}
+.assisted-field > input {
+  font-size: 18px;
+  font-weight: 650;
+  letter-spacing: -0.025em;
+  min-height: 50px;
+}
+.collect-dialog .assisted-field > textarea[rows="2"] {
+  min-height: 72px;
+}
+.assisted-field[data-active="true"] > :is(input, textarea) {
+  border-color: #9861aa;
+  border-radius: 10px 10px 0 0;
+}
+.writing-tools {
+  border: 1px solid #dcd0e2;
+  border-top: 0;
+  background: #f9f5fb;
+  padding: 12px;
+  border-radius: 0 0 10px 10px;
+  overflow-wrap: anywhere;
+  scroll-margin-block: 14px;
+}
+.writing-tools small {
+  display: block;
+  font-size: 12px;
+  line-height: 1.4;
+  margin-top: 8px;
+  color: var(--muted);
+}
+.writing-tools p {
+  margin: 0;
+}
+.writing-actions,
+.dictation,
+.writing-choices,
+.writing-wait,
+.writing-wait span {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.writing-choices {
+  justify-content: flex-end;
+  gap: 18px;
+}
+.writing-choices .primary {
+  width: auto;
+}
+.writing-actions {
+  margin: -5px 0 5px;
+  gap: 2px;
+}
+.writing-actions button {
+  flex: auto;
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 36px;
+  gap: 6px;
+  border-radius: 7px;
+  color: var(--purple);
+}
+.writing-actions button:not(:disabled):hover {
+  background: #eddef4;
+}
+.writing-actions button svg,
+.writing-prompt svg,
+.writing-wait svg {
+  width: 16px;
+  height: 16px;
+}
+.writing-prompt {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  background: var(--surface);
+  border: 1px solid #dfd6e5;
+  border-radius: 9px;
+  padding: 3px 5px 3px 0;
+  flex-wrap: wrap;
+}
+.writing-prompt:focus-within {
+  box-shadow: 0 0 0 2px #a254c3;
+}
+.writing-prompt input {
+  flex: 1 1 152px;
+  min-height: 36px;
+  border: none;
+}
+.writing-prompt input:focus-visible {
+  outline: none;
+}
+.writing-prompt .dictation:has(span) {
+  padding: 6px 12px;
+  order: 3;
+  flex: 1 0 100%;
+}
+.writing-prompt button,
+.writing-prompt .prompt-submit {
+  min-height: 34px;
+  min-width: 34px;
+  border-radius: 7px;
+}
+.writing-prompt .prompt-submit {
+  background: var(--plum);
+  color: white;
+}
+.writing-prompt .prompt-submit:disabled {
+  background: var(--faint);
+  color: var(--muted);
+}
+.collect-dialog .writing-prompt .prompt-submit:not(:disabled):hover {
+  background: var(--purple);
+  color: white;
+}
+.dictation {
+  gap: 4px 14px;
+  font-size: 14px;
+}
+.dictation button.subtle {
+  color: var(--purple);
+}
+.writing-wait,
+.writing-wait span {
+  color: var(--purple);
+  justify-content: space-between;
+  font-weight: 600;
+}
+.writing-result {
+  padding: 2px 4px 4px;
+}
+.writing-result > strong {
+  font-size: 14px;
+  color: var(--purple);
+}
+.writing-result p {
+  font-size: 16px;
+  line-height: 1.48;
+  white-space: pre-wrap;
+  color: var(--ink);
+  margin: 5px 0 12px;
+}
+.writing-result details {
+  margin-bottom: 10px;
+}
+.writing-result summary {
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--purple);
+}
+.writing-result blockquote {
+  margin: 8px 0;
+  padding-left: 12px;
+  border-left: 2px solid #c9aed4;
+  color: var(--muted);
+  font-size: 14px;
+}
+.edit-footer {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  margin: 22px -2px 0;
+  padding: 16px 2px 20px;
+  background: white;
+  border-top: 1px solid var(--line);
+}
+.edit-footer .writing-choices {
+  justify-content: space-between;
+}
+.edit-footer [role="alert"],
+.writing-tools [role="alert"] {
+  margin: 8px 0;
+  color: var(--danger);
+}
+.discard-edits strong {
+  display: block;
+  margin-bottom: 8px;
+}
+.origin-line {
+  display: block;
+  margin-top: 5px;
+}
+.restore-confirm {
+  padding: 12px;
+  background: var(--faint);
+  border-radius: 8px;
+}
+.restore-confirm p {
+  margin: 0 0 10px;
+}
+.theme-past button.restore-version {
+  margin-left: 14px;
+  color: var(--purple);
+}
+@media (max-width: 580px) {
+  .collect-dialog.roomy:has(.theme-edit) {
+    padding: 16px 16px 0;
+    scroll-padding-bottom: 104px;
+  }
+  .field-heading {
+    gap: 1px;
+  }
+  .field-heading button.subtle {
+    padding: 0 6px;
+  }
+  .field-heading .field-changed {
+    font-size: 0;
+  }
+  .field-heading .field-changed svg {
+    width: 15px;
+  }
+  .writing-actions {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    align-items: stretch;
+  }
+  .writing-actions button {
+    flex-direction: column;
+    font-size: 13px;
+    gap: 4px;
+    padding-block: 6px;
+    line-height: 1.2;
+  }
+  .writing-tools {
+    padding: 9px;
+  }
+  .writing-choices {
+    gap: 6px 14px;
+  }
+  .edit-footer {
+    padding: 10px 0;
+  }
+  .edit-footer .writing-choices button {
+    font-size: 13px;
+    gap: 5px;
+  }
+  .edit-footer .writing-choices .primary {
+    padding: 0 11px;
+  }
+  .writing-prompt input {
+    flex-basis: 100px;
+    padding-inline: 8px;
+    font-size: 16px;
+  }
+  .theme-past button.restore-version {
+    margin-left: 0;
+  }
+  .theme-edit .field-heading button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 385px) {
+  .edit-footer .writing-choices button {
+    width: 100%;
+  }
+  .edit-footer .writing-choices {
+    gap: 0;
+  }
+  .collect-dialog.roomy:has(.theme-edit) {
+    scroll-padding-bottom: 125px;
+  }
+}

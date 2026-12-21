@@ -41,8 +41,10 @@ export function Settings({ session, command, close, error }: Base) {
   const [fields, setFields] = useState<Fields>({
     title: session.title,
     question: session.question,
+    context: session.context,
     minutes: session.minutes,
   });
+  const [contextRevision] = useState(session.contextRevision);
   const [charters, setCharters] = useState<Charter[]>([]);
   const [charterId, choose] = useState("");
   const [loadError, issue] = useState(false);
@@ -68,6 +70,7 @@ export function Settings({ session, command, close, error }: Base) {
           if (
             await command({
               type: "configure",
+              contextRevision,
               ...fields,
               ...(selected ? { charter: { id: selected.id, revision: selected.revision } } : {}),
             })
@@ -149,6 +152,7 @@ export function Invite({
   const [copied, mark] = useState(false),
     [busy, setBusy] = useState(false),
     [transfer, setTransfer] = useState<string>();
+  const sharing = session.online ? "partage en ligne" : "partage Wi-Fi";
   const url = session.sharing,
     other = !url && session.otherShare,
     confirming = other && transfer === other.version,
@@ -159,13 +163,17 @@ export function Invite({
   }, [url, session.otherShare?.version]);
   return (
     <Dialog
-      title={confirming ? "Transférer le partage Wi-Fi ?" : "Faire participer le groupe"}
+      title={confirming ? "Transférer le " + sharing + " ?" : "Faire participer le groupe"}
       close={close}
       wide
     >
       {url ? (
         <>
-          <p>Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier.</p>
+          <p>
+            {session.online
+              ? "Scannez ce code pour rejoindre l’atelier depuis une connexion Internet."
+              : "Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier."}
+          </p>
           <QR value={url} />
           <div className="copy-link">
             <input
@@ -197,7 +205,8 @@ export function Invite({
           {other ? (
             <div className="share-change" aria-live="polite">
               <p>
-                L’atelier <strong>« {other.title} »</strong> est déjà partagé en Wi-Fi.
+                L’atelier <strong>« {other.title} »</strong> est déjà partagé{" "}
+                {session.online ? "en ligne" : "en Wi-Fi"}.
                 {confirming
                   ? " Les téléphones connectés à cet atelier perdront leur accès. Ses pops seront conservés."
                   : " Un seul atelier peut être partagé à la fois."}
@@ -207,16 +216,28 @@ export function Invite({
                 <strong>« {session.title} »</strong>.
               </p>
             </div>
+          ) : session.online ? (
+            <p>
+              Activez le lien HTTPS pour que les participants rejoignent cet atelier depuis leur
+              téléphone.
+            </p>
           ) : (
             <p>
               Pour afficher le QR code, autorisez les téléphones du même réseau à rejoindre cet atelier.
               Les réglages du facilitateur restent sur cet ordinateur.
             </p>
           )}
-          <p>
-            L’accès local utilise HTTP sans chiffrement. Réservez-le aux essais sur un réseau de
-            confiance, avec des idées non confidentielles.
-          </p>
+          {session.online ? (
+            <p>
+              Toute personne disposant du lien pourra participer pendant le partage. Gardez le QR code
+              dans le groupe.
+            </p>
+          ) : (
+            <p>
+              L’accès local utilise HTTP sans chiffrement. Réservez-le aux essais sur un réseau de
+              confiance, avec des idées non confidentielles.
+            </p>
+          )}
           {!session.hasNetwork && <p role="alert">Aucun réseau local compatible détecté.</p>}
         </>
       )}
@@ -246,17 +267,17 @@ export function Invite({
           {url ? (
             <>
               <WifiOff />
-              Arrêter le partage Wi-Fi
+              Arrêter le {sharing}
             </>
           ) : other ? (
             <>
               <ArrowRightLeft />
-              {confirming ? "Confirmer le transfert" : "Transférer le partage Wi-Fi"}
+              {confirming ? "Confirmer le transfert" : "Transférer le " + sharing}
             </>
           ) : (
             <>
               <Wifi />
-              Activer le QR code sur ce réseau
+              {session.online ? "Activer le QR code en ligne" : "Activer le QR code sur ce réseau"}
             </>
           )}
         </button>

@@ -1,10 +1,25 @@
 import { useState, useEffect, useRef } from "react";
-import { ArrowDown, ArrowUp, Check, Plus, Quote, Trash2, ArrowLeft, Sparkles } from "lucide-react";
+import {
+  ArrowDown,
+  ArrowUp,
+  Check,
+  Plus,
+  Quote,
+  Trash2,
+  ArrowLeft,
+  Sparkles,
+  Undo2,
+  History,
+} from "lucide-react";
 import { type HostSession } from "../../../packages/contracts/collect";
 import {
   type ThemeVersion,
   type Content,
   type ThemeRequest,
+  type AppliedEdit,
+  type Proposal,
+  type EditField,
+  actions,
   symbols,
   outdated,
 } from "../../../packages/contracts/themes";
@@ -12,6 +27,7 @@ import { groupName } from "../../../packages/contracts/groups";
 import { providers, type ModelSettings } from "../../../packages/contracts";
 import { Dialog, message } from "./shared";
 import { api } from "../api";
+import { AssistedField, type Tools } from "./assisted-field";
 import { emblems } from "./emblems";
 import { tileColor } from "./bento";
 
@@ -27,7 +43,17 @@ const when = (time: number) =>
     minute: "2-digit",
   });
 const origin = (t: ThemeVersion) =>
-  t.method === "draft" ? "Brouillon sans IA" : t.method === "model" ? t.model : "Correction manuelle";
+  t.method === "draft"
+    ? "Brouillon sans IA"
+    : t.method === "model"
+      ? t.model
+      : t.method === "restore"
+        ? "Version " + t.restoredFrom + " rétablie"
+        : t.edits?.some((e) => e.model)
+          ? "Correction assistée par IA"
+          : t.edits?.length
+            ? "Correction avec dictée"
+            : "Correction manuelle";
 export function Generate({
   session,
   only,
@@ -91,6 +117,7 @@ export function Generate({
           members: Object.fromEntries(g.ids.map((id) => [id, byId.get(id)!.version])),
           title: base.title,
           question: base.question,
+          contextRevision: base.contextRevision,
         };
         await save(base, {
           ...common,
@@ -181,7 +208,9 @@ export function Generate({
             <>
               <p>
                 <strong>{route.model}</strong> ({provider.label}) synthétise les phrases de chaque groupe
-                avec le titre et la question de l’atelier. Les champs auteur et source sont exclus.{" "}
+                avec le titre, la question
+                {base.context ? " et le contexte de l’atelier" : " de l’atelier"}. Les champs auteur et
+                source sont exclus.{" "}
                 {art.model === route.model && art.provider === route.provider
                   ? "Le même modèle"
                   : art.model + " (" + artist.label + ")"}{" "}
@@ -277,13 +306,42 @@ export function Past({
   number,
   close,
   sources,
-}: Common & { number?: number; sources: (v: ThemeVersion) => void }) {
+  reload,
+}: Common & { reload: () => void; number?: number; sources: (v: ThemeVersion) => void }) {
+  const [target, select] = useState<{ from: number; version: number }>();
+  const [busy, saving] = useState(false);
+  const [error, warn] = useState("");
+  async function restore() {
+    if (!number || !target || busy) return;
+    saving(true);
+    warn("");
+    try {
+      await save(session, {
+        method: "restore",
+        group: number,
+        version: target.version,
+        from: target.from,
+      });
+      reload();
+      close();
+    } catch (e) {
+      warn(message(e));
+    } finally {
+      saving(false);
+    }
+  }
   const active = new Set(session.board.groups.map((g) => g.number));
   const histories = Object.values(session.themes ?? {}).filter((list) =>
     number ? list[0]?.group === number : !active.has(list[0]!.group),
   );
   return (
-    <Dialog wide title={number ? "Historique du thème" : "Thèmes archivés"} close={close}>
+    <Dialog
+      wide
+      title={number ? "Historique du thème" : "Thèmes archivés"}
+      close={() => {
+        if (!busy) close();
+      }}
+    >
       <div className="theme-past">
         {histories.map((list) =>
           [...list].reverse().map((v) => (
@@ -296,6 +354,21 @@ export function Past({
               </summary>
               <p>
                 {origin(v)}
+                {v.method === "model" &&
+                  v.contextRevision !== undefined &&
+                  " · Contexte " + v.contextRevision}
+                {v.edits?.map((edit, i) => (
+                  <span className="origin-line" key={i}>
+                    {edit.field === "bullet"
+                      ? "Idée clé " + (edit.index! + 1)
+                      : edit.field === "title"
+                        ? "Titre"
+                        : "Version rédigée"}{" "}
+                    · {edit.action === "dictation" ? "Dictée" : actions[edit.action]}
+                    {edit.model && " · " + edit.model + " · Contexte " + edit.contextRevision}
+                    {edit.adjusted && " · Retouché au clavier"}
+                  </span>
+                ))}
                 {v.illustrationModel && (
                   <>
                     <br />
@@ -309,10 +382,42 @@ export function Past({
                 ))}
               </ul>
               <p>{v.prose}</p>
-              <button className="subtle" onClick={() => sources(v)}>
+              <button disabled={busy} className="subtle" onClick={() => sources(v)}>
                 <Quote />
                 Sources de cette version
               </button>
+              {number &&
+                active.has(number) &&
+                list.at(-1)!.version > v.version &&
+                (target?.from === v.version ? (
+                  <div className="restore-confirm">
+                    <p>
+                      Cette version et ses sources seront rétablies dans une nouvelle version.
+                      L’historique restera disponible.
+                    </p>
+                    {error && <p role="alert">{error}</p>}
+                    <div className="writing-choices">
+                      <button className="subtle" disabled={busy} onClick={() => select(undefined)}>
+                        Annuler
+                      </button>
+                      <button className="primary" disabled={busy} onClick={restore}>
+                        Rétablir la version {v.version}
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    className="subtle restore-version"
+                    disabled={busy}
+                    onClick={() => {
+                      warn("");
+                      select({ from: v.version, version: list.at(-1)!.version });
+                    }}
+                  >
+                    <History />
+                    Rétablir cette version
+                  </button>
+                ))}
             </details>
           )),
         )}
@@ -321,46 +426,153 @@ export function Past({
   );
 }
 
+type Draft = {
+  title: string;
+  prose: string;
+  bullets: (Content["bullets"][number] & { key: string })[];
+  origins: Record<string, string>;
+};
 export function Editor({
   session,
   topic,
   close,
   reload,
 }: Common & { topic: Topic; reload: () => void }) {
-  const [value, set] = useState<Content>({
+  const [basis] = useState(session);
+  const [value, set] = useState<Draft>(() => ({
     title: topic.title,
-    bullets: topic.bullets,
     prose: topic.prose,
-    symbol: topic.symbol,
-  });
+    origins: {},
+    bullets: topic.bullets.map((b, i) => ({ ...b, key: "b" + i })),
+  }));
+  const seq = useRef(topic.bullets.length);
   const [busy, saving] = useState(false),
     [error, report] = useState("");
-  const bullets = value.bullets;
+  const [models, configure] = useState<ModelSettings>();
+  const [loadError, failure] = useState("");
+  const [open, show] = useState<Tools["open"]>();
+  const [locked, lock] = useState(false);
+  const [manual, offerManual] = useState(false);
+  const [discard, ask] = useState(false);
+  const past = useRef<Draft[]>([]);
+  const typing = useRef<string>("");
+  const tools: Tools = { models, error: loadError, open, show, locked: locked || busy, lock };
+  const { bullets } = value;
+  useEffect(() => {
+    let live = true;
+    api<ModelSettings>("models")
+      .then((data) => {
+        if (live) configure(data);
+      })
+      .catch((e) => {
+        if (live) failure(message(e));
+      });
+    return () => {
+      live = false;
+    };
+  }, []);
+  function update(partial: Partial<Draft>, coalesce = "") {
+    if (!coalesce || typing.current !== coalesce) past.current = [...past.current.slice(-49), value];
+    typing.current = coalesce;
+    set({ ...value, ...partial });
+    report("");
+    offerManual(false);
+    ask(false);
+  }
+  function undo() {
+    const prev = past.current.pop();
+    if (prev) {
+      typing.current = "";
+      set(prev);
+      show(undefined);
+      report("");
+      ask(false);
+      offerManual(false);
+    }
+  }
   function move(i: number, d: number) {
     const next = bullets.slice();
     next.splice(i + d, 0, next.splice(i, 1)[0]!);
-    set({ ...value, bullets: next });
+    update({ bullets: next });
   }
-  function patch(i: number, update: Partial<Content["bullets"][number]>) {
-    set({ ...value, bullets: bullets.map((b, j) => (i === j ? { ...b, ...update } : b)) });
+  function field(type: EditField, label: string, index?: number) {
+    const bullet = index !== undefined ? bullets[index] : undefined;
+    const id = bullet?.key ?? type;
+    const sources = bullet ? topic.sources.filter((s) => bullet.ids.includes(s.id)) : topic.sources;
+    return (
+      <AssistedField
+        id={id}
+        label={label}
+        tools={tools}
+        sources={sources}
+        value={type === "bullet" ? bullet!.text : value[type]}
+        assisted={!!value.origins[id]}
+        rows={type === "title" ? 1 : type === "bullet" ? 2 : 5}
+        limit={type === "title" ? 120 : type === "bullet" ? 3000 : 2000000}
+        change={(text, origin) => {
+          const origins = origin ? { ...value.origins, [id]: origin } : value.origins;
+          const patch =
+            type === "bullet"
+              ? { bullets: bullets.map((b) => (b === bullet ? { ...b, text } : b)) }
+              : { [type]: text };
+          update({ ...patch, origins }, origin ? "" : id);
+        }}
+        propose={(request, signal) =>
+          api<Proposal>(
+            "workshops/" + basis.id + "/rewrite",
+            "POST",
+            {
+              group: topic.group,
+              version: topic.version,
+              contextRevision: basis.contextRevision,
+              modelRevision: models!.revision,
+              field: type,
+              text: type === "bullet" ? bullet!.text : value[type],
+              ...(bullet ? { ids: bullet.ids } : {}),
+              ...request,
+            },
+            signal,
+          )
+        }
+      />
+    );
   }
   const valid =
     value.title.trim() && value.prose.trim() && bullets.every((b) => b.text.trim() && b.ids.length);
-  async function submit() {
-    if (!valid || busy) return;
+  const edited = past.current.length > 0;
+  async function submit(asManual = false) {
+    if (!valid || locked || busy || !edited) return;
     saving(true);
     report("");
+    const edits: AppliedEdit[] = [];
+    for (const field of ["title", "prose"] as const) {
+      const origin = value.origins[field];
+      if (origin) edits.push({ field, origin });
+    }
+    bullets.forEach((b, index) => {
+      const origin = value.origins[b.key];
+      if (origin) edits.push({ field: "bullet", index, origin });
+    });
     try {
-      await save(session, {
+      await save(basis, {
         method: "edit",
         group: topic.group,
         version: topic.version,
-        content: value,
+        content: {
+          title: value.title,
+          prose: value.prose,
+          symbol: topic.symbol,
+          bullets: bullets.map(({ key, ...b }) => b),
+        },
+        ...(edits.length && !asManual ? { edits } : {}),
       });
       reload();
       close();
     } catch (e) {
       report(message(e));
+      offerManual(
+        !asManual && !!edits.length && /correction manuelle|propre correction/.test(message(e)),
+      );
     } finally {
       saving(false);
     }
@@ -370,54 +582,60 @@ export function Editor({
       title="Modifier le thème"
       wide
       close={() => {
-        if (!busy) close();
+        if (busy) return;
+        if (edited && !discard) {
+          ask(true);
+          return;
+        }
+        close();
       }}
     >
       <div className="theme-edit" style={tileColor(topic.group)}>
-        <label>
-          Titre
-          <input
-            maxLength={120}
-            value={value.title}
-            onChange={(e) => set({ ...value, title: e.target.value })}
-          />
-        </label>
         <div className="theme-art-preview">
-          <span className="theme-mini">{emblems[value.symbol]}</span>
+          <span className="theme-mini">{emblems[topic.symbol]}</span>
           <span>
-            Illustration « {symbols[value.symbol]} »<br />
-            <small>L’IA la choisit à chaque nouvelle synthèse.</small>
+            <strong>
+              {groupName(topic.group)} · Version {topic.version}
+            </strong>
+            <small>
+              {topic.sources.length} pops sources · Illustration « {symbols[topic.symbol]} »
+            </small>
           </span>
         </div>
-        <strong>Idées clés</strong>
+        {field("title", "Titre")}
         {bullets.map((b, i) => (
-          <div className="bullet-edit" key={i}>
-            <textarea
-              aria-label={"Idée clé " + (i + 1)}
-              maxLength={3000}
-              value={b.text}
-              onChange={(e) => patch(i, { text: e.target.value })}
-            />
-            <div>
-              <button aria-label={"Monter l’idée " + (i + 1)} disabled={!i} onClick={() => move(i, -1)}>
+          <div className="bullet-edit" key={b.key}>
+            {field("bullet", "Idée clé " + (i + 1), i)}
+            <div className="bullet-order">
+              <button
+                title="Monter"
+                aria-label={"Monter l’idée " + (i + 1)}
+                disabled={tools.locked || !i}
+                onClick={() => move(i, -1)}
+              >
                 <ArrowUp />
               </button>
               <button
+                title="Descendre"
                 aria-label={"Descendre l’idée " + (i + 1)}
-                disabled={i === bullets.length - 1}
+                disabled={tools.locked || i === bullets.length - 1}
                 onClick={() => move(i, 1)}
               >
                 <ArrowDown />
               </button>
               <button
+                title="Retirer"
                 aria-label={"Retirer l’idée " + (i + 1)}
-                disabled={bullets.length <= 1}
-                onClick={() => set({ ...value, bullets: bullets.filter((_, k) => k !== i) })}
+                disabled={tools.locked || bullets.length <= 1}
+                onClick={() => {
+                  if (open?.id === b.key) show(undefined);
+                  update({ bullets: bullets.filter((x) => x !== b) });
+                }}
               >
                 <Trash2 />
               </button>
             </div>
-            <details open={!b.ids.length || undefined}>
+            <details className="edit-sources" open={!b.ids.length || undefined}>
               <summary>
                 {b.ids.length
                   ? b.ids.length + " source" + (b.ids.length > 1 ? "s" : "")
@@ -427,12 +645,12 @@ export function Editor({
                 <label key={s.id}>
                   <input
                     type="checkbox"
+                    disabled={tools.locked}
                     checked={b.ids.includes(s.id)}
-                    onChange={(e) =>
-                      patch(i, {
-                        ids: e.target.checked ? [...b.ids, s.id] : b.ids.filter((x) => x !== s.id),
-                      })
-                    }
+                    onChange={(e) => {
+                      const ids = e.target.checked ? [...b.ids, s.id] : b.ids.filter((x) => x !== s.id);
+                      update({ bullets: bullets.map((x) => (x === b ? { ...b, ids } : x)) });
+                    }}
                   />
                   {s.text}
                 </label>
@@ -441,31 +659,64 @@ export function Editor({
           </div>
         ))}
         <button
-          className="subtle"
-          onClick={() => set({ ...value, bullets: [...bullets, { text: "", ids: [] }] })}
+          className="subtle add-bullet"
+          disabled={tools.locked}
+          onClick={() => {
+            const key = "b" + seq.current++;
+            update({ bullets: [...bullets, { key, text: "", ids: [] }] });
+            requestAnimationFrame(() =>
+              document
+                .querySelector<HTMLTextAreaElement>(".bullet-edit:last-of-type .assisted-field textarea")
+                ?.focus(),
+            );
+          }}
         >
           <Plus />
           Ajouter une idée clé
         </button>
-        <label>
-          Version rédigée
-          <textarea
-            rows={6}
-            value={value.prose}
-            onChange={(e) => set({ ...value, prose: e.target.value })}
-          />
-        </label>
+        {field("prose", "Version rédigée")}
         {topic.stale && (
           <p>
             Cette correction conserve les sources de la version actuelle. Pour intégrer les nouveaux
             pops, actualisez la synthèse.
           </p>
         )}
-        {error && <p role="alert">{error}</p>}
-        <button className="primary" disabled={!valid || busy} onClick={submit}>
-          <Check />
-          Enregistrer
-        </button>
+        <footer className="edit-footer">
+          {error && <p role="alert">{error}</p>}
+          {manual && (
+            <button className="subtle" disabled={tools.locked} onClick={() => submit(true)}>
+              Enregistrer comme correction manuelle
+            </button>
+          )}
+          {discard ? (
+            <div className="discard-edits">
+              <strong>Quitter sans enregistrer ?</strong>
+              <div className="writing-choices">
+                <button className="subtle" onClick={() => ask(false)}>
+                  Continuer à modifier
+                </button>
+                <button className="primary" onClick={close}>
+                  Abandonner
+                </button>
+              </div>
+            </div>
+          ) : (
+            <div className="writing-choices">
+              <button className="subtle" disabled={tools.locked || !edited} onClick={undo}>
+                <Undo2 />
+                Annuler la modification
+              </button>
+              <button
+                className="primary"
+                disabled={!valid || tools.locked || !edited}
+                onClick={() => submit()}
+              >
+                <Check />
+                {busy ? "Enregistrement…" : "Enregistrer"}
+              </button>
+            </div>
+          )}
+        </footer>
       </div>
     </Dialog>
   );

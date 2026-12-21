@@ -1,0 +1,71 @@
+# Use together with ../compose.yaml. No host port for the database or inference services.
+services:
+  app:
+    environment:
+      IDEOSPHERE_PRESET: kvm2
+      OLLAMA_BASE_URL: http://127.0.0.1:11434/v1
+      LOCAL_AI_BASE_URL: http://127.0.0.1:8080/v1
+      PARTICIPANT_HOST: ${PARTICIPANT_HOST:-}
+    mem_limit: 768m
+    security_opt: ["no-new-privileges:true"]
+  db:
+    mem_limit: 768m
+  ollama:
+    image: ollama/ollama:0.40.25@sha256:d77166071334b4e4f1047054cbf9492e444b2d34dcd4b4dea571ef3aeeed896d
+    restart: unless-stopped
+    network_mode: service:app
+    environment:
+      OLLAMA_HOST: "127.0.0.1:11434"
+      OLLAMA_NO_CLOUD: "1"
+      OLLAMA_MAX_LOADED_MODELS: "1"
+      OLLAMA_NUM_PARALLEL: "1"
+      OLLAMA_CONTEXT_LENGTH: "4096"
+      OLLAMA_KEEP_ALIVE: "2m"
+    volumes:
+      - models:/root/.ollama
+    mem_limit: 5g
+    healthcheck:
+      test: ["CMD", "ollama", "list"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+  whisper:
+    build:
+      context: ./deploy
+      dockerfile: Dockerfile.whisper
+    network_mode: service:app
+    restart: unless-stopped
+    read_only: true
+    tmpfs:
+      - /tmp:size=96m,mode=1777
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
+    mem_limit: 768m
+    cpus: 1
+    logging:
+      driver: none
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:8080/health"]
+      interval: 15s
+      timeout: 6s
+      retries: 12
+  invites:
+    image: caddy:2-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
+    profiles: [https]
+    depends_on:
+      app:
+        condition: service_healthy
+    environment:
+      PARTICIPANT_HOST: ${PARTICIPANT_HOST:-}
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - certificates:/data
+      - caddy_config:/config
+volumes:
+  models:
+  certificates:
+  caddy_config:
