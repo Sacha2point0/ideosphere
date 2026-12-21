@@ -444,7 +444,7 @@ details.guest-question {
 .guest-page[data-writing] {
   --bottom-gap: max(16px, env(safe-area-inset-bottom));
   --usable-height: 100dvh;
-  min-height: var(--usable-height);
+  min-height: 100dvh;
   padding-bottom: var(--bottom-gap);
 }
 [data-writing] .guest-inner {
@@ -596,8 +596,36 @@ details.guest-question {
 .guest-page[data-keyboard] {
   --bottom-gap: 8px;
 }
+/* iOS can pan the visual viewport after shrinking it. The page retains
+   its full background. Only the writing area follows that visible window. */
+[data-keyboard] .guest-inner {
+  position: fixed;
+  inset-inline: 0;
+  top: var(--visible-top, 0px);
+  height: var(--usable-height);
+  min-height: 0;
+  width: min(100%, 568px);
+  padding: inherit;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  overflow-anchor: none;
+}
 [data-keyboard] .guest-top {
   min-height: 48px;
+  flex: none;
+}
+[data-keyboard] .guest-question {
+  flex: none;
+}
+[data-compact-writing] .guest-compose > .line {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+[data-compact-writing] .guest-top:not(:has(.collect-clock)) {
+  display: none;
 }
 [data-keyboard] .guest-top .collect-brand svg {
   width: 26px;
@@ -612,6 +640,9 @@ details.guest-question {
 }
 [data-keyboard] .flick-stage {
   flex-basis: 138px;
+}
+[data-compact-writing] .flick-stage {
+  flex-basis: 118px;
 }
 [data-keyboard] .flick-card textarea {
   padding-top: 10px;

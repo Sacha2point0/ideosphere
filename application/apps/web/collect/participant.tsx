@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
+import { followKeyboard } from "./writing-viewport";
 import { tactileFlick } from "./tactile-flick";
 import { ArrowRight, ArrowUp, Check, UserRound, RefreshCw } from "lucide-react";
 import type { PublicSession } from "../../../packages/contracts/collect";
@@ -45,40 +46,9 @@ export function Participant({ code }: { code: string }) {
       flick.current = null;
     };
   }, [identity, session?.status]);
-  // On mobile the keyboard can shrink only the visual viewport, leaving
-  // dvh unchanged. Keep both the grip and the submit button within reach.
   useLayoutEffect(() => {
-    const viewport = window.visualViewport;
-    const root = page.current;
-    const editor = writing.current;
-    if (!viewport || !root || !editor || session?.status !== "open") return;
-    let frame = 0;
-    function fit() {
-      if (!viewport || !root || !editor || viewport.scale !== 1) return;
-      const keyboard = innerHeight - viewport.height > 100;
-      root.toggleAttribute("data-keyboard", keyboard);
-      root.style.setProperty("--usable-height", viewport.height + "px");
-      cancelAnimationFrame(frame);
-      if (keyboard && document.activeElement === editor) {
-        frame = requestAnimationFrame(() => {
-          const form = editor.form;
-          if (!form) return;
-          const rect = form.getBoundingClientRect();
-          const delta = Math.min(rect.top - 4, rect.bottom - viewport.height + 8) - viewport.offsetTop;
-          if (delta > 0) window.scrollBy(0, delta);
-        });
-      }
-    }
-    fit();
-    viewport.addEventListener("resize", fit);
-    editor.addEventListener("focus", fit);
-    return () => {
-      cancelAnimationFrame(frame);
-      viewport.removeEventListener("resize", fit);
-      editor.removeEventListener("focus", fit);
-      root.removeAttribute("data-keyboard");
-      root.style.removeProperty("--usable-height");
-    };
+    if (page.current && writing.current && session?.status === "open")
+      return followKeyboard(page.current, writing.current);
   }, [identity, session?.status]);
   useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session?.status]);
   useEffect(() => {
