@@ -108,6 +108,7 @@ export type HostSession = PublicSession & {
   otherShare: { title: string; version: string } | null;
   hasNetwork: boolean;
   online?: boolean;
+  lan?: { addresses: string[]; address?: string };
 };
 export type SessionItem = Pick<
   HostSession,

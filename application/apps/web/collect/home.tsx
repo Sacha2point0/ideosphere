@@ -4,14 +4,17 @@ import type { Charter } from "../../../packages/contracts";
 import type { Fields, SessionItem } from "../../../packages/contracts/collect";
 import { api } from "../api";
 import { variables } from "../preview";
+import { MacStatus } from "./mac-status";
 import { SetupFields, Brand, message } from "./shared";
 
 export function Workshops({
+  desktop,
   charter,
   charters,
   choose,
   add,
 }: {
+  desktop?: boolean;
   charter: Charter;
   charters: Charter[];
   choose: (charter: Charter) => void;
@@ -61,6 +64,7 @@ export function Workshops({
   const link = (item: SessionItem) => "?atelier=" + item.id;
   return (
     <section className="workshop-home">
+      {desktop && <MacStatus />}
       {list && list.length > 0 && (
         <div className="previous">
           <div className="line">

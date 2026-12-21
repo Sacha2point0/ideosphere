@@ -1,0 +1,112 @@
+.mac-status {
+  margin: 0 0 30px;
+  border-block: 1px solid var(--line);
+  font-size: 14px;
+  color: var(--ink);
+  overflow-wrap: anywhere;
+}
+.mac-status summary {
+  display: flex;
+  align-items: center;
+  gap: 12px clamp(18px, 3vw, 54px);
+  cursor: pointer;
+  min-height: 60px;
+  list-style: none;
+  padding: 10px 0;
+  flex-wrap: wrap;
+}
+.mac-status summary::-webkit-details-marker {
+  display: none;
+}
+.mac-status summary:focus-visible {
+  outline: 3px solid #a254c3;
+  outline-offset: 3px;
+}
+.mac-status summary span,
+.mac-checks h3 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+.mac-status summary span:first-child {
+  color: var(--plum);
+  font-weight: 750;
+  font-size: 16px;
+}
+.mac-status summary span:not(:first-child) svg {
+  color: #116953;
+}
+.mac-status summary span.mac-warning svg {
+  color: #955009;
+}
+.mac-status summary > svg:last-child {
+  margin-left: auto;
+}
+.mac-status[open] summary > svg:last-child {
+  transform: rotate(180deg);
+}
+.mac-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 26px;
+  padding: 12px 0 24px;
+}
+.mac-checks h3 {
+  font-size: 16px;
+  color: var(--plum);
+  margin-bottom: 6px;
+}
+.mac-checks p,
+.network-advice p {
+  font-size: 14px;
+  color: var(--muted);
+  line-height: 1.55;
+  margin: 5px 0;
+}
+.network-advice strong {
+  color: var(--plum);
+  overflow-wrap: anywhere;
+}
+.mac-checks button,
+.network-check button {
+  margin-top: 12px;
+  min-height: 44px;
+}
+.mac-status [role="alert"] {
+  color: var(--danger);
+  padding-bottom: 10px;
+}
+.network-check {
+  margin: 12px 0;
+  padding: 16px 0;
+  border-block: 1px solid var(--line);
+  text-align: left;
+}
+.network-check select {
+  margin-top: 6px;
+}
+@media (max-width: 850px) {
+  .mac-checks {
+    grid-template-columns: 1fr;
+    gap: 20px;
+  }
+  .mac-status summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr auto;
+    gap: 8px;
+  }
+  .mac-status summary > svg:last-child {
+    grid-area: 1/3;
+  }
+}
+@media (max-width: 530px) {
+  .mac-status summary {
+    grid-template-columns: 1fr auto;
+  }
+  .mac-status summary span {
+    grid-column: 1;
+  }
+  .mac-status summary > svg:last-child {
+    grid-area: 1/2;
+  }
+}

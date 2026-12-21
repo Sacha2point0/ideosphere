@@ -170,4 +170,9 @@ export const keyChangeSchema = z.strictObject({
 export type KeyStatus = "server" | "temporary" | "missing" | "noEndpoint";
 export type Connections = Record<RemoteProvider, KeyStatus>;
 export type Catalog = Record<Provider, boolean>;
-export type Bootstrap = { charters: Charter[]; models: ModelSettings; configured: Catalog };
+export type Bootstrap = {
+  desktop?: boolean;
+  charters: Charter[];
+  models: ModelSettings;
+  configured: Catalog;
+};

@@ -43,7 +43,13 @@ import { Rewrites } from "./rewrite";
 import { rewriteRequest, themeRequest } from "../../packages/contracts/themes";
 import { makeTheme, themeBasis } from "./themes";
 
-type Row = { id: string; code: string; charter_id: string; revision: number; data: SessionData };
+type Row = {
+  id: string;
+  code: string;
+  charter_id: string;
+  revision: number;
+  data: SessionData;
+};
 function check<T>(schema: z.ZodType<T>, body: unknown) {
   const result = schema.safeParse(body);
   if (!result.success) throw new BadRequestException("Vérifiez les champs et la longueur du texte.");
@@ -329,6 +335,7 @@ export class CollectController {
       created: row.data.created,
       participants: count?.n || 0,
       sharing: this.live.url(row.code),
+      lan: this.live.lan,
       otherShare,
       hasNetwork: !!this.live.address(),
       ...(this.live.onlineHost ? { online: true } : {}),
@@ -432,14 +439,18 @@ export class CollectController {
   }
   @Post("workshops/:id/share")
   async share(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { enabled, replace } = check(
-      z.strictObject({ enabled: z.boolean(), replace: z.uuid().optional() }),
+    const { enabled, replace, address } = check(
+      z.strictObject({
+        enabled: z.boolean(),
+        replace: z.uuid().optional(),
+        address: z.ipv4().optional(),
+      }),
       body,
     );
     const row = await this.find(id);
     if (enabled && row.data.status !== "open")
       throw new ConflictException("Ouvrez d’abord la collecte.");
-    await this.live.share(id, row.code, enabled, replace);
+    await this.live.share(id, row.code, enabled, replace, { address });
     return { url: this.live.url(row.code) };
   }
   @Get("participate/:code")

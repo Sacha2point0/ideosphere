@@ -246,10 +246,10 @@ export function Projection({ id }: { id: string }) {
     if (!onlyGroups) select(new Set(ids.filter((id) => owner.has(id))));
     setOnly(!onlyGroups);
   }
-  async function share(enabled: boolean, replace?: string) {
+  async function share(enabled: boolean, replace?: string, address?: string) {
     setError("");
     try {
-      await api(path + "/share", "POST", { enabled, replace });
+      await api(path + "/share", "POST", { enabled, replace, address });
     } catch (e) {
       setError(message(e));
     } finally {

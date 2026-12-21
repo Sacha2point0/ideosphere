@@ -15,6 +15,7 @@ import {
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request, Response, NextFunction } from "express";
+import { LocalController } from "./local";
 import { resolve } from "node:path";
 import { z } from "zod";
 import {
@@ -69,6 +70,7 @@ class SettingsController {
       charters: await this.store.list(),
       models: await this.store.getModels(),
       configured: this.ai.catalog(),
+      ...(process.env.IDEOSPHERE_HOME ? { desktop: true } : {}),
     };
   }
   @Get("charters") charters() {
@@ -139,7 +141,7 @@ class SettingsController {
 }
 
 @Module({
-  controllers: [SettingsController, CollectController],
+  controllers: [SettingsController, CollectController, LocalController],
   providers: [
     LiveHub,
     { provide: Store, useFactory: () => Store.connect() },
@@ -148,8 +150,12 @@ class SettingsController {
 })
 class AppModule {}
 
-export async function makeApp() {
-  const app = await NestFactory.create<NestExpressApplication>(AppModule, { logger: ["warn", "error"] });
+export async function makeApp(tls?: { key: Buffer; cert: Buffer }) {
+  const httpsOptions = tls ? { ...tls, minVersion: "TLSv1.2" as const } : undefined;
+  const app = await NestFactory.create<NestExpressApplication>(AppModule, {
+    logger: ["warn", "error"],
+    httpsOptions,
+  });
   const live = app.get(LiveHub);
   app.disable("x-powered-by");
   // This settings console is for a trusted local operator, never a public endpoint.
@@ -167,7 +173,7 @@ export async function makeApp() {
     const guest = live.guestRequests.has(req);
     if (
       (!guest && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||
-      (!guest && origin && origin !== "http://" + host) ||
+      (!guest && origin && origin !== (tls ? "https://" : "http://") + host) ||
       (!["GET", "HEAD"].includes(req.method) && (!origin || !req.is("application/json")))
     ) {
       res.status(403).json({ message: "Accès local uniquement." });

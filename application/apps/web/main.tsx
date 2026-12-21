@@ -303,7 +303,13 @@ function App({ initial }: { initial: Bootstrap }) {
         </div>
         <div inert={busy} className="workspace">
           <div hidden={tab !== "workshops"}>
-            <Workshops charter={saved} charters={charters} choose={choose} add={() => openName()} />
+            <Workshops
+              desktop={initial.desktop}
+              charter={saved}
+              charters={charters}
+              choose={choose}
+              add={() => openName()}
+            />
           </div>
           {tab === "appearance" && (
             <div className="layout">

@@ -27,6 +27,7 @@ import {
 import { Clock, Dialog, SetupFields, newRequest } from "./shared";
 import type { Options } from "./arrival";
 import type { Point } from "./layout";
+import { NetworkInfo, useNetwork } from "./mac-status";
 import { PopSounds } from "./sounds";
 import type { MotionCue } from "./movement-sound";
 import { relativePoint } from "./spatial";
@@ -146,12 +147,15 @@ export function Invite({
 }: {
   session: HostSession;
   close: () => void;
-  share: (on: boolean, replace?: string) => Promise<void>;
+  share: (on: boolean, replace?: string, address?: string) => Promise<void>;
   error: string;
 }) {
   const [copied, mark] = useState(false),
     [busy, setBusy] = useState(false),
     [transfer, setTransfer] = useState<string>();
+  const [picked, pick] = useState<string>();
+  const address = picked && session.lan?.addresses.includes(picked) ? picked : session.lan?.address;
+  const network = useNetwork(session.sharing ? undefined : address);
   const sharing = session.online ? "partage en ligne" : "partage Wi-Fi";
   const url = session.sharing,
     other = !url && session.otherShare,
@@ -172,7 +176,7 @@ export function Invite({
           <p>
             {session.online
               ? "Scannez ce code pour rejoindre l’atelier depuis une connexion Internet."
-              : "Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier."}
+              : "Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier en HTTPS."}
           </p>
           <QR value={url} />
           <div className="copy-link">
@@ -232,11 +236,27 @@ export function Invite({
               Toute personne disposant du lien pourra participer pendant le partage. Gardez le QR code
               dans le groupe.
             </p>
+          ) : session.lan ? (
+            <div className="network-check">
+              {session.lan.addresses.length > 1 && !other && (
+                <label>
+                  Adresse du Mac sur le réseau de l’atelier
+                  <select value={address} onChange={(e) => pick(e.target.value)}>
+                    {session.lan.addresses.map((ip) => (
+                      <option key={ip}>{ip}</option>
+                    ))}
+                  </select>
+                </label>
+              )}
+              <NetworkInfo address={address} network={network.result} />
+              {address && network.result && !network.result.direct && (
+                <button type="button" className="subtle" onClick={() => network.check()}>
+                  Vérifier le réseau
+                </button>
+              )}
+            </div>
           ) : (
-            <p>
-              L’accès local utilise HTTP sans chiffrement. Réservez-le aux essais sur un réseau de
-              confiance, avec des idées non confidentielles.
-            </p>
+            <p>Pour inviter les téléphones en HTTPS, ouvrez l’application Mac.</p>
           )}
           {!session.hasNetwork && <p role="alert">Aucun réseau local compatible détecté.</p>}
         </>
@@ -249,7 +269,13 @@ export function Invite({
         )}
         <button
           className="primary"
-          disabled={busy || (!url && (!session.hasNetwork || session.status !== "open"))}
+          disabled={
+            busy ||
+            (!url &&
+              (!session.hasNetwork ||
+                session.status !== "open" ||
+                (!session.online && !network.result?.direct)))
+          }
           onClick={async () => {
             if (other && !confirming) {
               setTransfer(other.version);
@@ -257,7 +283,7 @@ export function Invite({
             }
             setBusy(true);
             try {
-              await share(!url, confirming ? transfer : undefined);
+              await share(!url, confirming ? transfer : undefined, url ? undefined : address);
             } finally {
               setTransfer(undefined);
               setBusy(false);

@@ -2,7 +2,11 @@
 
 Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA configurée pour Collect. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
 
-## Démarrer sur le poste local
+## Animer sur le Mac
+
+L’application macOS est le mode principal en présentiel. Ouvrir **Idéosphère** et déplier **Sur ce Mac**. Le [guide Mac](mac/README.md) décrit le lancement, la préparation du Wi-Fi hors ligne, les sauvegardes, la récupération et le test d’intégration. Les données de l’application installée sont distinctes des données de développement et du VPS.
+
+## Démarrer le serveur de développement
 
 Depuis le dossier `application`, avec Node.js 24 et npm, exécuter les commandes suivantes.
 
@@ -99,13 +103,13 @@ Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se
 
 ### Inviter des téléphones sur le réseau local
 
-Utiliser des exemples non confidentiels et un réseau de confiance. Le partage de test utilise HTTP sans chiffrement. Sur le même Wi-Fi, les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.
+Utiliser l’application Mac pour le partage en HTTPS. Le serveur de développement conserve l’essai sur la boucle locale. Le partage sur le Wi-Fi exige un certificat public et une résolution DNS vers l’adresse privée du Mac. Les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.
 
 - Dans une collecte ouverte, choisir **Inviter** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
 - Un seul atelier à la fois peut ouvrir ce second accès. Le serveur utilise une adresse IPv4 privée du poste et le port 4318 par défaut, configurable par `PARTICIPANT_PORT`. Le serveur participant autorise uniquement la page et les ressources nécessaires, les notifications de cette séance, sa consigne, l’identification et l’envoi. Il ne distribue ni sources ni réglages d’administration.
 - Dans **Reprendre un atelier**, **Partage actif** indique l’atelier partagé. Pour en changer, ouvrir l’atelier souhaité, choisir **Inviter**, puis **Transférer le partage Wi-Fi**. Vérifier les deux titres avant de confirmer. L’ancien lien réseau cesse de fonctionner, ses téléphones sont déconnectés et les pops sont conservés. Une confirmation périmée ne peut pas remplacer un autre partage.
 - Pour essayer sur cet ordinateur sans déconnecter les autres téléphones, choisir **Tester dans un autre onglet**.
-- **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Le partage est désactivé dans le conteneur.
+- **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Dans le conteneur, seul le partage en ligne configuré derrière le relais HTTPS est disponible.
 - Les données d’atelier, les identités de participation et les corrections sont conservées dans la base locale. Retirer un pop est réversible. L’effacement définitif et la politique de conservation restent à mettre en place avant utilisation avec des contenus sensibles.
 
 ## Créer et appliquer une charte graphique
@@ -118,7 +122,7 @@ Utiliser des exemples non confidentiels et un réseau de confiance. Le partage d
 
 ### Données locales et mise à jour
 
-Le navigateur du facilitateur contacte le serveur du poste sur la boucle locale. Le partage temporaire donne aux participants un accès limité via le réseau local existant. Il ne crée aucun réseau Wi-Fi. Le serveur et le poste doivent rester actifs. Les ateliers sont conservés dans PGlite ou dans la base PostgreSQL configurée. Pour sauvegarder PGlite, arrêter le serveur, copier intégralement le dossier de données dans un emplacement protégé et redémarrer. Les bases et les sauvegardes sont exclues de Git.
+En développement, le navigateur du facilitateur contacte le serveur du poste sur la boucle locale. Le partage temporaire donne aux participants un accès limité via le réseau local existant. Il ne crée aucun réseau Wi-Fi. Le serveur et le poste doivent rester actifs. Les ateliers sont conservés dans PGlite ou dans la base PostgreSQL configurée. Pour sauvegarder PGlite, arrêter le serveur, copier intégralement le dossier de données dans un emplacement protégé et redémarrer. Les bases et les sauvegardes sont exclues de Git.
 
 À la première ouverture après la révision 20, les anciennes chartes et les copies utilisées par les ateliers sont conservées. Avec un seul ancien profil, ses réglages IA valides sont repris. En présence de plusieurs anciens profils, la configuration commune démarre en local pour éviter de généraliser une autorisation d’envoi externe.
 
