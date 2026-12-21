@@ -239,7 +239,7 @@ function parse(provider: Provider, input: Input, data: unknown) {
 }
 export class AIRouter {
   private readonly endpoints: Targets;
-  // Temporary keys never enter the profile, DB, browser storage or the provider catalog.
+  // Temporary keys never enter the settings, DB, browser storage or the provider catalog.
   private readonly temporaryKeys = new Map<string, string>();
   constructor(
     env: NodeJS.ProcessEnv = process.env,
@@ -255,7 +255,7 @@ export class AIRouter {
       ]),
     ) as Catalog;
   }
-  connections(clientId: string): Connections {
+  connections(): Connections {
     return Object.fromEntries(
       remoteProviderSchema.options.map((id) => {
         const endpoint = this.endpoints[id];
@@ -265,21 +265,21 @@ export class AIRouter {
             ? "noEndpoint"
             : endpoint.key
               ? "server"
-              : this.temporaryKeys.has(clientId + "/" + id)
+              : this.temporaryKeys.has(id)
                 ? "temporary"
                 : "missing",
         ];
       }),
     ) as Connections;
   }
-  setTemporaryKey(clientId: string, id: RemoteProvider, key: string | null) {
-    const status = this.connections(clientId)[id];
+  setTemporaryKey(id: RemoteProvider, key: string | null) {
+    const status = this.connections()[id];
     if (status !== "temporary" && status !== "missing") throw new ModelError("incompatible");
-    if (key === null) this.temporaryKeys.delete(clientId + "/" + id);
-    else this.temporaryKeys.set(clientId + "/" + id, key);
-    return this.connections(clientId);
+    if (key === null) this.temporaryKeys.delete(id);
+    else this.temporaryKeys.set(id, key);
+    return this.connections();
   }
-  private connection(settings: AI, task: Task, clientId?: string) {
+  private connection(settings: AI, task: Task) {
     const parsed = aiSchema.safeParse(settings);
     if (!parsed.success) throw new ModelError("incompatible");
     const route = parsed.data.routes[task];
@@ -289,10 +289,7 @@ export class AIRouter {
     if (!target) throw new ModelError("unconfigured");
     const headers: Record<string, string> = {};
     const key =
-      target.key ||
-      (clientId && !providers[provider].local
-        ? this.temporaryKeys.get(clientId + "/" + provider)
-        : undefined);
+      target.key || (!providers[provider].local ? this.temporaryKeys.get(provider) : undefined);
     if (!providers[provider].local && !key) throw new ModelError("unconfigured");
     if (key && provider === "anthropic") {
       headers["x-api-key"] = key;
@@ -303,8 +300,8 @@ export class AIRouter {
   }
 
   // Check access to a transcription model without uploading or creating any recording.
-  async checkAudioModel(settings: AI, clientId: string) {
-    const { base, provider, model, headers } = this.connection(settings, "transcribe", clientId);
+  async checkAudioModel(settings: AI) {
+    const { base, provider, model, headers } = this.connection(settings, "transcribe");
     if (provider !== "openai" && provider !== "gemini") throw new ModelError("incompatible");
     const id = provider === "gemini" ? model.replace(/^models\//, "") : model;
     const data = await this.send(
@@ -324,9 +321,9 @@ export class AIRouter {
     if (!schema.safeParse(data).success) throw new ModelError("invalid");
   }
 
-  async run(settings: AI, task: Task, input: Input, clientId?: string): Promise<string | number[][]> {
+  async run(settings: AI, task: Task, input: Input): Promise<string | number[][]> {
     if (tasks[task].kind !== input.kind) throw new ModelError("incompatible");
-    const { base, provider, model, headers } = this.connection(settings, task, clientId);
+    const { base, provider, model, headers } = this.connection(settings, task);
     const { path, body } = await request(provider, input, model);
     if (typeof body === "string") headers["Content-Type"] = "application/json";
     const data = await this.send(

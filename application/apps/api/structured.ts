@@ -1,29 +1,24 @@
 import { z } from "zod";
-import type { Profile } from "../../packages/contracts";
+import type { ModelSettings } from "../../packages/contracts";
 import { AIRouter, ModelError } from "../../packages/ai";
 
 // Validate even constrained decoding. Other providers may wrap JSON in a code fence.
 export async function structured<T>(
   ai: AIRouter,
-  profile: Profile,
+  models: ModelSettings,
   task: "suggest_keyword" | "summarize_group" | "choose_illustration",
   instructions: string,
   data: unknown,
   schema: z.ZodType<T>,
 ): Promise<T> {
-  const route = profile.ai.routes[task];
+  const route = models.ai.routes[task];
   if (!route) throw new ModelError("disabled");
-  const raw = await ai.run(
-    profile.ai,
-    task,
-    {
-      kind: "chat",
-      instructions,
-      text: JSON.stringify(data),
-      ...(route.provider === "ollama" ? { outputSchema: z.toJSONSchema(schema) } : {}),
-    },
-    profile.id,
-  );
+  const raw = await ai.run(models.ai, task, {
+    kind: "chat",
+    instructions,
+    text: JSON.stringify(data),
+    ...(route.provider === "ollama" ? { outputSchema: z.toJSONSchema(schema) } : {}),
+  });
   if (typeof raw !== "string") throw new ModelError("invalid");
   try {
     return schema.parse(JSON.parse(raw.trim().replace(/^```(?:json)?\s*([\s\S]*?)\s*```$/i, "$1")));
@@ -45,13 +40,13 @@ const prompt = [
   "Évite les noms génériques comme Installation, Amélioration ou Création quand un objet, un besoin ou un problème plus précis est mentionné. Garde le mot concret qui distingue cette contribution des autres.",
   "Exemples : un manque de temps pour les dossiers donne Surcharge, un logiciel qui répond tard donne Lenteur. Deux idées distinctes peuvent avoir le même libellé.",
 ].join("\n");
-export async function extractKeywords(ai: AIRouter, profile: Profile, texts: string[]) {
+export async function extractKeywords(ai: AIRouter, models: ModelSettings, texts: string[]) {
   const keys = texts.map((_, i) => "p" + (i + 1));
   const data = Object.fromEntries(keys.map((k, i) => [k, texts[i]]));
   // Use a simple schema for the local decoder, then check the French labels separately.
   const labels = await structured(
     ai,
-    profile,
+    models,
     "suggest_keyword",
     prompt,
     data,

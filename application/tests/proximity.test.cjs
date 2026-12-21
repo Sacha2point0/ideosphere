@@ -87,7 +87,7 @@ test("Les voisinages tiennent sur le plateau sans recouvrir les mots, y compris 
 });
 
 test(
-  "Rapprochement IA sur demande, sans source ni auteur, protégé contre une séance ou un profil obsolète",
+  "Rapprochement IA sur demande, sans source ni auteur, protégé contre une séance ou des réglages obsolètes",
   { timeout: 30000 },
   async (t) => {
     delete process.env.DATABASE_URL;
@@ -115,15 +115,15 @@ test(
     const store = app.get(Store);
     const ai = app.get(AIRouter);
     const calls = [];
-    ai.run = async (settings, task, input, clientId) => {
+    ai.run = async (settings, task, input) => {
       if (task === "suggest_keyword") return labels(input, "Libellé");
-      calls.push({ task, input, clientId });
+      calls.push({ task, input });
       return input.texts.map((_, i) => [1, i]);
     };
-    const [initial] = await store.list();
-    const profileId = initial.id;
+    const initial = await store.getModels();
+    const charterId = (await store.list())[0].id;
     const { id } = await call("workshops", {
-      profileId,
+      charterId,
       title: "Projet",
       question: "Comment avancer ?",
       open: true,
@@ -153,7 +153,7 @@ test(
     assert.equal(guestPath("POST", "/api/" + endpoint, before.code), false);
     const request = {
       revision: before.revision,
-      profileRevision: initial.revision,
+      modelRevision: initial.revision,
       confirmRemote: true,
     };
     await call(endpoint, request);
@@ -162,13 +162,12 @@ test(
       ["embed_pops"],
     );
     calls.length = 0;
-    const { name, theme } = initial;
     const options = initial.ai;
     options.localOnly = false;
     options.routes.embed_pops = { provider: "openai", model: "simulated" };
-    const profile = await store.save(profileId, initial.revision, { name, theme, ai: options });
+    const models = await store.saveModels({ revision: initial.revision, ai: options });
     await call(endpoint, request, 409);
-    request.profileRevision = profile.revision;
+    request.modelRevision = models.revision;
     await call(endpoint, { ...request, confirmRemote: false }, 400);
     await call(endpoint, { ...request, revision: 1 }, 409);
     await call(endpoint, { ...request, texts: ["injection"] }, 400);
@@ -176,7 +175,6 @@ test(
     const graph = await call(endpoint, request);
     assert.equal(calls.length, 1);
     assert.deepEqual(calls[0], {
-      clientId: profileId,
       task: "embed_pops",
       input: {
         kind: "embedding",

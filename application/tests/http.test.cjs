@@ -38,11 +38,63 @@ test("La console protège les écritures et teste le modèle enregistré avec un
   const result = await (await fetch(base + "/api/settings")).json();
   assert.doesNotMatch(JSON.stringify(result), /cle-factice|http:/);
   assert.equal(
-    (await send("clients", { name: "Inconnu" }, "POST", "https://example.invalid")).status,
+    (await send("charters", { name: "Inconnu" }, "POST", "https://example.invalid")).status,
     403,
   );
-  const { id, ...profile } = await (await send("clients", { name: "Client confidentiel" })).json();
-  const path = "clients/" + id;
+  assert(!("profiles" in result));
+  const models = result.models,
+    path = "models";
+  const { theme } = result.charters[0];
+  const saved = await send("charters", { name: "Charte confidentielle", theme });
+  assert.equal(saved.status, 201);
+  const copy = await saved.json();
+  assert(!("ai" in copy));
+  await t.test(
+    "Appliquer volontairement une charte conserve le contenu et la configuration IA",
+    async () => {
+      const read = async (path) => (await fetch(base + "/api/" + path)).json();
+      const fields = { title: "Préparation", question: "Quel exemple ?", minutes: 3 };
+      const create = { ...fields, open: false, charterId: copy.id, charterRevision: copy.revision };
+      const { id: sessionId } = await (await send("workshops", create)).json();
+      const route = "workshops/" + sessionId;
+      const before = await read(route);
+      const custom = { ...theme, groups: Array(11).fill("#123456") };
+      const update = { revision: copy.revision, name: "Charte revue", theme: custom };
+      const edited = await send("charters/" + copy.id, update, "PUT");
+      assert.equal(edited.status, 200);
+      const changed = await edited.json();
+      assert.equal((await send("workshops", create)).status, 409);
+      assert.deepEqual((await read(route)).theme, theme);
+      const configure = {
+        ...fields,
+        type: "configure",
+        charter: { id: copy.id, revision: copy.revision },
+      };
+      assert.equal((await send(route + "/commands", configure)).status, 409);
+      configure.charter.revision = changed.revision;
+      assert.equal((await send(route + "/commands", configure)).status, 201);
+      const after = await read(route);
+      assert.deepEqual(after.theme, custom);
+      assert.equal(after.charterName, changed.name);
+      assert.deepEqual(after.timer, before.timer);
+      assert.deepEqual(after.board, before.board);
+      assert.deepEqual((await read("participate/" + after.code)).theme, custom);
+      assert.deepEqual(await read("models"), models);
+      assert.equal(
+        (
+          await send(
+            "charters/" + copy.id,
+            { ...update, name: copy.name, revision: changed.revision },
+            "PUT",
+          )
+        ).status,
+        200,
+      );
+    },
+  );
+  assert.equal((await send("charters", { name: "Charte confidentielle", theme })).status, 409);
+  assert.equal((await send("charters", { name: "Confusion", theme, ai: models.ai })).status, 400);
+  assert.equal((await send("clients", { name: "Ancien" })).status, 404);
   const keys = path + "/connections";
   const temporary = { provider: "kimi", key: "secret-synthetique" };
   const keyState = await send(keys, temporary, "PUT");
@@ -67,11 +119,11 @@ test("La console protège les écritures et teste le modèle enregistré avec un
     403,
   );
   assert.equal((await (await send(keys, { ...temporary, key: null }, "PUT")).json()).kimi, "missing");
-  profile.ai.routes.suggest_keyword = { provider: "openai", model: "test" };
-  assert.equal((await send(path, profile, "PUT")).status, 400);
-  profile.ai.routes.suggest_keyword.provider = "ollama";
-  assert.equal((await send(path, profile, "PUT")).status, 200);
-  assert.equal((await send(path, profile, "PUT")).status, 409);
+  models.ai.routes.suggest_keyword = { provider: "openai", model: "test" };
+  assert.equal((await send(path, models, "PUT")).status, 400);
+  models.ai.routes.suggest_keyword.provider = "ollama";
+  assert.equal((await send(path, models, "PUT")).status, 200);
+  assert.equal((await send(path, models, "PUT")).status, 409);
   assert.equal(calls.length, 0);
   const probe = { task: "suggest_keyword", revision: 2, confirmRemote: false };
   assert.equal((await send(path + "/probe", { ...probe, text: "Données privées" })).status, 400);
@@ -80,10 +132,10 @@ test("La console protège les écritures et teste le modèle enregistré avec un
   assert.equal(calls[0].path, "/v1/chat/completions");
   assert.equal(calls[0].body.messages[1].content, "Le jardin est ouvert le mercredi.");
   assert.doesNotMatch(JSON.stringify(calls), /confidentiel|privées/);
-  profile.revision = 2;
-  profile.ai.localOnly = false;
-  profile.ai.routes.suggest_keyword.provider = "openai";
-  assert.equal((await send(path, profile, "PUT")).status, 200);
+  models.revision = 2;
+  models.ai.localOnly = false;
+  models.ai.routes.suggest_keyword.provider = "openai";
+  assert.equal((await send(path, models, "PUT")).status, 200);
   assert.equal((await send(path + "/probe", { ...probe, revision: 3 })).status, 400);
   assert.equal((await send(path + "/probe", probe)).status, 409);
 });

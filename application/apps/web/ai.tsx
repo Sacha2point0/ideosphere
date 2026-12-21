@@ -11,7 +11,7 @@ import {
   tasks,
   type AI,
   type Catalog,
-  type Profile,
+  type ModelSettings,
   type Connections,
   type Provider,
   type RemoteProvider,
@@ -59,7 +59,7 @@ export function Models({
   dirty,
   change,
 }: {
-  draft: Profile;
+  draft: ModelSettings;
   configured: Catalog;
   dirty: boolean;
   change: (ai: AI) => void;
@@ -82,7 +82,7 @@ export function Models({
   }
   useEffect(() => {
     let current = true;
-    api<Connections>("clients/" + draft.id + "/connections")
+    api<Connections>("models/connections")
       .then((data) => {
         if (current) setConnections(data);
       })
@@ -92,7 +92,7 @@ export function Models({
     return () => {
       current = false;
     };
-  }, [draft.id]);
+  }, []);
   useEffect(() => {
     if (prompt) {
       modal.current?.showModal();
@@ -136,7 +136,7 @@ export function Models({
     const token = ++request.current;
     setProbe({ task, pending: true, message: "Test en cours…" });
     try {
-      const result = await api<{ check?: "access" }>("clients/" + draft.id + "/probe", "POST", {
+      const result = await api<{ check?: "access" }>("models/probe", "POST", {
         task,
         revision: draft.revision,
         confirmRemote: selectedMode(ai.routes[task]) === "external",
@@ -162,10 +162,7 @@ export function Models({
       <div className="ai-title">
         <div>
           <h2>IA par tâche</h2>
-          <p>
-            Collect utilise un modèle pour les mots-clés, les proximités, les synthèses et les
-            illustrations. Les autres tâches sont facultatives.
-          </p>
+          <p>Ces réglages s’appliquent à tous les ateliers, quelle que soit la charte graphique.</p>
         </div>
         <div className="ai-actions">
           <button className="key-button" onClick={() => openKeys()} disabled={!connections}>
@@ -372,7 +369,7 @@ export function Models({
                       : keyStatus === "noEndpoint"
                         ? "Indiquez l’adresse HTTPS de ce fournisseur dans CUSTOM_AI_BASE_URL sur le serveur."
                         : keyStatus === "temporary"
-                          ? "Clé temporaire pour ce client."
+                          ? "Clé temporaire active pour tous les ateliers."
                           : keyStatus === "server"
                             ? "Clé configurée sur le serveur."
                             : "Une clé est nécessaire pour appeler ce fournisseur."}
@@ -414,7 +411,6 @@ export function Models({
       >
         {prompt?.kind === "key" && connections && (
           <ApiKeys
-            client={draft}
             initial={prompt.provider}
             connections={connections}
             onChange={(value) => {
@@ -430,10 +426,7 @@ export function Models({
             <h2 tabIndex={-1} id="modal-title">
               Répartition proposée
             </h2>
-            <p>
-              Pour le profil <strong>« {draft.name} »</strong>, seules les tâches désactivées seront
-              modifiées.
-            </p>
+            <p>Seules les tâches désactivées seront modifiées.</p>
             <dl>
               {empty.map((id) => {
                 const route = suggestion(id);
@@ -449,9 +442,9 @@ export function Models({
               })}
             </dl>
             <p>
-              Appliquer cette proposition autorise les API externes pour ce client. Les appels peuvent
-              être facturés. Vous pourrez modifier ou annuler les choix avant d’enregistrer. Aucun appel
-              n’est lancé ici.
+              Appliquer cette proposition autorise les API externes pour tous les ateliers. Les appels
+              peuvent être facturés. Vous pourrez modifier ou annuler les choix avant d’enregistrer.
+              Aucun appel n’est lancé ici.
             </p>
             <div className="prompt-actions">
               <button onClick={close}>Annuler</button>
@@ -465,8 +458,8 @@ export function Models({
           <>
             <h2 id="modal-title">Autoriser les API externes ?</h2>
             <p>
-              Pour <strong>{draft.name}</strong>, seules les tâches réglées sur « API externe » pourront
-              envoyer des données à un fournisseur. Les autres resteront inchangées.
+              Pour tous les ateliers, seules les tâches réglées sur « API externe » pourront envoyer des
+              données à un fournisseur. Les autres resteront inchangées.
             </p>
             <p>Les appels peuvent être facturés. Aucun envoi ne se fait à cette étape.</p>
             <div className="prompt-actions">

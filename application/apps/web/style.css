@@ -131,7 +131,6 @@ label {
 }
 .top .shell,
 .brand,
-.client,
 .actions,
 .line,
 .intro,
@@ -157,24 +156,6 @@ nav,
 .brand b {
   font: 400 18px/1 "Anton";
   letter-spacing: 0.01em;
-}
-.client {
-  border-left: 1px solid var(--line);
-  padding-left: 28px;
-  gap: 10px;
-  min-width: 0;
-}
-.client label {
-  margin: 0;
-  color: var(--muted);
-}
-.client .select {
-  max-width: 260px;
-  min-width: 120px;
-}
-.client select {
-  font-weight: 680;
-  min-height: 40px;
 }
 .select {
   position: relative;
@@ -527,18 +508,9 @@ dialog .primary {
   .group:last-child {
     grid-column: 1/-1;
   }
-  .group:nth-child(2) h2 {
-    height: 36px;
-    display: flex;
-    align-items: center;
-  }
   .top .shell {
     gap: 18px;
   }
-  .client {
-    padding-left: 18px;
-  }
-  .client label,
   .cancel span {
     display: none;
   }
@@ -565,12 +537,9 @@ dialog .primary {
     height: 32px;
   }
   .intro {
-    flex-direction: column;
-    gap: 8px;
-    padding-top: 20px;
+    min-height: 76px;
   }
   .intro h1 {
-    align-self: flex-start;
     font-size: 26px;
   }
   nav {
@@ -594,27 +563,6 @@ dialog .primary {
   .group:first-child {
     padding: 20px 0;
   }
-  .group:nth-child(2) h2 {
-    height: auto;
-  }
-  .client {
-    gap: 6px;
-    padding: 0;
-    border: none;
-    flex: 1;
-  }
-  .client .select {
-    min-width: 0;
-    flex: 1;
-  }
-  .client select {
-    padding-left: 9px;
-    padding-right: 25px;
-    font-size: 14px;
-  }
-  .client .select svg {
-    right: 7px;
-  }
   .actions .primary {
     padding: 0 12px;
     font-size: 14px;
@@ -629,9 +577,6 @@ dialog .primary {
 @media (max-width: 520px) {
   .brand b {
     display: none;
-  }
-  .client .square {
-    width: 35px;
   }
   .top .shell {
     gap: 8px;
@@ -682,5 +627,244 @@ dialog .primary {
   *::after {
     animation: none !important;
     transition: none !important;
+  }
+}
+
+/* Navigation and the charter library */
+.top {
+  position: sticky;
+  top: 0;
+  z-index: 5;
+}
+.top nav {
+  align-self: stretch;
+  margin-left: clamp(0px, 3vw, 60px);
+}
+.nav-brief {
+  display: none;
+}
+.intro {
+  align-items: center;
+}
+.charter-tools,
+.new-charter {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+}
+.charter-tools .select {
+  width: clamp(180px, 20vw, 340px);
+}
+.charter-tools select {
+  font-weight: 680;
+}
+.charter-tools .square,
+.workshop-charter .square {
+  width: 44px;
+  min-height: 44px;
+}
+.new-charter {
+  background: var(--faint);
+  border-radius: 9px;
+  padding: 0 16px;
+  min-height: 44px;
+  color: var(--plum);
+}
+.new-charter:not(:disabled):hover {
+  background: #f0e2f5;
+}
+.new-charter:disabled {
+  opacity: 0.5;
+}
+.workshop-charter {
+  margin-top: 22px;
+}
+.workshop-charter label {
+  font-weight: 650;
+  margin-top: 0;
+}
+.workshop-charter .select {
+  flex: 1;
+}
+.workshop-charter select {
+  font-size: 15px;
+}
+.recent-list a > div > span {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.workshop-home .caption,
+dialog p {
+  overflow-wrap: anywhere;
+}
+.editor .group {
+  padding-block: 20px;
+}
+.editor .group:first-child {
+  padding-top: 0;
+}
+.editor-note,
+.auto-label {
+  font-size: 13px;
+  color: var(--muted);
+  line-height: 1.45;
+}
+.editor-note {
+  margin-top: 9px;
+}
+.auto-label {
+  font-weight: 620;
+}
+.paint-row {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+.paint-row button {
+  min-height: 44px;
+  border-radius: 9px;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+  font-weight: 720;
+  box-shadow: inset 0 0 0 1px #23002b14;
+}
+.paint-row button:hover {
+  outline: 2px solid #a254c3;
+  outline-offset: 1px;
+}
+.paint-row button[aria-pressed="true"] {
+  outline: 2px solid var(--plum);
+  outline-offset: 2px;
+}
+.paint-row button:focus-visible {
+  outline: 3px solid #9a4bb8;
+  outline-offset: 3px;
+}
+.group-edit .color-field {
+  width: 50%;
+}
+@media (min-width: 901px) {
+  .layout {
+    grid-template-columns: clamp(338px, 28vw, 403px) minmax(0, 1fr);
+  }
+  .layout .preview:not(.wide) {
+    position: sticky;
+    top: 108px;
+    align-self: start;
+  }
+}
+@media (max-width: 1060px) {
+  .top nav {
+    gap: 20px;
+    margin-left: 0;
+  }
+  .top .shell {
+    gap: 18px;
+  }
+  .actions {
+    gap: 10px;
+  }
+  .nav-full {
+    display: none;
+  }
+  .nav-brief {
+    display: inline;
+  }
+  .layout {
+    gap: 26px;
+  }
+}
+@media (max-width: 900px) {
+  .editor .group:nth-child(n) {
+    grid-column: auto;
+  }
+  .paint-row {
+    gap: 6px;
+  }
+  .intro:has(.charter-tools) {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding-block: 19px;
+  }
+  .intro:has(.charter-tools) h1 {
+    align-self: flex-start;
+  }
+  .charter-tools .select {
+    width: auto;
+    flex: 1;
+  }
+}
+@media (max-width: 720px) {
+  .top .shell {
+    flex-wrap: wrap;
+    column-gap: 8px;
+    row-gap: 0;
+    padding-top: 10px;
+  }
+  .top nav {
+    order: 3;
+    flex: 1 0 100%;
+    justify-content: space-between;
+    margin-top: 3px;
+    gap: 8px;
+  }
+  .top nav button {
+    min-height: 44px;
+  }
+  .top nav button:first-child {
+    justify-content: flex-start;
+  }
+  .brand b {
+    display: block;
+  }
+  .actions .cancel {
+    width: 44px;
+  }
+  .actions:has(.cancel) .primary span {
+    position: static;
+    width: auto;
+    height: auto;
+    clip-path: none;
+  }
+  .actions:has(.cancel) .primary svg {
+    display: none;
+  }
+  .editor .group:nth-child(n) {
+    padding-block: 17px;
+  }
+  .paint-row {
+    gap: 9px;
+  }
+  .charter-tools {
+    gap: 6px;
+  }
+  .new-charter {
+    padding: 0 12px;
+    font-size: 14px;
+    gap: 6px;
+  }
+  .charter-tools select {
+    font-size: 14px;
+  }
+  .top:has(+ main .preview.wide) {
+    z-index: 0;
+  }
+  #hex-swatch {
+    scroll-margin: 150px;
+  }
+}
+@media (max-width: 390px) {
+  .new-charter span {
+    display: none;
+  }
+  .new-charter {
+    width: 44px;
+  }
+  .paint-row {
+    gap: 6px;
   }
 }

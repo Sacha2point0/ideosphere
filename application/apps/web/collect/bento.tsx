@@ -21,64 +21,33 @@ import {
   type BoardAction,
 } from "../../../packages/contracts/groups";
 import type { Pop } from "../../../packages/contracts/collect";
-import { contrast, original, type Theme } from "../../../packages/contracts";
+import { original, type Theme } from "../../../packages/contracts";
+import { groupColors, groupPaint, sameBase, standardPaints } from "../../../packages/contracts/palette";
 import { Dialog } from "./shared";
 import type { Bento, Tile } from "./bento-layout";
 import { placeSelection } from "./gestures";
 import "./bento.css";
 
-// Bright flat colours on plum. The cobalt tile uses a light foreground.
-const paints = [
-  ["#50E0A7"],
-  ["#FFA34D"],
-  ["#AF8AFF"],
-  ["#3754CD", "#FFF9F2"],
-  ["#FFDB50"],
-  ["#FF7297"],
-  ["#56CEFC"],
-  ["#F48CE5"],
-  ["#FF805E"],
-  ["#42D8D5"],
-  ["#8FA8FF"],
-] as const;
-export function clientPaints(theme: Theme): CSSProperties {
-  if (
-    (["ink", "background", "words", "highlight"] as const).every(
-      (k) => theme[k].toUpperCase() === original[k],
-    )
-  )
-    return {};
-  const colors = [theme.highlight, theme.words, theme.ink];
-  const vars: Record<string, string> = {
-    "--bento-text": theme.background,
-    "--bento-selected": theme.ink,
-  };
-  paints.forEach((_, i) => {
-    const a = colors[i % 3]!,
-      b = colors[(i + 1) % 3]!,
-      t = Math.floor(i / 3) * 0.21;
-    const mixed =
-      "#" +
-      [1, 3, 5]
-        .map((k) =>
-          Math.round(parseInt(a.slice(k, k + 2), 16) * (1 - t) + parseInt(b.slice(k, k + 2), 16) * t)
-            .toString(16)
-            .padStart(2, "0"),
-        )
-        .join("");
-    vars["--bento-" + i] = contrast(mixed, theme.background) >= 4.5 ? mixed : a;
+export function groupPaints(theme: Theme): CSSProperties {
+  if (!theme.groups && sameBase(theme)) return {};
+  const vars: Record<string, string> = {};
+  groupColors(theme).forEach((fill, i) => {
+    const { ink, selected } = groupPaint(theme, fill);
+    vars["--bento-" + i] = fill;
+    vars["--bento-text-" + i] = ink;
+    vars["--bento-selected-" + i] = selected;
   });
   return vars as CSSProperties;
 }
+const defaultPaints = standardPaints.map((fill) => groupPaint(original, fill));
 export function tileColor(number: number, capsule = false) {
-  const index = (number - 1) % paints.length;
-  const [paint, ink = "#2B1533"] = paints[index]!;
-  const fill = capsule ? "color-mix(in srgb, " + paint + " 60%, #FFF8EE)" : paint;
+  const i = (number - 1) % defaultPaints.length;
+  const { fill, ink, selected } = defaultPaints[i]!;
+  const fallback = capsule ? "color-mix(in srgb, " + fill + " 60%, #FFF8EE)" : fill;
   return {
-    "--tile-fill": "var(--bento-" + index + ", " + fill + ")",
-    "--tile-ink": "var(--bento-text," + (capsule ? "#2B1533" : ink) + ")",
-    "--tile-selected":
-      "var(--bento-selected," + (!capsule && ink === "#FFF9F2" ? "#2B1533" : "#FFF9F2") + ")",
+    "--tile-fill": "var(--bento-" + i + ", " + fallback + ")",
+    "--tile-ink": "var(--bento-text-" + i + ", " + (capsule ? "#2B1533" : ink) + ")",
+    "--tile-selected": "var(--bento-selected-" + i + ", " + (capsule ? "#FFF9F2" : selected) + ")",
   } as CSSProperties;
 }
 function MiniGraph({ group }: { group: Group }) {

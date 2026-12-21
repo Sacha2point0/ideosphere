@@ -2,7 +2,7 @@ import { BadGatewayException, BadRequestException, ConflictException } from "@ne
 import { z } from "zod";
 import { structured } from "./structured";
 import { AIRouter } from "../../packages/ai";
-import { providers, type Profile } from "../../packages/contracts";
+import { providers, type ModelSettings } from "../../packages/contracts";
 import {
   symbols,
   type Content,
@@ -57,7 +57,7 @@ export async function makeTheme(
   data: SessionData,
   request: ThemeRequest,
   ai: AIRouter,
-  profile: Profile | undefined,
+  models: ModelSettings | undefined,
   recheck: () => Promise<void>,
 ): Promise<ThemeVersion> {
   const { pops, previous } = themeBasis(data, request);
@@ -73,10 +73,10 @@ export async function makeTheme(
     content = request.content;
     illustrationModel = previous!.illustrationModel;
   } else {
-    if (!profile || profile.revision !== request.profileRevision)
-      throw new ConflictException("Le profil a changé. Rouvrez la synthèse.");
-    const route = profile.ai.routes.summarize_group;
-    const art = profile.ai.routes.choose_illustration;
+    if (!models || models.revision !== request.modelRevision)
+      throw new ConflictException("Les réglages IA ont changé. Rouvrez la synthèse.");
+    const route = models.ai.routes.summarize_group;
+    const art = models.ai.routes.choose_illustration;
     if (!route || !art)
       throw new BadRequestException("Choisissez les deux modèles de synthèse et d’illustration.");
     if ((!providers[route.provider].local || !providers[art.provider].local) && !request.confirmRemote)
@@ -103,7 +103,7 @@ export async function makeTheme(
     };
     const result = await structured(
       ai,
-      profile,
+      models,
       "summarize_group",
       instructions,
       dataForModel,
@@ -117,7 +117,7 @@ export async function makeTheme(
     await recheck();
     const artwork = await structured(
       ai,
-      profile,
+      models,
       "choose_illustration",
       artInstructions,
       { title: result.title, prose: result.prose },

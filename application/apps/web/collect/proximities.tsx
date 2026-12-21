@@ -8,7 +8,7 @@ import {
   RefreshCw,
   SquareSplitHorizontal,
 } from "lucide-react";
-import { providers, type Bootstrap, type Route } from "../../../packages/contracts";
+import { providers, type ModelSettings, type Route } from "../../../packages/contracts";
 import type { HostSession, Pop } from "../../../packages/contracts/collect";
 import type { Proximity } from "../../../packages/contracts/proximity";
 import { api } from "../api";
@@ -24,7 +24,7 @@ type View = Proximity & {
   method: string;
   context: number;
 };
-type Choice = { route: Route; revision: number; profileRevision: number; count: number };
+type Choice = { route: Route; revision: number; modelRevision: number; count: number };
 
 // A change detector only. The local view does not retain the title or question.
 function contextId(text: string) {
@@ -91,10 +91,10 @@ export function useProximities(
     if (!Object.values(graph.neighbors).some((row) => row.length))
       report("Aucune proximité nette. Vous pouvez sélectionner deux idées pour les comparer.");
   }
-  async function calculate({ revision, profileRevision, route }: Choice, confirmRemote: boolean) {
+  async function calculate({ revision, modelRevision, route }: Choice, confirmRemote: boolean) {
     const graph = await api<Proximity>("workshops/" + id + "/proximity", "POST", {
       revision,
-      profileRevision,
+      modelRevision,
       confirmRemote,
     });
     save(graph, route.model);
@@ -104,14 +104,13 @@ export function useProximities(
     report("");
     busy(true);
     try {
-      const { profiles } = await api<Bootstrap>("settings");
-      const profile = profiles.find((p) => p.id === session.profileId);
-      const route = profile?.ai.routes.embed_pops;
-      if (!profile || !route)
+      const models = await api<ModelSettings>("models");
+      const route = models?.ai.routes.embed_pops;
+      if (!models || !route)
         throw new Error("Choisissez un modèle pour rapprocher les idées dans les réglages IA.");
       const next = {
         route,
-        profileRevision: profile.revision,
+        modelRevision: models.revision,
         revision: session.revision,
         count: active.length,
       };

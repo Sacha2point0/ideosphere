@@ -75,12 +75,12 @@ test(
       assert.equal(response.status, expected, JSON.stringify(data).slice(0, 200));
       return data;
     };
-    const profileId = (await call("settings")).profiles[0].id;
+    const charterId = (await call("settings")).charters[0].id;
     const make = async () =>
       "workshops/" +
       (
         await call("workshops", {
-          profileId,
+          charterId,
           title: "Atelier exemple",
           question: "Des idées ?",
           minutes: 3,
@@ -127,7 +127,7 @@ test(
     await call(join + "/ideas", { ...message, author: "Usurpé" }, 400);
     const publicData = await call(join);
     assert.equal(publicData.pops, undefined);
-    assert.equal(publicData.profileId, undefined);
+    assert.equal(publicData.charterId, undefined);
     const current = await published(() => call(path), 2);
     assert.equal(current.pops.length, 2);
     assert.equal(current.pops[0].source, message.text);
@@ -203,9 +203,9 @@ test(
       if (status !== 403) return response.json();
     }
     const base = await start();
-    const { id: profileId, ...profile } = (await call(base, "settings")).profiles[0];
+    const { id: charterId, ...charter } = (await call(base, "settings")).charters[0];
     const { id } = await call(base, "workshops", {
-      profileId,
+      charterId,
       open: false,
       title: "Atelier test",
       question: "",
@@ -217,8 +217,8 @@ test(
     await call(base, path + "/share", { enabled: true }, 409);
     await call(
       base,
-      "clients/" + profileId,
-      { ...profile, theme: { ...profile.theme, heading: "fraunces" } },
+      "charters/" + charterId,
+      { ...charter, theme: { ...charter.theme, heading: "fraunces" } },
       200,
       "PUT",
     );
@@ -227,17 +227,30 @@ test(
     const guest = new URL(url).origin;
     const session = "participate/" + before.code;
     const publicView = await call(guest, session);
-    assert.deepEqual(publicView.theme, profile.theme);
+    assert.deepEqual(publicView.theme, charter.theme);
     assert.equal(publicView.question, "");
     assert.equal(publicView.minutes, 0);
-    for (const key of ["pops", "code", "participants", "ai", "sharing", "otherShare", "profileId"])
+    for (const key of [
+      "pops",
+      "code",
+      "participants",
+      "ai",
+      "sharing",
+      "otherShare",
+      "charterId",
+      "charterName",
+      "client",
+    ])
       assert.equal(key in publicView, false);
     for (const forbidden of [
       "settings",
       "workshops",
       path,
       "participate/autre",
-      "clients/" + profileId + "/connections",
+      "models/connections",
+      "models",
+      "charters",
+      "charters/" + charterId,
     ]) {
       await call(guest, forbidden, undefined, 403);
     }
@@ -251,7 +264,7 @@ test(
       "Transférer le Wi-Fi invalide l’ancien lien et les confirmations périmées",
       async (t) => {
         const next = await call(base, "workshops", {
-          profileId,
+          charterId,
           open: true,
           title: "Deuxième atelier",
           question: "",

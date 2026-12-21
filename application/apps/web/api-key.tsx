@@ -5,19 +5,16 @@ import {
   remoteProviderSchema,
   primaryProviders,
   type Connections,
-  type Profile,
   type RemoteProvider,
 } from "../../packages/contracts";
 import { api } from "./api";
 
 export function ApiKeys({
-  client,
   initial,
   connections,
   onChange,
   close,
 }: {
-  client: Profile;
   initial: RemoteProvider;
   connections: Connections;
   onChange: (next: Connections) => void;
@@ -40,7 +37,7 @@ export function ApiKeys({
     setPending(true);
     setError("");
     try {
-      const result = await api<Connections>("clients/" + client.id + "/connections", "PUT", {
+      const result = await api<Connections>("models/connections", "PUT", {
         provider: id,
         key,
       });
@@ -68,8 +65,8 @@ export function ApiKeys({
         </button>
       </div>
       <p>
-        Chaque clé temporaire est réservée à <strong>{client.name}</strong>. Elle sert à toutes les
-        tâches confiées à ce fournisseur.
+        Une clé temporaire s’applique à tous les ateliers pour le fournisseur choisi. Elle disparaît au
+        redémarrage du serveur.
       </p>
       <label htmlFor="key-provider">Fournisseur</label>
       <select

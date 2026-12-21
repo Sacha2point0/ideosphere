@@ -4,12 +4,14 @@ import {
   ArrowUpRight,
   Check,
   Maximize,
+  LayoutGrid,
   Minimize,
   Monitor,
   Quote,
   RotateCw,
   Smartphone,
 } from "lucide-react";
+import { groupColors, groupPaint, tones } from "../../packages/contracts/palette";
 import { type Theme } from "../../packages/contracts";
 
 export function Atom() {
@@ -63,7 +65,7 @@ export function variables(theme: Theme): CSSProperties {
   } as CSSProperties;
 }
 
-// Measure after fonts load. Changing a client font must never clip or merge a keyword.
+// Measure after fonts load. Changing a font must never clip or merge a keyword.
 function Cloud({
   theme,
   active,
@@ -74,6 +76,7 @@ function Cloud({
   pick: (index: number) => void;
 }) {
   const box = useRef<HTMLDivElement>(null);
+  const shades = tones(theme);
   useLayoutEffect(() => {
     const node = box.current!;
     let alive = true;
@@ -107,6 +110,7 @@ function Cloud({
           {samples.slice(start, start + 4).map(([keyword], i) => (
             <button
               key={keyword}
+              style={{ "--shade": shades[(start + i) % shades.length] } as CSSProperties}
               aria-pressed={active === start + i}
               onClick={() => pick(start + i)}
               onFocus={() => pick(start + i)}
@@ -217,8 +221,85 @@ function Participant({ name }: { name: string }) {
     </div>
   );
 }
-export function Preview({ theme, name }: { theme: Theme; name: string }) {
-  const [phone, setPhone] = useState(false);
+export type View = "groups" | "cloud" | "phone";
+const bentoSamples = [
+  ["Écoute", "Dialogue", "Partage"],
+  ["Tempo", "Pauses"],
+  ["Entraide", "Soutien", "Lien"],
+  ["Rituels", "Réunions"],
+  ["Clarté", "Sens", "Décision"],
+  ["Élan", "Joie"],
+  ["Audace", "Essais", "Créativité"],
+  ["Énergie", "Repos"],
+  ["Autonomie", "Choix"],
+  ["Coopération", "Équipe"],
+  ["Confiance", "Respect"],
+];
+function GroupPreview({
+  theme,
+  name,
+  index,
+  pick,
+}: {
+  theme: Theme;
+  name: string;
+  index: number;
+  pick: (i: number) => void;
+}) {
+  return (
+    <div className="projection bento-preview">
+      <div className="board-head">
+        <div className="board-name">
+          <Atom />
+          <b>{name}</b>
+        </div>
+        <span>11 groupes · 26 pops</span>
+      </div>
+      <div className="sample-tiles" data-condensed={theme.heading === "anton"}>
+        {groupColors(theme).map((fill, i) => {
+          const { ink } = groupPaint(theme, fill);
+          const words = bentoSamples[i]!;
+          return (
+            <button
+              key={i}
+              style={{ background: fill, color: ink, gridArea: String.fromCharCode(97 + i) }}
+              onClick={() => pick(i)}
+              aria-pressed={i === index}
+              aria-label={"Modifier la couleur du groupe " + (i + 1)}
+            >
+              <span>
+                <b>{String(i + 1).padStart(2, "0")}</b>
+                <small>{words.length} pops</small>
+              </span>
+              <strong>
+                {words.map((w) => (
+                  <span key={w}>{w}</span>
+                ))}
+              </strong>
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+export function Preview({
+  theme,
+  name,
+  view,
+  show,
+  index,
+  pick,
+}: {
+  theme: Theme;
+  name: string;
+  view: View;
+  show: (v: View) => void;
+  index: number;
+  pick: (i: number) => void;
+}) {
+  const phone = view === "phone";
+
   const [wide, setWide] = useState(false);
   const section = useRef<HTMLElement>(null);
   useLayoutEffect(() => {
@@ -258,10 +339,17 @@ export function Preview({ theme, name }: { theme: Theme; name: string }) {
       <div className="preview-tools">
         <h2>Aperçu</h2>
         <div className="view-switch">
-          <button aria-pressed={!phone} onClick={() => setPhone(false)} aria-label="Projection">
-            <Monitor /> <span>Projection</span>
+          <button
+            aria-pressed={view === "cloud"}
+            onClick={() => show("cloud")}
+            aria-label="Nuage de mots"
+          >
+            <Monitor /> <span>Nuage</span>
           </button>
-          <button aria-pressed={phone} onClick={() => setPhone(true)} aria-label="Mobile">
+          <button aria-pressed={view === "groups"} onClick={() => show("groups")} aria-label="Groupes">
+            <LayoutGrid /> <span>Groupes</span>
+          </button>
+          <button aria-pressed={phone} onClick={() => show("phone")} aria-label="Mobile">
             <Smartphone /> <span>Mobile</span>
           </button>
         </div>
@@ -274,12 +362,29 @@ export function Preview({ theme, name }: { theme: Theme; name: string }) {
         </button>
       </div>
       <div className={"stage" + (phone ? " phone" : "")} style={variables(theme)}>
-        {phone ? <Participant name={name} /> : <Projection theme={theme} name={name} />}
+        {phone ? (
+          <Participant name={name} />
+        ) : view === "cloud" ? (
+          <Projection theme={theme} name={name} />
+        ) : (
+          <GroupPreview
+            theme={theme}
+            name={name}
+            index={index}
+            pick={(i) => {
+              pick(i);
+              if (wide) setWide(false);
+              requestAnimationFrame(() => document.getElementById("hex-swatch")?.focus());
+            }}
+          />
+        )}
       </div>
       <p className="caption">
         {phone
           ? "Simulation sur mobile. Aucun pop n’est envoyé."
-          : "Survolez ou touchez un mot pour lire le pop. Les exemples sont fictifs."}
+          : view === "groups"
+            ? "Choisissez un groupe dans l’aperçu pour modifier sa couleur."
+            : "Survolez ou touchez un mot pour lire le pop. Les exemples sont fictifs."}
       </p>
     </section>
   );

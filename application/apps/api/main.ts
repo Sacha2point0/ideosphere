@@ -19,10 +19,11 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import {
   keyChangeSchema,
-  nameSchema,
+  charterSchema,
+  modelSettingsSchema,
   taskSchema,
   tasks,
-  updateSchema,
+  updateCharterSchema,
   providers,
 } from "../../packages/contracts";
 import { AIRouter, ModelError } from "../../packages/ai";
@@ -37,7 +38,9 @@ function read<T>(schema: z.ZodType<T>, body: unknown): T {
   return result.data;
 }
 function conflict(): never {
-  throw new ConflictException("Ce profil a changé. Rechargez la page pour voir la dernière version.");
+  throw new ConflictException(
+    "Les réglages IA ont changé. Rechargez la page pour voir la dernière version.",
+  );
 }
 const probeSchema = z.strictObject({
   task: taskSchema,
@@ -53,7 +56,7 @@ const messages = {
 };
 
 @Controller("api")
-class ProfilesController {
+class SettingsController {
   constructor(
     private store: Store,
     private ai: AIRouter,
@@ -62,55 +65,70 @@ class ProfilesController {
     return { ok: true };
   }
   @Get("settings") async list() {
-    return { profiles: await this.store.list(), configured: this.ai.catalog() };
+    return {
+      charters: await this.store.list(),
+      models: await this.store.getModels(),
+      configured: this.ai.catalog(),
+    };
   }
-  @Post("clients") create(@Body() body: unknown) {
-    return this.store.create(read(z.strictObject({ name: nameSchema }), body).name);
+  @Get("charters") charters() {
+    return this.store.list();
   }
-  @Put("clients/:id") async save(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const { revision, ...settings } = read(updateSchema, body);
-    return (await this.store.save(id, revision, settings)) ?? conflict();
+  @Post("charters") async create(@Body() body: unknown) {
+    const value = await this.store.create(read(charterSchema, body));
+    if (!value) throw new ConflictException("Une charte porte déjà ce nom.");
+    return value;
   }
-  @Get("clients/:id/connections")
-  async connections(@Param("id", ParseUUIDPipe) id: string) {
-    if (!(await this.store.get(id))) return conflict();
-    return this.ai.connections(id);
+  @Put("charters/:id") async save(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { revision, ...settings } = read(updateCharterSchema, body);
+    const value = await this.store.save(id, revision, settings);
+    if (!value)
+      throw new ConflictException(
+        "Nom déjà utilisé ou charte modifiée dans un autre onglet. Vérifiez le nom ou rechargez la page.",
+      );
+    return value;
   }
-
-  @Put("clients/:id/connections")
-  async configure(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+  @Get("models") models() {
+    return this.store.getModels();
+  }
+  @Put("models") async saveModels(@Body() body: unknown) {
+    return (await this.store.saveModels(read(modelSettingsSchema, body))) ?? conflict();
+  }
+  @Get("models/connections") connections() {
+    return this.ai.connections();
+  }
+  @Put("models/connections")
+  configure(@Body() body: unknown) {
     const result = keyChangeSchema.safeParse(body);
     if (!result.success) throw new BadRequestException("Vérifiez la clé et le fournisseur.");
-    if (!(await this.store.get(id))) return conflict();
     const { provider, key } = result.data;
-    const state = this.ai.connections(id)[provider];
+    const state = this.ai.connections()[provider];
     if (state === "server") throw new BadRequestException("La clé est déjà gérée par le serveur.");
     if (state === "noEndpoint")
       throw new BadRequestException("Configurez d’abord l’adresse de cette API sur le serveur.");
-    return this.ai.setTemporaryKey(id, provider, key);
+    return this.ai.setTemporaryKey(provider, key);
   }
 
-  @Post("clients/:id/probe") async probe(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+  @Post("models/probe") async probe(@Body() body: unknown) {
     const { task, revision, confirmRemote } = read(probeSchema, body);
-    const profile = await this.store.get(id);
-    if (!profile || profile.revision !== revision) return conflict();
-    const route = profile.ai.routes[task];
+    const models = await this.store.getModels();
+    if (models.revision !== revision) return conflict();
+    const route = models.ai.routes[task];
     if (!route) throw new BadRequestException("Cette tâche est désactivée.");
     if (!providers[route.provider].local && !confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
     const text = "Le jardin est ouvert le mercredi.";
     try {
       if (task === "transcribe") {
-        await this.ai.checkAudioModel(profile.ai, profile.id);
+        await this.ai.checkAudioModel(models.ai);
         return { ok: true, check: "access" };
       }
       await this.ai.run(
-        profile.ai,
+        models.ai,
         task,
         tasks[task].kind === "embedding"
           ? { kind: "embedding", texts: [text] }
           : { kind: "chat", instructions: "Réponds uniquement par le nom du jour cité.", text },
-        profile.id,
       );
       return { ok: true };
     } catch (error) {
@@ -121,7 +139,7 @@ class ProfilesController {
 }
 
 @Module({
-  controllers: [ProfilesController, CollectController],
+  controllers: [SettingsController, CollectController],
   providers: [
     LiveHub,
     { provide: Store, useFactory: () => Store.connect() },

@@ -48,9 +48,9 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
   }
   const store = app.get(Store),
     ai = app.get(AIRouter);
-  const [initial] = await store.list();
+  const initial = await store.getModels();
   const { id } = await call("workshops", {
-    profileId: initial.id,
+    charterId: (await store.list())[0].id,
     title: "Les pauses",
     question: "Comment accueillir les cyclistes ?",
     open: true,
@@ -84,13 +84,13 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
   };
   let during = async () => {};
   let selectedSymbol = 7;
-  ai.run = async (settings, task, input, profileId) => {
-    calls.push({ task, input, profileId });
+  ai.run = async (settings, task, input) => {
+    calls.push({ task, input });
     if (task === "choose_illustration") return JSON.stringify({ numero: selectedSymbol });
     await during();
     return JSON.stringify(result);
   };
-  const model = { ...request, method: "model", profileRevision: initial.revision, confirmRemote: false };
+  const model = { ...request, method: "model", modelRevision: initial.revision, confirmRemote: false };
   let first, second, third;
   await t.test("Une création requiert deux appels IA et exclut le brouillon", async () => {
     assert.deepEqual(start.themes, {});
@@ -124,22 +124,14 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
       const options = structuredClone(initial.ai);
       options.localOnly = false;
       options.routes.choose_illustration = { provider: "anthropic", model: "simulated" };
-      const artOnly = await store.save(initial.id, initial.revision, {
-        name: initial.name,
-        theme: initial.theme,
-        ai: options,
-      });
-      await call(endpoint, { ...model, profileRevision: artOnly.revision }, 400);
+      const artOnly = await store.saveModels({ revision: initial.revision, ai: options });
+      await call(endpoint, { ...model, modelRevision: artOnly.revision }, 400);
       assert.equal(calls.length, 0);
       options.routes.choose_illustration = initial.ai.routes.choose_illustration;
       options.routes.summarize_group = { provider: "anthropic", model: "simulated" };
-      const profile = await store.save(initial.id, artOnly.revision, {
-        name: initial.name,
-        theme: initial.theme,
-        ai: options,
-      });
+      const models = await store.saveModels({ revision: artOnly.revision, ai: options });
       await call(endpoint, model, 409);
-      model.profileRevision = profile.revision;
+      model.modelRevision = models.revision;
       await call(endpoint, model, 400);
       model.confirmRemote = true;
       await call(endpoint, { ...model, provider: "local" }, 400);
@@ -147,7 +139,6 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
       second = await call(endpoint, model);
       assert.equal(calls.length, 2);
       assert.equal(calls[0].task, "summarize_group");
-      assert.equal(calls[0].profileId, initial.id);
       assert.deepEqual(JSON.parse(calls[0].input.text), {
         title: start.title,
         question: start.question,

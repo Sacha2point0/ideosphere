@@ -35,16 +35,15 @@ import { membership } from "../../packages/contracts/groups";
 import { themeRequest } from "../../packages/contracts/themes";
 import { makeTheme, themeBasis } from "./themes";
 
-type Row = { id: string; code: string; profile_id: string; revision: number; data: SessionData };
+type Row = { id: string; code: string; charter_id: string; revision: number; data: SessionData };
 function check<T>(schema: z.ZodType<T>, body: unknown) {
   const result = schema.safeParse(body);
   if (!result.success) throw new BadRequestException("Vérifiez les champs et la longueur du texte.");
   return result.data;
 }
 function participantView(row: Row): PublicSession {
-  const { client, theme, title, question, minutes, timer, status } = row.data;
+  const { theme, title, question, minutes, timer, status } = row.data;
   return {
-    client,
     theme,
     title,
     question,
@@ -113,9 +112,9 @@ export class CollectController {
   }
   private async processKeywords(
     id: string,
-    approved?: { ids: string[]; profileRevision: number; confirmRemote: boolean },
+    approved?: { ids: string[]; modelRevision: number; confirmRemote: boolean },
   ) {
-    const { data, profile_id } = await this.find(id);
+    const { data } = await this.find(id);
     const batch = (data.inbox ?? [])
       .filter((p) => (approved ? !!p.issue && approved.ids.includes(p.id) : !p.issue))
       .slice(0, 8);
@@ -124,24 +123,24 @@ export class CollectController {
         throw new ConflictException("Ces idées ont déjà été traitées. Actualisez la collecte.");
       return;
     }
-    const profile = await this.store.get(profile_id);
-    const route = profile?.ai.routes.suggest_keyword;
+    const models = await this.store.getModels();
+    const route = models?.ai.routes.suggest_keyword;
     const external = !!route && !providers[route.provider].local;
     if (
       approved &&
-      (approved.ids.length !== batch.length || approved.profileRevision !== profile?.revision)
+      (approved.ids.length !== batch.length || approved.modelRevision !== models?.revision)
     )
-      throw new ConflictException("La collecte ou le profil a changé. Réessayez.");
+      throw new ConflictException("La collecte ou les réglages IA ont changé. Réessayez.");
     if (approved && external && !approved.confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
     const ids = new Set(batch.map((p) => p.id));
     let labels: string[] | undefined;
     const needsConsent = external && !approved;
-    if (profile && route && !needsConsent) {
+    if (models && route && !needsConsent) {
       try {
         labels = await extractKeywords(
           this.ai,
-          profile,
+          models,
           batch.map((p) => p.source),
         );
       } catch {
@@ -150,7 +149,7 @@ export class CollectController {
     }
     if (this.closing) return;
     await this.persist(id, false, async (current) => {
-      if (labels && (await this.store.get(current.profile_id))?.revision === profile?.revision) {
+      if (labels && (await this.store.getModels())?.revision === models?.revision) {
         publishKeywords(current.data, new Map(batch.map((idea, i) => [idea.id, labels![i]!])));
       } else {
         labels = undefined;
@@ -169,7 +168,7 @@ export class CollectController {
     const request = check(
       z.strictObject({
         ids: z.array(z.uuid()).min(1).max(8),
-        profileRevision: z.number().int().positive(),
+        modelRevision: z.number().int().positive(),
         confirmRemote: z.boolean(),
       }),
       body,
@@ -192,8 +191,17 @@ export class CollectController {
     const receipt = await this.persist(
       id,
       ["timer", "status", "configure"].includes(cmd.type),
-      (row) => {
+      async (row) => {
         const { data } = row;
+        if (cmd.type === "configure" && cmd.charter) {
+          const charter = await this.store.get(cmd.charter.id);
+          if (!charter || charter.revision !== cmd.charter.revision)
+            throw new ConflictException("La charte a changé. Rouvrez les réglages de l’atelier.");
+          row.charter_id = charter.id;
+          data.charterName = charter.name;
+          data.charterRevision = charter.revision;
+          data.theme = charter.theme;
+        }
         const before = (data.board?.groups ?? []).filter((g) => data.themes?.[g.number]?.length);
         const result = apply(data, cmd, actor);
         if (before.length && (cmd.type === "structure" || cmd.type === "remove")) {
@@ -235,8 +243,8 @@ export class CollectController {
         const receipt = await modify(row);
         if (receipt?.duplicate) return receipt;
         const saved = await this.store.query(
-          "UPDATE collect_sessions SET data=$1, revision=revision+1 WHERE id=$2 AND revision=$3 RETURNING revision",
-          [JSON.stringify(row.data), id, row.revision],
+          "UPDATE collect_sessions SET data=$1, charter_id=$4, revision=revision+1 WHERE id=$2 AND revision=$3 RETURNING revision",
+          [JSON.stringify(row.data), id, row.revision, row.charter_id],
         );
         if (saved.length) {
           this.live.notify(id, row.code, everyone);
@@ -254,7 +262,7 @@ export class CollectController {
   async list(): Promise<SessionItem[]> {
     const sessions = await this.store.query<
       Omit<SessionItem, "shared">
-    >(`SELECT id, profile_id AS "profileId", data->>'title' AS title, data->>'question' AS question,
+    >(`SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName", data->>'title' AS title, data->>'question' AS question,
       data->>'status' AS status, (data->'created') AS created,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
       FROM collect_sessions ORDER BY created_at DESC`);
@@ -264,13 +272,15 @@ export class CollectController {
   @Post("workshops")
   async create(@Body() body: unknown) {
     const fields = check(createSession, body);
-    const profile = await this.store.get(fields.profileId);
-    if (!profile) throw new NotFoundException("Profil client introuvable.");
+    const charter = await this.store.get(fields.charterId);
+    if (!charter) throw new NotFoundException("Charte graphique introuvable.");
+    if (fields.charterRevision && fields.charterRevision !== charter.revision)
+      throw new ConflictException("La charte a changé. Rechargez la page pour voir ses couleurs.");
     const id = randomUUID(),
       code = randomBytes(12).toString("base64url");
     await this.store.query(
-      "INSERT INTO collect_sessions(id,code,profile_id,data) VALUES ($1,$2,$3,$4)",
-      [id, code, profile.id, JSON.stringify(initialSession(profile, fields, fields.open))],
+      "INSERT INTO collect_sessions(id,code,charter_id,data) VALUES ($1,$2,$3,$4)",
+      [id, code, charter.id, JSON.stringify(initialSession(charter, fields, fields.open))],
     );
     return { id };
   }
@@ -302,7 +312,9 @@ export class CollectController {
       themes: row.data.themes ?? {},
       pops,
       id,
-      profileId: row.profile_id,
+      charterId: row.charter_id,
+      charterRevision: row.data.charterRevision,
+      charterName: row.data.charterName,
       code: row.code,
       created: row.data.created,
       participants: count?.n || 0,
@@ -320,7 +332,7 @@ export class CollectController {
     const request = check(
       z.strictObject({
         revision: z.number().int().nonnegative(),
-        profileRevision: z.number().int().positive(),
+        modelRevision: z.number().int().positive(),
         confirmRemote: z.boolean(),
       }),
       body,
@@ -329,13 +341,13 @@ export class CollectController {
     // Check both snapshots again between batches, before sending more text.
     const snapshot = async () => {
       const row = await this.find(id);
-      const profile = await this.store.get(row.profile_id);
-      if (!profile || profile.revision !== request.profileRevision || row.revision !== request.revision)
+      const models = await this.store.getModels();
+      if (!models || models.revision !== request.modelRevision || row.revision !== request.revision)
         throw new ConflictException("L’atelier ou le modèle a changé. Relancez le rapprochement.");
-      return { data: row.data, profile };
+      return { data: row.data, models };
     };
-    const { data, profile } = await snapshot();
-    const route = profile.ai.routes.embed_pops;
+    const { data, models } = await snapshot();
+    const route = models.ai.routes.embed_pops;
     if (!route) throw new BadRequestException("Le modèle de rapprochement est désactivé.");
     if (!providers[route.provider].local && !request.confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
@@ -348,19 +360,14 @@ export class CollectController {
       // Shared prompts artificially raise similarity between unrelated ideas.
       const texts = ideas.slice(start, start + 64).map((p) => p.text);
       try {
-        const batch = await this.ai.run(
-          profile.ai,
-          "embed_pops",
-          { kind: "embedding", texts },
-          profile.id,
-        );
+        const batch = await this.ai.run(models.ai, "embed_pops", { kind: "embedding", texts });
         if (typeof batch === "string" || batch.length !== texts.length) throw new ModelError("invalid");
         vectors.push(...batch);
       } catch (error) {
         if (error instanceof ModelError)
           throw new BadGatewayException(
             error.code === "unconfigured"
-              ? "Vérifiez la connexion du modèle dans les réglages du client."
+              ? "Vérifiez la connexion du modèle dans les réglages IA."
               : "Le modèle n’a pas pu rapprocher ces idées. Vérifiez le modèle et ses accès.",
           );
         throw error;
@@ -384,16 +391,16 @@ export class CollectController {
   async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const request = check(themeRequest, body);
     const row = await this.find(id);
-    const profile = request.method === "model" ? await this.store.get(row.profile_id) : undefined;
+    const models = request.method === "model" ? await this.store.getModels() : undefined;
     // Inference runs outside the write queue. Recheck the relevant snapshot
     // under the lock without ever repeating a model call on a database retry.
-    const result = await makeTheme(row.data, request, this.ai, profile, async () => {
-      if ((await this.store.get(row.profile_id))?.revision !== profile?.revision)
+    const result = await makeTheme(row.data, request, this.ai, models, async () => {
+      if ((await this.store.getModels())?.revision !== models?.revision)
         throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
       themeBasis((await this.find(id)).data, request);
     });
     await this.persist(id, false, async (current) => {
-      if (profile && (await this.store.get(current.profile_id))?.revision !== profile.revision)
+      if (models && (await this.store.getModels())?.revision !== models.revision)
         throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
       themeBasis(current.data, request);
       const themes = (current.data.themes ??= {});

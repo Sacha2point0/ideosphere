@@ -9,7 +9,7 @@ import {
   outdated,
 } from "../../../packages/contracts/themes";
 import { groupName } from "../../../packages/contracts/groups";
-import { providers, type Bootstrap, type Profile } from "../../../packages/contracts";
+import { providers, type ModelSettings } from "../../../packages/contracts";
 import { Dialog, message } from "./shared";
 import { api } from "../api";
 import { emblems } from "./emblems";
@@ -41,7 +41,7 @@ export function Generate({
   const [selected, select] = useState(
     () => new Set(groups.filter((g) => only || !base.themes?.[g.number]?.length).map((g) => g.number)),
   );
-  const [profile, setProfile] = useState<Profile>();
+  const [models, setModels] = useState<ModelSettings>();
   const [error, setError] = useState("");
   const [busy, progress] = useState("");
   const completed = useRef<number[]>([]);
@@ -49,9 +49,9 @@ export function Generate({
   const stop = useRef(false);
   useEffect(() => {
     let active = true;
-    api<Bootstrap>("settings")
-      .then(({ profiles }) => {
-        if (active) setProfile(profiles.find((p) => p.id === base.profileId));
+    api<ModelSettings>("models")
+      .then((value) => {
+        if (active) setModels(value);
       })
       .catch((e) => {
         if (active) setError(message(e));
@@ -61,9 +61,9 @@ export function Generate({
       stop.current = true;
     };
   }, [base]);
-  const route = profile?.ai.routes.summarize_group;
+  const route = models?.ai.routes.summarize_group;
   const provider = route && providers[route.provider];
-  const art = profile?.ai.routes.choose_illustration;
+  const art = models?.ai.routes.choose_illustration;
   const artist = art && providers[art.provider];
   const local = provider?.local && artist?.local;
   const chosen = groups.filter((g) => selected.has(g.number));
@@ -77,7 +77,7 @@ export function Generate({
     else close();
   };
   async function run() {
-    if (busy || !chosen.length || !profile || !route || !art) return;
+    if (busy || !chosen.length || !models || !route || !art) return;
     stop.current = false;
     finish(false);
     setError("");
@@ -95,7 +95,7 @@ export function Generate({
         await save(base, {
           ...common,
           method: "model",
-          profileRevision: profile.revision,
+          modelRevision: models.revision,
           confirmRemote: !local,
         });
         completed.current.push(g.number);
@@ -193,7 +193,7 @@ export function Generate({
                 {local ? "Synthétiser en local" : "Confirmer l’envoi et synthétiser"} · {selected.size}
               </button>
             </>
-          ) : profile ? (
+          ) : models ? (
             <p role="alert">
               Choisissez les modèles de synthèse et d’illustration dans les réglages IA.
             </p>

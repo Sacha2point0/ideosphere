@@ -7,7 +7,7 @@ import {
   type PublicSession,
   type Fields,
 } from "../../packages/contracts/collect";
-import type { Profile } from "../../packages/contracts";
+import type { Charter } from "../../packages/contracts";
 import type { Themes } from "../../packages/contracts/themes";
 import { blankBoard, changeBoard, forgetMember, type StoredBoard } from "./groups";
 
@@ -22,21 +22,22 @@ export type WaitingIdea = Pick<
 > & { issue?: "failed" | "remote" };
 export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   created: number;
-  profileRevision: number;
+  charterRevision: number;
+  charterName: string;
   pops: StoredPop[];
   inbox?: WaitingIdea[];
   board?: StoredBoard;
   themes?: Themes;
 };
 export type Actor = { id: string; name: string };
-export function initialSession(profile: Profile, fields: Fields, open: boolean): SessionData {
+export function initialSession(charter: Charter, fields: Fields, open: boolean): SessionData {
   return {
     title: fields.title,
     question: fields.question,
     minutes: fields.minutes,
-    theme: profile.theme,
-    client: profile.name,
-    profileRevision: profile.revision,
+    theme: charter.theme,
+    charterName: charter.name,
+    charterRevision: charter.revision,
     status: open ? "open" : "ready",
     timer: { remaining: fields.minutes * 60000, until: null },
     created: Date.now(),

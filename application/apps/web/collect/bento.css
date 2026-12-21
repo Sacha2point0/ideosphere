@@ -209,11 +209,11 @@
 }
 .gesture-note.joining {
   background: var(--bento-0, #50e0a7);
-  color: var(--bento-text, #2b1533);
+  color: var(--bento-text-0, #2b1533);
 }
 .gesture-note.exit {
   background: var(--bento-1, #ffa34d);
-  color: var(--bento-text, #2b1533);
+  color: var(--bento-text-1, #2b1533);
 }
 .group-count {
   white-space: nowrap;

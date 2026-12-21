@@ -1,6 +1,9 @@
+import type { Charter } from "../../../packages/contracts";
+import { api } from "../api";
 import { useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   Copy,
+  ChevronDown,
   ExternalLink,
   AudioLines,
   Plus,
@@ -40,14 +43,59 @@ export function Settings({ session, command, close, error }: Base) {
     question: session.question,
     minutes: session.minutes,
   });
+  const [charters, setCharters] = useState<Charter[]>([]);
+  const [charterId, choose] = useState("");
+  const [loadError, issue] = useState(false);
+  useEffect(() => {
+    let active = true;
+    api<Charter[]>("charters")
+      .then((list) => {
+        if (active) setCharters(list);
+      })
+      .catch(() => {
+        if (active) issue(true);
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+  const selected = charters.find((c) => c.id === charterId);
   return (
     <Dialog title="Réglages de l’atelier" close={close}>
       <form
         onSubmit={async (e) => {
           e.preventDefault();
-          if (await command({ type: "configure", ...fields })) close();
+          if (
+            await command({
+              type: "configure",
+              ...fields,
+              ...(selected ? { charter: { id: selected.id, revision: selected.revision } } : {}),
+            })
+          )
+            close();
         }}
       >
+        <div className="workshop-charter">
+          <label htmlFor="change-charter">Charte graphique</label>
+          <div className="select">
+            <select id="change-charter" value={charterId} onChange={(e) => choose(e.target.value)}>
+              <option value="">{session.charterName} · Actuelle</option>
+              {charters
+                .filter((c) => c.id !== session.charterId || c.revision !== session.charterRevision)
+                .map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.id === session.charterId ? " · Dernière version" : ""}
+                  </option>
+                ))}
+            </select>
+            <ChevronDown />
+          </div>
+          {loadError && (
+            <p role="alert">Impossible de charger les autres chartes. Rouvrez les réglages.</p>
+          )}
+          {selected && <p>La nouvelle charte s’appliquera à la projection et aux téléphones.</p>}
+        </div>
         <SetupFields fields={fields} onChange={setFields} />
         {session.minutes !== fields.minutes && (
           <p>Changer la durée réinitialise le minuteur pour tout le monde.</p>

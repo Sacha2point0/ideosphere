@@ -12,7 +12,8 @@ import { Quote } from "lucide-react";
 import { MovingLetters, PopBubble, type Preview } from "./pop-bubble";
 import { positionBubble } from "./bubble-placement";
 import { cloudLayout, measureWords, toneIndex } from "./word-cloud";
-import { contrast, original, type Theme } from "../../../packages/contracts";
+import type { Theme } from "../../../packages/contracts";
+import { tones } from "../../../packages/contracts/palette";
 import type { Pop } from "../../../packages/contracts/collect";
 import type { Proximity } from "../../../packages/contracts/proximity";
 import { arrange, flow } from "./layout";
@@ -41,20 +42,6 @@ type Props = {
   projection?: Proximity & { generation: number };
   inspect: (id?: string) => void;
 };
-
-const lilacs = ["#ebb0ff", "#e796ff", "#f2caff", "#d989f4", "#f8ddff", "#e894ff", "#df92f9"];
-function tones(theme: Theme) {
-  if (
-    theme.words.toUpperCase() === original.words &&
-    theme.background.toUpperCase() === original.background
-  )
-    return lilacs;
-  const toward =
-    contrast("#FFFFFF", theme.background) > contrast("#000000", theme.background) ? "white" : "black";
-  return [16, 3, 33, 0, 49, 6, 10].map(
-    (percent) => "color-mix(in srgb, var(--word), " + toward + " " + percent + "%)",
-  );
-}
 
 export function Constellation({
   options,

@@ -9,7 +9,12 @@ export const sessionFields = z.strictObject({
   minutes: z.number().int().min(0).max(240),
 });
 export type Fields = z.infer<typeof sessionFields>;
-export const createSession = sessionFields.extend({ profileId: z.uuid(), open: z.boolean() });
+const charterRef = z.strictObject({ id: z.uuid(), revision: z.number().int().positive() });
+export const createSession = sessionFields.extend({
+  charterId: z.uuid(),
+  charterRevision: charterRef.shape.revision.optional(),
+  open: z.boolean(),
+});
 export const identify = z.strictObject({ alias: nameSchema });
 const writing = z
   .string()
@@ -26,7 +31,11 @@ const id = z.uuid();
 export const command = z.discriminatedUnion("type", [
   structureCommand,
   z.strictObject({ type: z.literal("status"), open: z.boolean() }),
-  z.strictObject({ type: z.literal("configure"), ...sessionFields.shape }),
+  z.strictObject({
+    type: z.literal("configure"),
+    ...sessionFields.shape,
+    charter: charterRef.optional(),
+  }),
   z.strictObject({
     type: z.literal("timer"),
     action: z.enum(["start", "pause", "reset", "plus", "minus"]),
@@ -57,7 +66,6 @@ export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Fields & {
   theme: Theme;
-  client: string;
   status: "ready" | "open" | "closed";
   timer: Timer;
   revision: number;
@@ -81,7 +89,9 @@ export type HostSession = PublicSession & {
   board: Board;
   id: string;
   code: string;
-  profileId: string;
+  charterId: string;
+  charterName: string;
+  charterRevision: number;
   pops: Pop[];
   created: number;
   participants: number;
@@ -91,7 +101,7 @@ export type HostSession = PublicSession & {
 };
 export type SessionItem = Pick<
   HostSession,
-  "id" | "title" | "status" | "created" | "question" | "profileId"
+  "id" | "title" | "status" | "created" | "question" | "charterId" | "charterName"
 > & { count: number; shared: boolean };
 export function remaining(timer: Timer, now: number) {
   return Math.max(0, timer.until === null ? timer.remaining : timer.until - now);

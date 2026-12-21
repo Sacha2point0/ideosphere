@@ -155,13 +155,12 @@ export function Waiting({ error, retry }: { error: string; retry: () => void }) 
     </main>
   );
 }
-export function Brand({ client, title }: { client: string; title?: string }) {
+export function Brand({ title }: { title: string }) {
   return (
     <div className="collect-brand">
       <Atom />
       <div>
-        <strong>{title || client}</strong>
-        {title && <span>{client}</span>}
+        <strong>{title}</strong>
       </div>
     </div>
   );

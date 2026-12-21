@@ -10,7 +10,7 @@ const { makeApp } = require("../dist/apps/api/main");
 const { AIRouter } = require("../dist/packages/ai");
 const { Store } = require("../dist/apps/api/store");
 const { guestPath } = require("../dist/apps/api/live");
-const { localCollect, collectTasks, manual, profileSchema } = require("../dist/packages/contracts");
+const { localCollect, collectTasks } = require("../dist/packages/contracts");
 const { labels, waitFor, published } = require("./keywords-fixture.cjs");
 
 test("Les quatre tâches obligatoires de Collect démarrent sur deux modèles locaux indépendants", () => {
@@ -70,9 +70,9 @@ test(
       assert.equal(res.status, expected, path);
       return res.json();
     }
-    const [profile] = await store.list();
+    const models = await store.getModels();
     const { id } = await call("workshops", {
-      profileId: profile.id,
+      charterId: (await store.list())[0].id,
       title: "Atelier confidentiel",
       question: "Question privée",
       open: true,
@@ -86,9 +86,9 @@ test(
     const requestId = () => randomUUID().replaceAll("-", "");
     const write = (text) => ({ type: "write", text, requestId: requestId() });
     const enqueue = (body) => call(path + "/commands", body);
-    const request = (ids, p = profile, confirmRemote = false) => ({
+    const request = (ids, p = models, confirmRemote = false) => ({
       ids,
-      profileRevision: p.revision,
+      modelRevision: p.revision,
       confirmRemote,
     });
     const keyPath = path + "/keywords";
@@ -114,8 +114,8 @@ test(
         const started = once(signal, "start");
         const finish = once(signal, "finish");
         const calls = [];
-        ai.run = async (_, task, input, profileId) => {
-          calls.push({ task, input, profileId });
+        ai.run = async (_, task, input) => {
+          calls.push({ task, input });
           signal.emit("start");
           await finish;
           return labels(input, "Mobilité");
@@ -131,9 +131,8 @@ test(
         assert.equal(waiting.pops.length, 0);
         assert.equal((await call("workshops"))[0].count, 2);
         assert.equal(calls.length, 1);
-        const { task, input, profileId } = calls[0];
+        const { task, input } = calls[0];
         assert.equal(task, "suggest_keyword");
-        assert.equal(profileId, profile.id);
         assert.deepEqual(JSON.parse(input.text), { p1: phone.text });
         assert(!input.text.includes("Camille"));
         assert(!input.text.includes(first.id));
@@ -178,11 +177,11 @@ test(
     await t.test(
       "Une API externe pour les mots-clés attend la confirmation du facilitateur pour les seuls IDs choisis",
       async () => {
-        const { id, name, theme, revision } = profile;
+        const { revision } = models;
         const options = localCollect();
         options.localOnly = false;
         options.routes.suggest_keyword = { provider: "openai", model: "simulated" };
-        const remote = await store.save(id, revision, { name, theme, ai: options });
+        const remote = await store.saveModels({ revision, ai: options });
         const calls = [];
         ai.run = async (_, task, input) => {
           calls.push(JSON.parse(input.text));
@@ -198,7 +197,7 @@ test(
         await call(keyPath, request([first.id], remote, true));
         assert.deepEqual(calls, [{ p1: "Recevoir les clients." }]);
         assert.deepEqual((await get()).keywords.confirmation, [other.id]);
-        const local = await store.save(id, remote.revision, { name, theme, ai: localCollect() });
+        const local = await store.saveModels({ revision: remote.revision, ai: localCollect() });
         await call(keyPath, request([other.id], local));
         await published(get, 5);
       },
@@ -215,25 +214,6 @@ test(
         assert.equal(state.pops[5].keyword, "Reprise");
         assert.equal((await enqueue(pending)).id, first.id);
         assert.equal((await get()).pops.length, 6);
-      },
-    );
-    await t.test(
-      "Un ancien profil perd la suggestion de groupes sans réutiliser son éventuel fournisseur externe",
-      async () => {
-        const old = manual();
-        delete old.routes.choose_illustration;
-        old.routes.suggest_groups = { provider: "anthropic", model: "private" };
-        old.localOnly = false;
-        old.routes.summarize_group = { provider: "ollama", model: "test" };
-        await store.query("UPDATE profiles SET settings=$1 WHERE id=$2", [
-          JSON.stringify({ name: "Ancien", theme: profile.theme, ai: old }),
-          profile.id,
-        ]);
-        const { ai, name, theme } = await store.get(profile.id);
-        assert(!("suggest_groups" in ai.routes));
-        assert.equal(ai.routes.summarize_group.model, "test");
-        assert.equal(ai.routes.choose_illustration.provider, "ollama");
-        assert.equal(profileSchema.safeParse({ name, theme, ai }).success, true);
       },
     );
   },

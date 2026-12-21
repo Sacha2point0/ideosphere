@@ -16,8 +16,10 @@ export const colors = {
 export type Color = keyof typeof colors;
 const hex = z.string().regex(/^#[0-9a-f]{6}$/i);
 const font = z.enum(["anton", "dm", "manrope", "fraunces"]);
+export const groupColorCount = 11;
 export const themeSchema = z.strictObject({
   background: hex,
+  groups: z.array(hex).length(groupColorCount).optional(),
   words: hex,
   highlight: hex,
   ink: hex,
@@ -135,17 +137,21 @@ export const nameSchema = z
   .min(1)
   .max(64)
   .regex(/^[^\u0000-\u001F\u007F]+$/);
-export const profileSchema = z.strictObject({
+const revision = z.number().int().positive();
+export const charterSchema = z.strictObject({
   name: nameSchema,
   theme: themeSchema.refine((t) => !lowContrast(t).length),
+});
+export const updateCharterSchema = charterSchema.extend({ revision });
+export type Charter = z.infer<typeof updateCharterSchema> & { id: string };
+export const modelSettingsSchema = z.strictObject({
+  revision,
   ai: aiSchema.refine(
     (ai) => collectTasks.every((task) => !!ai.routes[task]),
     "Choisissez un modèle pour chaque tâche de Collect.",
   ),
 });
-export const updateSchema = profileSchema.extend({ revision: z.number().int().positive() });
-export type Settings = z.infer<typeof profileSchema>;
-export type Profile = Settings & { id: string; revision: number };
+export type ModelSettings = z.infer<typeof modelSettingsSchema>;
 export const primaryProviders = ["anthropic", "openai", "gemini"] as const;
 export type PrimaryProvider = (typeof primaryProviders)[number];
 export const remoteProviderSchema = z.enum([...primaryProviders, "mistral", "kimi", "custom"]);
@@ -163,4 +169,4 @@ export const keyChangeSchema = z.strictObject({
 export type KeyStatus = "server" | "temporary" | "missing" | "noEndpoint";
 export type Connections = Record<RemoteProvider, KeyStatus>;
 export type Catalog = Record<Provider, boolean>;
-export type Bootstrap = { profiles: Profile[]; configured: Catalog };
+export type Bootstrap = { charters: Charter[]; models: ModelSettings; configured: Catalog };

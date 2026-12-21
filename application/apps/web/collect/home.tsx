@@ -1,12 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, ChevronRight, Monitor, UsersRound } from "lucide-react";
-import type { Profile } from "../../../packages/contracts";
+import { ArrowRight, ChevronRight, Monitor, UsersRound, Plus, ChevronDown } from "lucide-react";
+import type { Charter } from "../../../packages/contracts";
 import type { Fields, SessionItem } from "../../../packages/contracts/collect";
 import { api } from "../api";
 import { variables } from "../preview";
 import { SetupFields, Brand, message } from "./shared";
 
-export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean }) {
+export function Workshops({
+  charter,
+  charters,
+  choose,
+  add,
+}: {
+  charter: Charter;
+  charters: Charter[];
+  choose: (charter: Charter) => void;
+  add: () => void;
+}) {
   const [fields, setFields] = useState<Fields>({ title: "", question: "", minutes: 0 });
   const [list, setList] = useState<SessionItem[]>();
   const [error, setError] = useState("");
@@ -16,7 +26,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
     const refresh = () => {
       api<SessionItem[]>("workshops")
         .then((data) => {
-          if (active) setList(data.filter((w) => w.profileId === profile.id));
+          if (active) setList(data);
         })
         .catch((e) => {
           if (active) setError(message(e));
@@ -28,10 +38,10 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
       active = false;
       window.removeEventListener("focus", refresh);
     };
-  }, [profile.id]);
+  }, []);
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || dirty) return;
+    if (busy) return;
     const open = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !== "prepare";
     setError("");
     setBusy(true);
@@ -39,7 +49,8 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
       const item = await api<{ id: string }>("workshops", "POST", {
         ...fields,
         open,
-        profileId: profile.id,
+        charterId: charter.id,
+        charterRevision: charter.revision,
       });
       location.assign("?atelier=" + item.id);
     } catch (e) {
@@ -60,14 +71,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
           </div>
           <div className="recent-list">
             {list.map((w) => (
-              <a
-                href={link(w)}
-                key={w.id}
-                onClick={(event) => {
-                  if (dirty && !confirm("Quitter les réglages sans enregistrer ?"))
-                    event.preventDefault();
-                }}
-              >
+              <a href={link(w)} key={w.id}>
                 <div>
                   <strong>{w.title}</strong>
                   <span>
@@ -76,7 +80,8 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
                       month: "long",
                       year: "numeric",
                     })}
-                    {w.shared && <strong className="shared-label">Wi-Fi actif</strong>}
+                    {" · "}
+                    {w.charterName} {w.shared && <strong className="shared-label">Wi-Fi actif</strong>}
                   </span>
                 </div>
                 <span className={"work-status " + w.status}>
@@ -97,10 +102,35 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
           <p>
             Les participants envoient leurs idées par téléphone. Chaque idée apparaît sur le grand écran.
           </p>
+          <div className="workshop-charter">
+            <label htmlFor="workshop-charter">Charte graphique</label>
+            <div className="line">
+              <div className="select">
+                <select
+                  id="workshop-charter"
+                  value={charter.id}
+                  onChange={(event) => choose(charters.find((c) => c.id === event.target.value)!)}
+                >
+                  {charters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </div>
+              <button
+                type="button"
+                className="square"
+                onClick={add}
+                aria-label="Nouvelle charte"
+                title="Nouvelle charte"
+              >
+                <Plus />
+              </button>
+            </div>
+          </div>
           <SetupFields fields={fields} onChange={setFields} />
-          {dirty && (
-            <p role="status">Enregistrez ou annulez les réglages du client avant de créer l’atelier.</p>
-          )}
           {error && (
             <p className="row-error" role="alert">
               {error}
@@ -111,7 +141,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
               type="submit"
               className="primary"
               value="open"
-              disabled={busy || dirty || !fields.title.trim()}
+              disabled={busy || !fields.title.trim()}
             >
               Créer et ouvrir <ArrowRight />
             </button>
@@ -119,7 +149,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
               type="submit"
               className="subtle"
               value="prepare"
-              disabled={busy || dirty || !fields.title.trim()}
+              disabled={busy || !fields.title.trim()}
             >
               Préparer pour plus tard
             </button>
@@ -130,15 +160,15 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
             <h2>Aperçu de la projection</h2>
             <Monitor />
           </div>
-          <div className="example-board" style={variables(profile.theme)}>
+          <div className="example-board" style={variables(charter.theme)}>
             <div className="example-top">
-              <Brand client={profile.name} title={fields.title.trim() || "Collect"} />
+              <Brand title={fields.title.trim() || "Collect"} />
               <span>
                 {fields.minutes > 0 ? String(fields.minutes).padStart(2, "0") + ":00" : "Constellation"}
               </span>
             </div>
             {fields.question.trim() && <p className="example-question">{fields.question}</p>}
-            <div className="example-words" data-condensed={profile.theme.heading === "anton"}>
+            <div className="example-words" data-condensed={charter.theme.heading === "anton"}>
               <div>
                 Écoute <em>Entraide</em> Tempo
               </div>
@@ -156,9 +186,7 @@ export function Workshops({ profile, dirty }: { profile: Profile; dirty: boolean
               <UsersRound /> Collecte écrite <strong>12 pops</strong>
             </div>
           </div>
-          <p className="caption">
-            Ces mots illustrent la charte de {profile.name}. L’atelier démarrera à vide.
-          </p>
+          <p className="caption">Aperçu de la charte « {charter.name} ». L’atelier démarrera à vide.</p>
         </div>
       </div>
     </section>

@@ -111,7 +111,7 @@ export function Participant({ code }: { code: string }) {
     <main className="guest-page live-theme" style={variables(session.theme)}>
       <div className="guest-inner">
         <div className="guest-top">
-          <Brand client={session.client} title={session.title} />
+          <Brand title={session.title} />
           <Clock session={session} offset={offset} />
         </div>
         <Connection offline={offline} />

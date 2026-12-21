@@ -15,7 +15,7 @@ function response(parts, finishReason = "STOP") {
   return Response.json({ candidates: [{ content: { parts }, finishReason }] });
 }
 
-test("La proposition couvre les huit tâches. Les propositions ne modifient pas un profil désactivé", () => {
+test("La proposition couvre les huit tâches. Les propositions laissent les réglages intacts", () => {
   const draft = manual();
   draft.localOnly = false;
   for (const task of taskIds) draft.routes[task] = suggestion(task);
@@ -45,12 +45,7 @@ test("Claude envoie les consignes dans system et conserve seulement la réponse 
       stop_reason: "end_turn",
     });
   });
-  const result = await router.run(
-    select("summarize_group", "anthropic"),
-    "summarize_group",
-    chat,
-    "alpha",
-  );
+  const result = await router.run(select("summarize_group", "anthropic"), "summarize_group", chat);
   assert.equal(result, "Réunions courtes");
   const [url, h, body] = calls[0];
   assert.equal(url, "https://api.anthropic.com/v1/messages");
@@ -63,16 +58,16 @@ test("Claude envoie les consignes dans system et conserve seulement la réponse 
   assert.deepEqual(body.messages, [{ role: "user", content: chat.text }]);
 });
 
-test("Gemini utilise sa propre clé de client, sans secret dans l’URL ni dans les données", async () => {
+test("Gemini utilise sa propre clé, sans secret dans l’URL ni dans les données", async () => {
   const calls = [];
   const router = new AIRouter({ OPENAI_API_KEY: "exemple-openai" }, async (url, req) => {
     calls.push([url, req.headers, JSON.parse(req.body)]);
     return response([{ thought: true, text: "interne" }, { text: "Réunions" }]);
   });
-  router.setTemporaryKey("alpha", "gemini", "exemple-gemini");
   const settings = select("suggest_keyword", "gemini");
-  await assert.rejects(router.run(settings, "suggest_keyword", chat, "beta"), { code: "unconfigured" });
-  assert.equal(await router.run(settings, "suggest_keyword", chat, "alpha"), "Réunions");
+  await assert.rejects(router.run(settings, "suggest_keyword", chat), { code: "unconfigured" });
+  router.setTemporaryKey("gemini", "exemple-gemini");
+  assert.equal(await router.run(settings, "suggest_keyword", chat), "Réunions");
   assert.equal(calls.length, 1);
   const [url, h, body] = calls[0];
   assert.equal(
@@ -83,9 +78,9 @@ test("Gemini utilise sa propre clé de client, sans secret dans l’URL ni dans 
   assert.equal(h.Authorization, undefined);
   assert.equal(body.systemInstruction.parts[0].text, chat.instructions);
   assert.equal(body.contents[0].parts[0].text, chat.text);
-  assert.doesNotMatch(JSON.stringify([url, body, router.connections("alpha")]), /exemple-/);
+  assert.doesNotMatch(JSON.stringify([url, body, router.connections()]), /exemple-/);
   settings.routes.suggest_keyword.model = "models/../../chemin";
-  await assert.rejects(router.run(settings, "suggest_keyword", chat, "alpha"), { code: "incompatible" });
+  await assert.rejects(router.run(settings, "suggest_keyword", chat), { code: "incompatible" });
   assert.equal(calls.length, 1);
 });
 
@@ -150,7 +145,7 @@ test("Le contrôle d’accès aux modèles audio ne transfère aucun enregistrem
         : { id: "gpt-transcribe" },
     );
   });
-  for (const p of ["openai", "gemini"]) await router.checkAudioModel(select("transcribe", p), "alpha");
+  for (const p of ["openai", "gemini"]) await router.checkAudioModel(select("transcribe", p));
   assert.deepEqual(seen, [
     ["https://api.openai.com/v1/models/gpt-transcribe", "GET", undefined],
     ["https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-lite", "GET", undefined],

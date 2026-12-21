@@ -58,7 +58,7 @@ export const themeRequest = z.discriminatedUnion("method", [
   z.strictObject({
     ...basis,
     method: z.literal("model"),
-    profileRevision: z.number().int().positive(),
+    modelRevision: z.number().int().positive(),
     confirmRemote: z.boolean(),
   }),
   z.strictObject({ ...base, method: z.literal("edit"), content: themeContent }),

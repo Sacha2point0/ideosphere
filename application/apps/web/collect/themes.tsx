@@ -20,7 +20,7 @@ import { variables } from "../preview";
 import { type HostSession } from "../../../packages/contracts/collect";
 import { outdated, type ThemeVersion } from "../../../packages/contracts/themes";
 import { Brand, Connection, Dialog } from "./shared";
-import { clientPaints, tileColor } from "./bento";
+import { groupPaints, tileColor } from "./bento";
 import { emblems } from "./emblems";
 import { Generate, Editor, Past, Sources, type Topic } from "./theme-dialogs";
 import { Deck } from "./theme-deck";
@@ -195,14 +195,14 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
     <main
       className="collect-host live-theme themes-view"
       data-animate={animate}
-      style={{ ...variables(session.theme), ...clientPaints(session.theme) }}
+      style={{ ...variables(session.theme), ...groupPaints(session.theme) }}
     >
       <header className="host-bar">
         <button className="live-btn return-board" onClick={back}>
           <ArrowLeft />
           Constellation
         </button>
-        <Brand client={session.client} title={session.title} />
+        <Brand title={session.title} />
         <div className="host-tools">
           {archives.length > 0 && (
             <button

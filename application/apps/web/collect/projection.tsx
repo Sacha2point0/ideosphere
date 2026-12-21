@@ -31,7 +31,7 @@ import {
   Layers,
   SquareSplitHorizontal,
 } from "lucide-react";
-import { providers, type Bootstrap } from "../../../packages/contracts";
+import { providers, type ModelSettings } from "../../../packages/contracts";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
 import { variables, Atom } from "../preview";
 import { api } from "../api";
@@ -48,7 +48,7 @@ import {
   isLink,
   type BoardAction,
 } from "../../../packages/contracts/groups";
-import { GroupDetail, MoveDialog, clientPaints } from "./bento";
+import { GroupDetail, MoveDialog, groupPaints } from "./bento";
 import { Themes } from "./themes";
 
 function KeywordStatus({ session }: { session: HostSession }) {
@@ -65,11 +65,9 @@ function KeywordStatus({ session }: { session: HostSession }) {
     working(true);
     report("");
     try {
-      const profile = (await api<Bootstrap>("settings")).profiles.find(
-        (p) => p.id === session.profileId,
-      );
-      const route = profile?.ai.routes.suggest_keyword;
-      if (!profile || !route) throw new Error("Choisissez le modèle de mots-clés dans les réglages.");
+      const models = await api<ModelSettings>("models");
+      const route = models?.ai.routes.suggest_keyword;
+      if (!models || !route) throw new Error("Choisissez le modèle de mots-clés dans les réglages.");
       const provider = providers[route.provider];
       const ids = [...retry, ...confirmation].slice(0, 8);
       if (
@@ -87,7 +85,7 @@ function KeywordStatus({ session }: { session: HostSession }) {
         return;
       await api("workshops/" + session.id + "/keywords", "POST", {
         ids,
-        profileRevision: profile.revision,
+        modelRevision: models.revision,
         confirmRemote: !provider.local,
       });
     } catch (e) {
@@ -361,7 +359,7 @@ export function Projection({ id }: { id: string }) {
   return (
     <main
       className="collect-host live-theme"
-      style={{ ...variables(session.theme), ...clientPaints(session.theme) }}
+      style={{ ...variables(session.theme), ...groupPaints(session.theme) }}
     >
       <header className="host-bar">
         <a
@@ -372,7 +370,7 @@ export function Projection({ id }: { id: string }) {
         >
           <ArrowLeft />
         </a>
-        <Brand client={session.client} title={session.title} />
+        <Brand title={session.title} />
         {(groups.length > 0 || Object.keys(session.themes ?? {}).length > 0) && (
           <button className="live-btn themes-entry" onClick={() => setThemes({})}>
             <Layers />

@@ -1,6 +1,6 @@
-# Idéosphère · Collect et réglages client
+# Idéosphère · Collect et chartes graphiques
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA du client. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA du client. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -13,7 +13,7 @@ npm test
 npm start
 ```
 
-Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution crée un profil Idéosphère et une base [PGlite](https://pglite.dev/docs/) dans `.data`. Un seul processus doit ouvrir cette base. Avec `DATABASE_URL`, l’application utilise PostgreSQL via le même schéma. Les tests emploient des bases temporaires et des fournisseurs simulés, sans dépense d’IA.
+Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution crée la charte Idéosphère et une base [PGlite](https://pglite.dev/docs/) dans `.data`. Un seul processus doit ouvrir cette base. Avec `DATABASE_URL`, l’application utilise PostgreSQL via le même schéma. Les tests emploient des bases temporaires et des fournisseurs simulés, sans dépense d’IA.
 
 ### Préparer les deux modèles locaux
 
@@ -35,18 +35,18 @@ Si la variante texte installée porte un autre nom, renseigner son identifiant e
 
 ## Essayer la collecte écrite
 
-1. Choisir le client, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
+1. Choisir une charte graphique, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
 2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
 3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en lançant la carte vers le haut. Un geste trop court laisse le texte en place. Pour un texte long, faire défiler la saisie et utiliser la bande sous le texte pour lancer la carte. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
 4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le serveur enregistre la phrase avant de confirmer l’envoi. Le pop apparaît dès que le modèle a fourni son mot-clé. Le facilitateur peut ensuite le corriger.
 5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
-6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
+6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène à la liste complète des ateliers.
 
 Le serveur traite jusqu’à huit phrases par appel, sans transmettre les champs auteur et heure. Les nouveaux envois restent possibles pendant le calcul. En cas d’échec, les idées restent enregistrées et le facilitateur peut choisir **Réessayer**. Les ressources déjà publiées ne sont pas recalculées à l’ouverture. Si un modèle externe a été choisi pour les mots-clés, **Vérifier l’envoi** demande une confirmation pour chaque lot.
 
 ### Lire le nuage de mots
 
-Le nuage forme une silhouette arrondie sur grand écran. Les mots sont mesurés dans la police du client. Sept nuances et de légères variations de taille donnent du relief au nuage. Elles ne représentent ni la fréquence ni un vote. Chaque idée conserve sa propre place, même quand son mot-clé apparaît plusieurs fois. Pendant la lecture, les lettres du mot survolé s’animent et les autres mots non sélectionnés s’estompent. Déplacer la souris jusqu’à **Source** garde la bulle ouverte. Sur un petit écran, on peut faire défiler un texte long dans la bulle.
+Le nuage forme une silhouette arrondie sur grand écran. Les mots sont mesurés dans la police de la charte. Sept nuances et de légères variations de taille donnent du relief au nuage. Elles ne représentent ni la fréquence ni un vote. Chaque idée conserve sa propre place, même quand son mot-clé apparaît plusieurs fois. Pendant la lecture, les lettres du mot survolé s’animent et les autres mots non sélectionnés s’estompent. Déplacer la souris jusqu’à **Source** garde la bulle ouverte. Sur un petit écran, on peut faire défiler un texte long dans la bulle.
 
 Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle, **↓** rejoint son bouton, **Espace** sélectionne le pop et **Échap** ferme la bulle en conservant la sélection. Désactiver **Animer les apparitions et les déplacements** ou réduire les animations dans le système coupe aussi le mouvement de la bulle et des lettres.
 
@@ -95,7 +95,7 @@ Dans **Apparition des pops**, les quatre boutons **1 pop**, **5 pops**, **Nuage*
 
 Le glisser-déposer, le rapprochement et le retour au nuage déclenchent une cascade avec le timbre choisi pour les arrivées. Jusqu’à cinq mots, on entend un pop par mot. Pour 15 mots on entend 9 pops, et pour 102 mots on en entend 16 au maximum. Le rythme accélère légèrement et la hauteur monte doucement. Un clic de sélection, le lasso et le redimensionnement de la fenêtre restent silencieux.
 
-Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se déplacent et grandissent à l’approche de leur destination. La cascade se termine à l’arrivée du dernier mot. Les autres mots s’estompent le temps de faire de la place. Si les animations sont réduites et le son activé, la cascade commence immédiatement. La création du bloc ne déclenche aucune synthèse. Les couleurs vives du bento par défaut laissent la priorité à la charte du client.
+Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se déplacent et grandissent à l’approche de leur destination. La cascade se termine à l’arrivée du dernier mot. Les autres mots s’estompent le temps de faire de la place. Si les animations sont réduites et le son activé, la cascade commence immédiatement. La création du bloc ne déclenche aucune synthèse. Les couleurs vives du bento par défaut laissent la priorité à la palette choisie pour l’atelier.
 
 ### Inviter des téléphones sur le réseau local
 
@@ -108,12 +108,19 @@ Utiliser des exemples non confidentiels et un réseau de confiance. Le partage d
 - **Arrêter le partage Wi-Fi** coupe cet accès. Le partage s’arrête aussi après trois heures ou au redémarrage du serveur. Quitter l’onglet ou clôturer la saisie laisse l’accès temporaire actif pour afficher la fin de la collecte et permettre sa réouverture. Le partage est désactivé dans le conteneur.
 - Les données d’atelier, les identités de participation et les corrections sont conservées dans la base locale. Retirer un pop est réversible. L’effacement définitif et la politique de conservation restent à mettre en place avant utilisation avec des contenus sensibles.
 
-## Essayer deux profils
+## Créer et appliquer une charte graphique
 
-1. Créer un client avec le bouton **+**. Le profil de départ reste indépendant.
-2. Choisir une des trois chartes ou modifier les quatre couleurs et les deux polices. La projection et le formulaire mobile partagent ces réglages. Les polices sont fournies par les paquets Fontsource et les licences sont intégrées à la compilation.
-3. Enregistrer et changer de client. Une nouvelle sauvegarde depuis un onglet périmé est refusée pour protéger la version la plus récente.
-4. Dans **Intelligence artificielle**, vérifier les quatre modèles de Collect. Les autres tâches sont facultatives et désactivées par défaut. L’enregistrement ne sollicite aucun fournisseur.
+1. Dans [Chartes graphiques](http://127.0.0.1:4317/#chartes), sélectionner une charte et cliquer sur **Nouvelle charte**. Lui donner un nom unique. La nouvelle charte reprend les couleurs et les polices affichées. Le crayon permet de la renommer. Les modèles Idéosphère, Océan et Argile fournissent trois points de départ.
+2. Régler le fond, les mots-clés, la sélection, le texte et les deux polices. Le nuage décline la couleur des mots en sept nuances. Le contraste des trois couleurs de lecture avec le fond doit atteindre 4,5 pour 1.
+3. Dans **Groupes et thèmes**, choisir un numéro ou cliquer sur un bloc du bento. Utiliser le sélecteur ou saisir un code hexadécimal. La première modification personnalise la palette entière. **Mode auto** rétablit les onze couleurs calculées à partir de la charte. Le texte de chaque bloc s’adapte à sa couleur. Les cartes des thèmes reprennent la couleur du groupe.
+4. Comparer les aperçus **Nuage**, **Groupes** et **Mobile**, puis cliquer sur **Enregistrer**. Les polices sont fournies par les paquets Fontsource et les licences sont intégrées à la compilation.
+5. Dans **Ateliers**, choisir la charte du nouvel atelier. Les anciens ateliers restent tous visibles et gardent leur apparence. Pour changer la charte d’un atelier existant, ouvrir **Réglages de l’atelier** sur la projection, choisir la charte ou sa dernière version et enregistrer. Les contenus et le minuteur restent intacts si seule la charte change.
+
+### Données locales et mise à jour
+
+Le navigateur du facilitateur contacte le serveur du poste sur la boucle locale. Le partage temporaire donne aux participants un accès limité via le réseau local existant. Il ne crée aucun réseau Wi-Fi. Le serveur et le poste doivent rester actifs. Les ateliers sont conservés dans PGlite ou dans la base PostgreSQL configurée. Pour sauvegarder PGlite, arrêter le serveur, copier intégralement le dossier de données dans un emplacement protégé et redémarrer. Les bases et les sauvegardes sont exclues de Git.
+
+À la première ouverture après la révision 20, les anciennes chartes et les copies utilisées par les ateliers sont conservées. Avec un seul ancien profil, ses réglages IA valides sont repris. En présence de plusieurs anciens profils, la configuration commune démarre en local pour éviter de généraliser une autorisation d’envoi externe.
 
 ## Configurer les modèles
 
@@ -121,11 +128,11 @@ Ouvrir [IA par tâche](http://127.0.0.1:4317/#ia). Une tâche correspond à une 
 
 - **Désactivé** est réservé aux tâches facultatives. Les quatre opérations de Collect exigent un modèle.
 - **En local** utilise un modèle installé sur la machine du serveur. Ollama est l’un des logiciels possibles. Pour un autre logiciel compatible, régler `LOCAL_AI_BASE_URL` sur le serveur.
-- **API externe** sollicite le fournisseur choisi. Au premier choix, confirmer l’autorisation pour le client. Le blocage reste disponible à tout moment. Enregistrer pour appliquer la modification.
+- **API externe** sollicite le fournisseur choisi. Au premier choix, confirmer l’autorisation pour l’ensemble des ateliers. Le blocage reste disponible à tout moment. Enregistrer pour appliquer la modification.
 
 ### Trois fournisseurs principaux
 
-Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permettent de saisir ou de retirer séparément les clés du client. **Voir la répartition** propose des modèles pour les tâches désactivées uniquement. La proposition ne modifie aucune tâche déjà configurée. Cliquer sur **Appliquer aux réglages**, ajuster les choix puis enregistrer. L’autorisation des API externes est explicite et ne déclenche aucun traitement.
+Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permettent de saisir ou de retirer séparément les clés des fournisseurs. **Voir la répartition** propose des modèles pour les tâches désactivées uniquement. La proposition ne modifie aucune tâche déjà configurée. Cliquer sur **Appliquer aux réglages**, ajuster les choix puis enregistrer. L’autorisation des API externes est explicite et ne déclenche aucun traitement.
 
 | Usage | Fournisseur proposé | Modèle proposé |
 | --- | --- | --- |
@@ -138,9 +145,9 @@ Ces identifiants sont modifiables selon les droits et modèles disponibles sur l
 
 ### Accès et vérification
 
-Pour un essai, utiliser **Ajouter la clé** en haut des réglages. Les clés temporaires sont isolées par client et fournisseur. Elles restent en mémoire dans le processus serveur jusqu’à leur retrait ou au redémarrage. Elles ne sont ni renvoyées au navigateur ni enregistrées dans la base. L’ajout et le retrait s’appliquent immédiatement, sans appel au fournisseur. Enregistrer les réglages, puis utiliser **Tester** pour vérifier la connexion. Seuls les services compatibles avec la tâche apparaissent.
+Pour un essai, utiliser **Ajouter la clé** en haut des réglages. Chaque clé temporaire sert à un seul fournisseur et s’applique à tous les ateliers. Elle reste en mémoire dans le processus serveur jusqu’à son retrait ou au redémarrage. Elle ne figure ni dans les réponses au navigateur ni dans la base. L’ajout et le retrait s’appliquent immédiatement, sans appel au fournisseur. Enregistrer les réglages, puis utiliser **Tester** pour vérifier la connexion. Seuls les services compatibles avec la tâche apparaissent.
 
-Pour un accès permanent partagé par les profils autorisés, définir une clé sur le serveur. Elle ne peut pas être remplacée depuis l’interface. Les adresses de destination sont définies uniquement côté serveur. Copier `.env.example` dans `.env` et compléter uniquement les valeurs utiles. Relancer le serveur après une modification. Ne jamais intégrer les clés aux profils, aux noms de modèles ni au code du navigateur.
+Pour un accès permanent, définir une clé sur le serveur. Elle ne peut pas être remplacée depuis l’interface. Les adresses de destination sont définies uniquement côté serveur. Copier `.env.example` dans `.env` et compléter uniquement les valeurs utiles. Relancer le serveur après une modification. Ne jamais intégrer les clés aux chartes, aux noms de modèles ni au code du navigateur.
 
 | Fournisseur | Configuration serveur | Opérations proposées |
 | --- | --- | --- |
@@ -161,14 +168,14 @@ L’application interdit la redirection et le remplacement automatique d’un fo
 
 Le fichier `compose.yaml` prépare un service applicatif et une base PostgreSQL persistante. Pour un essai privé, renseigner dans `.env` une valeur `POSTGRES_PASSWORD` aléatoire, longue et alphanumérique, compatible avec une URL. Vérifier la configuration avec `docker compose config --quiet`, puis démarrer avec `docker compose up --build -d`. La base ne publie aucun port. L’interface d’administration reste liée à la boucle locale de l’hôte. Un tunnel SSH permet d’y accéder depuis le poste du facilitateur.
 
-Cette console s’adresse à un opérateur local de confiance. Elle n’a pas encore de gestion de comptes. Avant une ouverture en ligne, intégrer l’authentification et les autorisations par client, HTTPS, les sauvegardes hors serveur et un test de restauration. Le volume de données seul ne constitue pas une sauvegarde. Tester la charge avant d’envisager une montée en gamme. L’inférence lourde est dimensionnée séparément du VPS.
+Cette console s’adresse à un opérateur local de confiance. Elle n’a pas encore de gestion de comptes. Avant une ouverture en ligne, intégrer l’authentification et les autorisations par rôle, HTTPS, les sauvegardes hors serveur et un test de restauration. Le volume de données seul ne constitue pas une sauvegarde. Tester la charge avant d’envisager une montée en gamme. L’inférence lourde est dimensionnée séparément du VPS.
 
 ## Organisation
 
 - `apps/web` contient les réglages, la projection et le formulaire participant en React.
-- `apps/api` gère les profils, les séances et les accès avec NestJS. Socket.IO signale les changements, puis chaque écran relit les données autorisées.
+- `apps/api` gère les chartes, les réglages IA, les séances et les accès avec NestJS. Socket.IO signale les changements, puis chaque écran relit les données autorisées.
 - `packages/contracts` partage les schémas de validation et les capacités.
 - `packages/ai` choisit l’adaptateur côté serveur.
 - `tests` vérifie les contrats, la collecte, la séparation des accès, le routage et la persistance.
 
-Les sources d’atelier, les profils réels, la base locale, les secrets et les maquettes privées restent hors du dépôt public.
+Les sources d’atelier, les chartes privées, la base locale, les secrets et les maquettes privées restent hors du dépôt public.

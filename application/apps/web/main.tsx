@@ -7,26 +7,23 @@ import {
   Cpu,
   Palette,
   Plus,
-  RotateCcw,
   Save,
   Undo2,
   X,
+  Pencil,
 } from "lucide-react";
 import {
-  colors,
-  fonts,
-  lowContrast,
   nameSchema,
-  original,
-  updateSchema,
+  updateCharterSchema,
+  modelSettingsSchema,
+  type Charter,
   type Bootstrap,
-  type Color,
-  type Profile,
-  type Theme,
+  type ModelSettings,
 } from "../../packages/contracts";
+import { Appearance } from "./appearance";
 import { api } from "./api";
 import { Models } from "./ai";
-import { Atom, Preview } from "./preview";
+import { Atom, Preview, type View } from "./preview";
 import "@fontsource/anton/latin-400.css";
 import "@fontsource/anton/latin-ext-400.css";
 import "@fontsource-variable/dm-sans";
@@ -39,243 +36,160 @@ import { Participant } from "./collect/participant";
 function currentTab() {
   return location.hash === "#ia"
     ? "models"
-    : location.hash === "#apparence"
+    : ["#apparence", "#chartes"].includes(location.hash)
       ? "appearance"
       : "workshops";
 }
 
-const presets: [string, Theme][] = [
-  ["Idéosphère", original],
-  [
-    "Océan",
-    {
-      background: "#092F48",
-      words: "#8AD6FF",
-      highlight: "#FFE66E",
-      ink: "#F6FDFF",
-      heading: "manrope",
-      body: "dm",
-    },
-  ],
-  [
-    "Argile",
-    {
-      background: "#FFF1DB",
-      words: "#973A17",
-      highlight: "#185643",
-      ink: "#381A19",
-      heading: "fraunces",
-      body: "manrope",
-    },
-  ],
-];
-function Appearance({
-  draft,
-  patch,
-  invalid,
-  flag,
-}: {
-  draft: Profile;
-  patch: (p: Partial<Profile>) => void;
-  invalid: Color[];
-  flag: (key: Color, bad: boolean) => void;
-}) {
-  const { theme } = draft;
-  const [values, setValues] = useState<Partial<Record<Color, string>>>({});
-  const contrast = lowContrast(theme);
-  function paint(key: Color, v: string) {
-    const clean = "#" + v.replace(/^#/, "").toUpperCase();
-    const valid = /^#[0-9A-F]{6}$/.test(clean);
-    setValues((s) => ({ ...s, [key]: valid ? clean : v }));
-    flag(key, !valid);
-    if (valid) patch({ theme: { ...theme, [key]: clean } });
+function rememberedCharter() {
+  try {
+    return localStorage.getItem("charter");
+  } catch {
+    return null;
   }
-  function preset(t: Theme) {
-    setValues({});
-    for (const key of invalid) flag(key, false);
-    patch({ theme: t });
-  }
-  return (
-    <section className="editor" aria-label="Apparence du client">
-      <div className="group">
-        <div className="line">
-          <h2>Couleurs</h2>
-          <button
-            className="subtle"
-            onClick={() => preset(original)}
-            title="Rétablir les couleurs et les polices d’Idéosphère"
-          >
-            <RotateCcw /> Rétablir
-          </button>
-        </div>
-        <div className="color-grid">
-          {(Object.keys(colors) as Color[]).map((key) => (
-            <div key={key}>
-              <label htmlFor={"hex-" + key}>{colors[key]}</label>
-              <div className="color-field">
-                <input
-                  type="color"
-                  aria-label={"Choisir la couleur · " + colors[key]}
-                  value={theme[key]}
-                  onChange={(event) => paint(key, event.target.value)}
-                />
-                <input
-                  id={"hex-" + key}
-                  spellCheck={false}
-                  autoComplete="off"
-                  maxLength={7}
-                  aria-invalid={invalid.includes(key)}
-                  value={values[key] ?? theme[key]}
-                  onFocus={(e) => e.target.select()}
-                  onChange={(event) => paint(key, event.target.value)}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
-        {!!invalid.length && (
-          <p className="row-error">Utilisez six chiffres hexadécimaux, par exemple #E894FF.</p>
-        )}
-        {!!contrast.length && (
-          <p className="row-error">
-            Contraste insuffisant avec le fond pour{" "}
-            {contrast.map((k) => colors[k].toLowerCase()).join(", ")}. Visez un rapport de 4,5 ou plus.
-          </p>
-        )}
-      </div>
-      <div className="group">
-        <h2>Typographies</h2>
-        {(["heading", "body"] as const).map((key) => (
-          <div className="type-row" key={key}>
-            <label htmlFor={key}>{key === "heading" ? "Titres et mots-clés" : "Texte courant"}</label>
-            <div className={"select font-" + theme[key]}>
-              <select
-                id={key}
-                value={theme[key]}
-                onChange={(event) => patch({ theme: { ...theme, [key]: event.target.value } })}
-              >
-                {Object.entries(fonts)
-                  .filter(([id]) => key !== "body" || id !== "anton")
-                  .map(([id, label]) => (
-                    <option value={id} key={id}>
-                      {label}
-                    </option>
-                  ))}
-              </select>
-              <ChevronDown />
-            </div>
-          </div>
-        ))}
-      </div>
-      <div className="group">
-        <h2>Chartes de départ</h2>
-        <div className="presets">
-          {presets.map(([label, t]) => (
-            <button
-              key={label}
-              aria-pressed={Object.entries(t).every(([k, v]) => theme[k as keyof Theme] === v)}
-              onClick={() => preset(t)}
-            >
-              <span className="palette">
-                {[t.background, t.words, t.highlight].map((c) => (
-                  <i key={c} style={{ background: c }} />
-                ))}
-              </span>
-              {label}
-            </button>
-          ))}
-        </div>
-      </div>
-    </section>
-  );
 }
-
 function App({ initial }: { initial: Bootstrap }) {
-  const [profiles, setProfiles] = useState(initial.profiles);
+  const [charters, setCharters] = useState(initial.charters);
   const [draft, setDraft] = useState(
-    () => initial.profiles.find((p) => p.id === localStorage.getItem("profile")) ?? initial.profiles[0]!,
+    () => initial.charters.find((c) => c.id === rememberedCharter()) ?? initial.charters[0]!,
   );
+  const saved = charters.find((c) => c.id === draft.id)!;
+  const [models, setModels] = useState(initial.models);
+  const [savedModels, rememberModels] = useState(initial.models);
   const [tab, setTab] = useState(currentTab);
-  useEffect(() => {
-    document.title =
-      { workshops: "Ateliers", appearance: "Apparence", models: "Intelligence artificielle" }[tab] +
-      " · Idéosphère";
-  }, [tab]);
-  useEffect(() => {
-    const navigate = () => setTab(currentTab());
-    window.addEventListener("hashchange", navigate);
-    return () => window.removeEventListener("hashchange", navigate);
-  }, []);
-  function openTab(value: "appearance" | "models" | "workshops") {
-    history.replaceState(
-      null,
-      "",
-      value === "models" ? "#ia" : value === "appearance" ? "#apparence" : "#ateliers",
-    );
-    setTab(value);
-  }
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState("");
-  const [error, setError] = useState("");
-  const [invalid, setInvalid] = useState<Color[]>([]);
-  const [reset, setReset] = useState(0);
-  const [newName, setNewName] = useState("");
+  const [view, show] = useState<View>("groups");
+  const [index, pick] = useState(0);
+  const [busy, working] = useState(false);
+  const [invalid, flag] = useState(false);
+  const [reset, remount] = useState(0);
+  const [feedback, notify] = useState("");
+  const [error, report] = useState("");
+  const [newName, name] = useState("");
+  const [renaming, rename] = useState(false);
   const dialog = useRef<HTMLDialogElement>(null);
-  const saved = profiles.find((p) => p.id === draft.id)!;
   const { id, ...payload } = draft;
-  const dirty = JSON.stringify(draft) !== JSON.stringify(saved) || !!invalid.length;
-  const valid = !invalid.length && updateSchema.safeParse(payload).success;
-  useEffect(() => {
-    if (!dirty) return;
-    const warn = (event: BeforeUnloadEvent) => {
-      event.preventDefault();
-      event.returnValue = true;
-    };
-    window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
-  }, [dirty]);
-  useEffect(() => {
-    const timer = setTimeout(() => setFeedback(""), 3800);
-    return () => clearTimeout(timer);
-  }, [feedback]);
-  function patch(data: Partial<Profile>) {
-    setDraft({ ...draft, ...data });
-    setFeedback("");
-    setError("");
+  const editingModels = tab === "models";
+  const dirty = editingModels
+    ? JSON.stringify(models) !== JSON.stringify(savedModels)
+    : invalid || JSON.stringify(saved) !== JSON.stringify(draft);
+  const valid = editingModels
+    ? modelSettingsSchema.safeParse(models).success
+    : !invalid && updateCharterSchema.safeParse(payload).success;
+  const title = {
+    workshops: "Ateliers",
+    appearance: "Chartes graphiques",
+    models: "Intelligence artificielle",
+  }[tab];
+  const urlFor = (page: typeof tab) =>
+    page === "models" ? "#ia" : page === "appearance" ? "#chartes" : "#ateliers";
+  function resetMessages() {
+    notify("");
+    report("");
   }
-  function choose(profile: Profile) {
-    localStorage.setItem("profile", profile.id);
-    setDraft(profile);
-    setError("");
-    setFeedback("");
-    setInvalid([]);
-    setReset((x) => x + 1);
+  function choose(c: Charter) {
+    try {
+      localStorage.setItem("charter", c.id);
+    } catch {
+      /* The current selection also works without browser storage. */
+    }
+    setDraft(c);
+    flag(false);
+    remount((x) => x + 1);
+    resetMessages();
+  }
+  function cancel() {
+    setModels(savedModels);
+    choose(saved);
   }
   function leave() {
-    return !dirty || confirm("Abandonner les modifications non enregistrées de ce profil ?");
+    return !dirty || confirm("Abandonner les modifications non enregistrées ?");
   }
+  function navigate(page: typeof tab) {
+    if (page !== tab && !busy && leave()) {
+      cancel();
+      setTab(page);
+    } else page = tab;
+    history.replaceState(null, "", urlFor(page));
+  }
+  useEffect(() => {
+    document.title = title + " · Idéosphère";
+  }, [title]);
+  useEffect(() => {
+    function change() {
+      navigate(currentTab());
+    }
+    const warn = (e: BeforeUnloadEvent) => {
+      if (dirty) {
+        e.preventDefault();
+        e.returnValue = true;
+      }
+    };
+    window.addEventListener("hashchange", change);
+    window.addEventListener("beforeunload", warn);
+    return () => {
+      window.removeEventListener("hashchange", change);
+      window.removeEventListener("beforeunload", warn);
+    };
+  });
+  useEffect(() => {
+    if (!feedback) return;
+    const timer = setTimeout(() => notify(""), 3800);
+    return () => clearTimeout(timer);
+  }, [feedback]);
+  function openName(edit = false) {
+    resetMessages();
+    rename(edit);
+    name(edit ? draft.name : "");
+    dialog.current?.showModal();
+    const input = dialog.current?.querySelector("input");
+    input?.focus();
+    input?.select();
+  }
+  const duplicate = charters.some(
+    (c) =>
+      c.name.trim().toLocaleLowerCase("fr") === newName.trim().toLocaleLowerCase("fr") &&
+      (!renaming || c.id !== id),
+  );
   async function submit(create = false) {
-    if (busy) return;
-    setError("");
-    setBusy(true);
+    if (busy || !valid) return;
+    working(true);
+    resetMessages();
     try {
-      const result = await (create
-        ? api<Profile>("clients", "POST", { name: newName })
-        : api<Profile>("clients/" + id, "PUT", payload));
-      setProfiles(create ? [...profiles, result] : profiles.map((p) => (p.id === id ? result : p)));
-      choose(result);
-      setNewName("");
-      dialog.current?.close();
-      setFeedback(create ? "Client créé" : "Modifications enregistrées");
+      if (editingModels) {
+        const result = await api<ModelSettings>("models", "PUT", models);
+        setModels(result);
+        rememberModels(result);
+        notify("Réglages IA enregistrés pour tous les ateliers.");
+      } else {
+        const result = await (create
+          ? api<Charter>("charters", "POST", { name: newName.trim(), theme: draft.theme })
+          : api<Charter>("charters/" + id, "PUT", payload));
+        setCharters(create ? [...charters, result] : charters.map((c) => (c.id === id ? result : c)));
+        choose(result);
+        if (create) {
+          dialog.current?.close();
+          setTab("appearance");
+          history.replaceState(null, "", "#chartes");
+        }
+        notify(
+          create
+            ? "Charte créée. Vous pouvez ajuster les couleurs et les polices."
+            : "Charte enregistrée. Les ateliers existants gardent leur apparence.",
+        );
+      }
     } catch (e) {
-      setError((e as Error).message);
+      report((e as Error).message);
     } finally {
-      setBusy(false);
+      working(false);
     }
   }
-  function newClient(event: FormEvent) {
+  function confirmName(event: FormEvent) {
     event.preventDefault();
-    if (nameSchema.safeParse(newName).success && leave()) void submit(true);
+    if (duplicate || !nameSchema.safeParse(newName).success) return;
+    if (renaming) {
+      setDraft({ ...draft, name: newName.trim() });
+      dialog.current?.close();
+    } else void submit(true);
   }
   return (
     <>
@@ -289,44 +203,36 @@ function App({ initial }: { initial: Bootstrap }) {
               SPHÈRE
             </b>
           </div>
-          <div className="client">
-            <label htmlFor="client">Client</label>
-            <div className="select">
-              <select
-                id="client"
-                value={id}
-                disabled={busy}
-                onChange={(event) => {
-                  if (leave()) choose(profiles.find((p) => p.id === event.target.value)!);
-                }}
-              >
-                {profiles.map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.name}
-                  </option>
-                ))}
-              </select>
-              <ChevronDown />
-            </div>
-            <button
-              className="square"
-              title="Créer un client"
-              aria-label="Créer un client"
-              disabled={busy}
-              onClick={() => {
-                setError("");
-                dialog.current?.showModal();
-              }}
-            >
-              <Plus />
+          <nav aria-label="Navigation principale">
+            <button aria-pressed={tab === "workshops"} onClick={() => navigate("workshops")}>
+              <UsersRound /> Ateliers
             </button>
-          </div>
-          <div className="actions" hidden={tab === "workshops" && !dirty}>
+            <button
+              aria-label="Chartes graphiques"
+              aria-pressed={tab === "appearance"}
+              onClick={() => navigate("appearance")}
+            >
+              <Palette />{" "}
+              <span>
+                Chartes<span className="nav-full"> graphiques</span>
+              </span>
+            </button>
+            <button
+              aria-label="Intelligence artificielle"
+              aria-pressed={editingModels}
+              onClick={() => navigate("models")}
+            >
+              <Cpu />
+              <span className="nav-full">Intelligence artificielle</span>
+              <span className="nav-brief">IA</span>
+            </button>
+          </nav>
+          <div className="actions" hidden={tab === "workshops"}>
             {dirty && (
               <button
                 className="subtle cancel"
                 disabled={busy}
-                onClick={() => choose(saved)}
+                onClick={cancel}
                 aria-label="Annuler les modifications"
               >
                 <Undo2 />
@@ -347,100 +253,162 @@ function App({ initial }: { initial: Bootstrap }) {
       </header>
       <main className="shell">
         <div className="intro">
-          <h1>{tab === "workshops" ? "Ateliers" : "Réglages client"}</h1>
-          <nav aria-label="Navigation principale">
-            <button aria-pressed={tab === "workshops"} onClick={() => openTab("workshops")}>
-              <UsersRound /> Ateliers
-            </button>
-            <button aria-pressed={tab === "appearance"} onClick={() => openTab("appearance")}>
-              <Palette /> Apparence
-            </button>
-            <button aria-pressed={tab === "models"} onClick={() => openTab("models")}>
-              <Cpu /> Intelligence artificielle
-            </button>
-          </nav>
+          <h1>{title}</h1>
+          {tab === "appearance" && (
+            <div className="charter-tools">
+              <div className="select">
+                <select
+                  id="charter"
+                  aria-label="Charte à modifier"
+                  disabled={busy}
+                  value={id}
+                  onChange={(e) => {
+                    if (leave()) choose(charters.find((c) => c.id === e.target.value)!);
+                  }}
+                >
+                  {charters.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.id === id ? draft.name : c.name}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown />
+              </div>
+              <button
+                className="square"
+                onClick={() => openName(true)}
+                disabled={busy}
+                title="Renommer la charte"
+                aria-label="Renommer la charte"
+              >
+                <Pencil />
+              </button>
+              <button
+                className="new-charter"
+                onClick={() => openName()}
+                disabled={busy || !valid}
+                aria-label="Nouvelle charte"
+              >
+                <Plus />
+                <span>Nouvelle charte</span>
+              </button>
+            </div>
+          )}
         </div>
         <div
           role="status"
           className={error || feedback || (dirty && !valid) ? "status" : "status empty"}
         >
-          {error ||
-            feedback ||
-            (dirty && !valid
-              ? "Vérifiez les réglages " +
-                (invalid.length || lowContrast(draft.theme).length
-                  ? "d’apparence"
-                  : "d’intelligence artificielle") +
-                " avant d’enregistrer."
-              : "")}
+          {error || feedback || (dirty && !valid ? "Vérifiez les réglages avant d’enregistrer." : "")}
         </div>
         <div inert={busy} className="workspace">
           <div hidden={tab !== "workshops"}>
-            <Workshops key={id} profile={saved} dirty={dirty} />
+            <Workshops charter={saved} charters={charters} choose={choose} add={() => openName()} />
           </div>
-          <div className="layout" hidden={tab !== "appearance"}>
-            <Appearance
-              key={reset}
-              draft={draft}
-              patch={patch}
-              invalid={invalid}
-              flag={(key, bad) =>
-                setInvalid((old) => [...old.filter((k) => k !== key), ...(bad ? [key] : [])])
-              }
-            />
-            <Preview key={id} name={draft.name} theme={draft.theme} />
-          </div>
-          {tab === "models" && (
+          {tab === "appearance" && (
+            <div className="layout">
+              <Appearance
+                key={reset}
+                draft={draft}
+                patch={(theme) => {
+                  setDraft({ ...draft, theme });
+                  resetMessages();
+                }}
+                flag={flag}
+                show={show}
+                view={view}
+                index={index}
+                pick={pick}
+              />
+              <Preview
+                name={draft.name}
+                theme={draft.theme}
+                view={view}
+                show={show}
+                index={index}
+                pick={pick}
+              />
+            </div>
+          )}
+          {editingModels && (
             <Models
-              key={id + reset}
-              draft={draft}
+              key={reset}
+              draft={models}
               configured={initial.configured}
               dirty={dirty}
-              change={(ai) => patch({ ai })}
+              change={(ai) => {
+                setModels({ ...models, ai });
+                resetMessages();
+              }}
             />
           )}
         </div>
       </main>
-      <dialog ref={dialog} onClose={() => setError("")} aria-labelledby="create-title">
-        <form onSubmit={newClient}>
+      <dialog
+        ref={dialog}
+        onClose={() => report("")}
+        onCancel={(e) => {
+          if (busy) e.preventDefault();
+        }}
+        aria-labelledby="create-title"
+      >
+        <form onSubmit={confirmName}>
           <div className="line">
-            <h2 id="create-title">Créer un client</h2>
+            <h2 id="create-title">{renaming ? "Renommer la charte" : "Nouvelle charte"}</h2>
             <button
               type="button"
               className="square"
               onClick={() => dialog.current?.close()}
+              disabled={busy}
               aria-label="Fermer"
             >
               <X />
             </button>
           </div>
-          <label htmlFor="new-name">Nom du client</label>
+          <label htmlFor="new-name">Nom de la charte</label>
           <input
             id="new-name"
             autoFocus
             maxLength={64}
             value={newName}
-            onChange={(e) => setNewName(e.target.value)}
+            disabled={busy}
+            onChange={(e) => {
+              name(e.target.value);
+              report("");
+            }}
             required
+            placeholder="Ex. Séminaire de rentrée"
           />
           <p>
-            Le nouveau profil reprend la charte Idéosphère et utilise Qwen en local pour les quatre
-            tâches de Collect. Les API externes restent bloquées.
+            {renaming
+              ? "Le nouveau nom sera appliqué à l’enregistrement."
+              : "La nouvelle charte reprend les couleurs et les polices de « " +
+                draft.name +
+                " ». Vous pourrez ensuite les modifier."}
           </p>
-          {error && (
+          {(error || duplicate) && (
             <p role="alert" className="row-error">
-              {error}
+              {error || "Une charte porte déjà ce nom."}
             </p>
           )}
-          <button className="primary" disabled={!newName.trim() || busy}>
-            <Plus /> Créer le profil
+          <button className="primary" disabled={!newName.trim() || busy || duplicate}>
+            {renaming ? (
+              <>
+                <Check />
+                Renommer
+              </>
+            ) : (
+              <>
+                <Plus />
+                Créer la charte
+              </>
+            )}
           </button>
         </form>
       </dialog>
     </>
   );
 }
-
 const root = createRoot(document.getElementById("root")!);
 root.render(<p className="loading">Ouverture d’Idéosphère…</p>);
 const query = new URLSearchParams(location.search);
