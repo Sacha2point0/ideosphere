@@ -34,6 +34,7 @@ export function Participant({ code }: { code: string }) {
   const locked = useRef(false);
   const writing = useRef<HTMLTextAreaElement>(null);
   const card = useRef<HTMLDivElement>(null);
+  const page = useRef<HTMLElement>(null);
   const flick = useRef<ReturnType<typeof tactileFlick> | null>(null);
   useLayoutEffect(() => {
     if (!card.current || session?.status !== "open") return;
@@ -42,6 +43,41 @@ export function Participant({ code }: { code: string }) {
     return () => {
       motion.dispose();
       flick.current = null;
+    };
+  }, [identity, session?.status]);
+  // On mobile the keyboard can shrink only the visual viewport, leaving
+  // dvh unchanged. Keep both the grip and the submit button within reach.
+  useLayoutEffect(() => {
+    const viewport = window.visualViewport;
+    const root = page.current;
+    const editor = writing.current;
+    if (!viewport || !root || !editor || session?.status !== "open") return;
+    let frame = 0;
+    function fit() {
+      if (!viewport || !root || !editor || viewport.scale !== 1) return;
+      const keyboard = innerHeight - viewport.height > 100;
+      root.toggleAttribute("data-keyboard", keyboard);
+      root.style.setProperty("--usable-height", viewport.height + "px");
+      cancelAnimationFrame(frame);
+      if (keyboard && document.activeElement === editor) {
+        frame = requestAnimationFrame(() => {
+          const form = editor.form;
+          if (!form) return;
+          const rect = form.getBoundingClientRect();
+          const delta = Math.min(rect.top - 4, rect.bottom - viewport.height + 8) - viewport.offsetTop;
+          if (delta > 0) window.scrollBy(0, delta);
+        });
+      }
+    }
+    fit();
+    viewport.addEventListener("resize", fit);
+    editor.addEventListener("focus", fit);
+    return () => {
+      cancelAnimationFrame(frame);
+      viewport.removeEventListener("resize", fit);
+      editor.removeEventListener("focus", fit);
+      root.removeAttribute("data-keyboard");
+      root.style.removeProperty("--usable-height");
     };
   }, [identity, session?.status]);
   useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session?.status]);
@@ -89,7 +125,7 @@ export function Participant({ code }: { code: string }) {
       store(fresh());
       confirm(true);
       if (flick.current === motion) motion?.restore(true);
-      requestAnimationFrame(() => writing.current?.focus());
+      requestAnimationFrame(() => writing.current?.focus({ preventScroll: true }));
     } catch (e) {
       if (flick.current === motion) motion?.restore(false);
       setError(message(e));
@@ -108,7 +144,12 @@ export function Participant({ code }: { code: string }) {
     long = session.question.length > 130;
   const canSend = open && !busy && !!draft.text.trim();
   return (
-    <main className="guest-page live-theme" style={variables(session.theme)}>
+    <main
+      ref={page}
+      className="guest-page live-theme"
+      data-writing={identity && open ? "" : undefined}
+      style={variables(session.theme)}
+    >
       <div className="guest-inner">
         <div className="guest-top">
           <Brand title={session.title} />
@@ -155,7 +196,7 @@ export function Participant({ code }: { code: string }) {
         )}
         {identity && (
           <form
-            className="guest-form"
+            className="guest-form guest-compose"
             hidden={!open}
             onSubmit={(e) => {
               e.preventDefault();
@@ -166,7 +207,7 @@ export function Participant({ code }: { code: string }) {
               <label htmlFor="guest-idea">Votre idée</label>
               <span className="guest-by">
                 <UserRound />
-                {identity.alias}
+                <span>{identity.alias}</span>
               </span>
             </div>
             <div className="flick-stage">
@@ -201,6 +242,7 @@ export function Participant({ code }: { code: string }) {
                 <button
                   type="button"
                   className="swipe"
+                  onMouseDown={(e) => e.preventDefault()}
                   aria-label="Lancer l’idée vers le haut"
                   disabled={!canSend || draft.pending}
                   onClick={(e) => {
@@ -235,7 +277,12 @@ export function Participant({ code }: { code: string }) {
               </span>
               <span>{draft.text.length} / 400</span>
             </div>
-            <button type="submit" className="send-btn" disabled={!canSend}>
+            <button
+              type="submit"
+              className="send-btn"
+              disabled={!canSend}
+              onMouseDown={(e) => e.preventDefault()}
+            >
               {draft.pending ? (
                 <>
                   <RefreshCw /> {busy ? "Envoi en cours" : "Réessayer l’envoi"}

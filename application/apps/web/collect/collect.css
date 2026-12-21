@@ -413,8 +413,12 @@ details.guest-question {
   color: var(--board);
 }
 .guest-form .send-btn:hover:not(:disabled) {
-  background: var(--word);
   color: var(--board);
+}
+@media (hover: hover) and (pointer: fine) {
+  .guest-form .send-btn:hover:not(:disabled) {
+    background: var(--word);
+  }
 }
 .guest-form .send-btn svg {
   width: 23px;
@@ -435,9 +439,38 @@ details.guest-question {
   overflow-wrap: anywhere;
   max-width: 64%;
 }
+/* The editor fills the space between the workshop question and the send
+   action. With long questions the minimum card size keeps the page scrollable. */
+.guest-page[data-writing] {
+  --bottom-gap: max(16px, env(safe-area-inset-bottom));
+  --usable-height: 100dvh;
+  min-height: var(--usable-height);
+  padding-bottom: var(--bottom-gap);
+}
+[data-writing] .guest-inner {
+  min-height: calc(var(--usable-height) - var(--bottom-gap));
+  display: flex;
+  flex-direction: column;
+}
+[data-writing] .guest-question {
+  margin: clamp(16px, 3dvh, 30px) 0 0;
+}
+.guest-form.guest-compose {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  margin-top: clamp(16px, 3dvh, 28px);
+}
+.guest-compose .guest-receipt {
+  margin: 10px 0 14px;
+}
+.guest-compose .guest-receipt span:last-child {
+  white-space: nowrap;
+}
 .flick-stage {
   position: relative;
-  perspective: 650px;
+  flex: 1 0 180px;
+  max-height: 560px;
   --flick-shadow: color-mix(in srgb, var(--board) 35%, transparent);
 }
 .flick-stage[data-phase] {
@@ -446,7 +479,7 @@ details.guest-question {
 .flick-stage::before {
   content: "";
   position: absolute;
-  inset: -35% -10%;
+  inset: -36px -10%;
   background: radial-gradient(
     ellipse at center,
     color-mix(in srgb, var(--hi) 27%, transparent),
@@ -455,53 +488,59 @@ details.guest-question {
   opacity: var(--glow, 0);
   pointer-events: none;
 }
+.flick-stage[data-phase="flight"]::before {
+  opacity: 0;
+  transition: opacity 190ms ease-out;
+}
 .flick-card {
-  position: relative;
-  background: color-mix(in srgb, var(--paper) 93%, var(--hi));
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  background: var(--hi);
   color: var(--board);
-  border-radius: 22px;
+  border-radius: 20px;
   box-shadow: 0 10px 24px var(--flick-shadow);
-  transform-style: preserve-3d;
 }
 .flick-stage[data-phase] .flick-card {
   will-change: transform, opacity;
 }
 .flick-stage[data-phase="flight"] .flick-card {
+  position: fixed;
+  inset: auto;
   pointer-events: none;
 }
-.flick-stage[data-phase="flight"] .swipe {
-  visibility: hidden;
-}
-.flick-stage[data-armed] .flick-card {
-  background: color-mix(in srgb, var(--hi) 42%, var(--paper));
-}
 .guest-form .flick-card textarea {
+  flex: 1 1 0;
   width: 100%;
-  min-height: 132px;
+  min-height: 0;
   resize: none;
-  border-radius: 22px 22px 0 0;
+  appearance: none;
+  border-radius: inherit;
   background: transparent;
-  padding: 18px 20px 14px;
-  font:
-    610 clamp(19px, 5vw, 23px) / 1.28 var(--reading),
-    sans-serif;
-  letter-spacing: -0.025em;
+  color: inherit;
+  -webkit-text-fill-color: currentColor;
+  padding: clamp(14px, 5vw, 22px) clamp(16px, 5vw, 22px) 8px;
+  font: 610 clamp(19px, 5.4vw, 24px) / 1.32 var(--reading), sans-serif;
+  letter-spacing: -0.02em;
   overscroll-behavior: contain;
   scrollbar-width: thin;
-}
-.flick-card:has(textarea:focus-visible) {
-  outline: 3px solid var(--hi);
-  outline-offset: 3px;
+  scrollbar-color: var(--board) transparent;
 }
 .guest-form .flick-card textarea:focus-visible {
   outline: none;
 }
+.guest-compose .line:has(+ .flick-stage textarea:focus-visible) label {
+  color: var(--hi);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
 .guest-form .swipe {
-  width: calc(100% - 32px);
-  margin: 0 16px;
+  width: 100%;
+  padding: 4px 8px 8px;
+  flex: none;
   min-height: 52px;
   color: var(--board);
-  border-top: 1px solid color-mix(in srgb, var(--board) 16%, transparent);
   font-weight: 650;
   font-size: 14px;
   touch-action: none;
@@ -519,11 +558,7 @@ details.guest-question {
 .swipe span:first-child {
   display: grid;
   place-items: center;
-  width: 27px;
-  height: 27px;
   flex: none;
-  border-radius: 50%;
-  background: var(--hi);
 }
 .swipe span:last-child,
 .flick-stage[data-armed] .swipe span:nth-child(2) {
@@ -534,6 +569,60 @@ details.guest-question {
 }
 .flick-stage[data-phase="drag"] .swipe {
   cursor: grabbing;
+}
+.flick-stage[data-phase="flight"] .swipe:disabled {
+  opacity: 0;
+  transition: opacity 140ms ease-out;
+}
+@media (max-width: 720px) {
+  .guest-page[data-writing] {
+    padding-inline: clamp(12px, 3.8vw, 20px);
+  }
+  [data-writing] .guest-top {
+    min-height: 64px;
+  }
+  [data-writing] h1.guest-question {
+    font-size: clamp(26px, 7.5vw, 36px);
+  }
+  .guest-form .guest-by {
+    white-space: nowrap;
+    overflow: hidden;
+  }
+  .guest-by span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+.guest-page[data-keyboard] {
+  --bottom-gap: 8px;
+}
+[data-keyboard] .guest-top {
+  min-height: 48px;
+}
+[data-keyboard] .guest-top .collect-brand svg {
+  width: 26px;
+  height: 26px;
+}
+[data-keyboard] .guest-question,
+[data-keyboard] .guest-compose {
+  margin-top: 8px;
+}
+[data-keyboard] h1.guest-question {
+  font-size: 22px;
+}
+[data-keyboard] .flick-stage {
+  flex-basis: 138px;
+}
+[data-keyboard] .flick-card textarea {
+  padding-top: 10px;
+  font-size: 18px;
+}
+[data-keyboard] .guest-receipt {
+  margin: 5px 0 7px;
+}
+[data-keyboard] .send-btn,
+[data-keyboard] .swipe {
+  min-height: 48px;
 }
 .edit-pending {
   width: 100%;

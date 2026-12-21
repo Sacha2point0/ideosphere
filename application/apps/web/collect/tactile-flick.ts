@@ -15,6 +15,32 @@ export function shouldLaunch(y: number, vy: number) {
   return y < -125 || (y < -22 && vy < -450);
 }
 
+// Limit only the rendered displacement. A long swipe on a short screen
+// still uses the full measured distance for arming and release.
+export function dragOffset(y: number, center: number, height: number) {
+  // Reserve room for the tilted card itself, even above a virtual keyboard.
+  const travel = Math.max(12, center - Math.max(70, 0.46 * height + 12));
+  const free = travel * 0.55;
+  if (-y <= free) return y;
+  return -free - (travel - free) * Math.tanh((-y - free) / (travel - free));
+}
+
+// Keep the vanishing point inside the visible screen. The speed of a
+// fast flick can shorten the flight, but never skip its last frames.
+export function flightTarget(
+  center: number,
+  x: number,
+  y: number,
+  vx: number,
+  vy: number,
+  width: number,
+) {
+  const endY = Math.min(y - 16, 26 - center);
+  const duration = clamp(280 + (y - endY) * 0.42 - Math.min(110, Math.max(0, -vy) * 0.06), 260, 490);
+  const drift = clamp(vx * 0.075, -width * 0.16, width * 0.16);
+  return { x: clamp(x + drift, -width * 0.36, width * 0.36), y: endY, duration };
+}
+
 export function tactileFlick(card: HTMLElement) {
   const stage = card.parentElement!;
   const editor = card.querySelector("textarea")!;
@@ -27,6 +53,8 @@ export function tactileFlick(card: HTMLElement) {
     ry = 0,
     s = 1,
     vr = 0;
+  let centerAtPress = 0,
+    heightAtPress = 0;
   let sx = 0,
     sy = 0,
     gx = 0,
@@ -34,20 +62,21 @@ export function tactileFlick(card: HTMLElement) {
     raf = 0;
   let pointer: number | undefined;
   let points: Sample[] = [];
-  let finishFlight: (() => void) | undefined;
+  let flight: Animation | undefined;
   let returning: Animation | undefined;
-  function paint(opacity = 1) {
+  function paint() {
     const stretch = clamp(Math.hypot(vx, vy) / 10000, 0, 0.2);
-    card.style.transform = `translate3d(${x}px,${y}px,0) rotateZ(${r}deg) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s * (1 - stretch * 0.3)},${s * (1 + stretch)})`;
-    card.style.opacity = String(opacity);
+    const offsetY = dragOffset(y, centerAtPress, heightAtPress);
+    card.style.transform = `translate3d(${x}px,${offsetY}px,0) perspective(850px) rotateZ(${r}deg) rotateX(${rx}deg) rotateY(${ry}deg) scale(${s * (1 - stretch * 0.3)},${s * (1 + stretch)})`;
     card.style.boxShadow = `${-ry * 0.55}px ${10 + Math.abs(rx) * 0.5}px ${24 + (1 - s) * 50}px var(--flick-shadow)`;
-    stage.style.setProperty("--glow", String(clamp(Math.hypot(x, y) / 140, 0, 0.8) * opacity));
+    stage.style.setProperty("--glow", String(clamp(Math.hypot(x, y) / 140, 0, 0.8)));
   }
   function reset() {
     cancelAnimationFrame(raf);
     returning?.cancel();
-    finishFlight?.();
-    finishFlight = undefined;
+    flight?.cancel();
+    flight = undefined;
+    for (const prop of ["left", "top", "width", "height"]) card.style.removeProperty(prop);
     pointer = undefined;
     points = [];
     x = y = vx = vy = r = rx = ry = vr = 0;
@@ -56,7 +85,6 @@ export function tactileFlick(card: HTMLElement) {
     stage.removeAttribute("data-armed");
     stage.style.removeProperty("--glow");
     card.style.removeProperty("transform");
-    card.style.removeProperty("opacity");
     card.style.removeProperty("box-shadow");
   }
   function spring() {
@@ -95,7 +123,7 @@ export function tactileFlick(card: HTMLElement) {
     raf = requestAnimationFrame(step);
   }
   function press(e: PointerEvent) {
-    if (pointer !== undefined || !e.isPrimary || e.button !== 0 || finishFlight) return;
+    if (pointer !== undefined || !e.isPrimary || e.button !== 0 || flight) return;
     // Leave selection and scrolling to the editor. Its lower grip always
     // remains draggable, including while a long contribution is being edited.
     if (
@@ -109,6 +137,9 @@ export function tactileFlick(card: HTMLElement) {
     returning?.cancel();
     pointer = e.pointerId;
     vx = vy = 0;
+    const origin = stage.getBoundingClientRect();
+    heightAtPress = origin.height;
+    centerAtPress = origin.top + origin.height / 2 - (window.visualViewport?.offsetTop ?? 0);
     const rect = card.getBoundingClientRect();
     gx = clamp((e.clientX - rect.left - rect.width / 2) / (rect.width / 2), -1, 1);
     gy = clamp((e.clientY - rect.top - rect.height / 2) / (rect.height / 2), -1, 1);
@@ -141,9 +172,9 @@ export function tactileFlick(card: HTMLElement) {
   function release(id: number, cancelled = false) {
     if (pointer !== id) return false;
     pointer = undefined;
-    stage.removeAttribute("data-armed");
     ({ vx, vy } = velocity(points, performance.now()));
     if (!cancelled && stage.dataset.phase === "drag" && shouldLaunch(y, vy)) return true;
+    stage.removeAttribute("data-armed");
     if (cancelled) vx = vy = 0;
     if (stage.dataset.phase) spring();
     else reset();
@@ -160,40 +191,44 @@ export function tactileFlick(card: HTMLElement) {
       reset();
       return Promise.resolve();
     }
+    // Freeze the original box before readOnly can dismiss the software
+    // keyboard. The flex stage stays in flow and reserves the next card.
+    const rect = stage.getBoundingClientRect();
+    const center = rect.top + rect.height / 2 - (window.visualViewport?.offsetTop ?? 0);
+    const target = flightTarget(
+      center,
+      x,
+      dragOffset(y, centerAtPress, heightAtPress),
+      vx,
+      vy,
+      rect.width,
+    );
+    const start =
+      card.style.transform ||
+      "translate3d(0,0,0) perspective(850px) rotateZ(0deg) rotateX(0deg) rotateY(0deg) scale(1,1)";
+    const tilt = r + clamp(vx * 0.012, -14, 14);
+    const end = `translate3d(${target.x}px,${target.y}px,0) perspective(850px) rotateZ(${tilt}deg) rotateX(-30deg) rotateY(0deg) scale(.055,.055)`;
     stage.dataset.phase = "flight";
-    const origin = stage.getBoundingClientRect();
-    vy = Math.min(-380, vy);
-    vx = clamp(vx, -2200, 2200);
-    vr = clamp(vx * 0.03 - r * 0.5, -85, 85);
-    let previous = performance.now(),
-      time = 0;
-    return new Promise<void>((resolve) => {
-      finishFlight = resolve;
-      function step(now: number) {
-        const dt = clamp((now - previous) / 1000, 0, 0.033);
-        previous = now;
-        time += dt;
-        const friction = Math.exp(-1.3 * dt);
-        vx *= friction;
-        vy = vy * friction - 650 * dt;
-        x += vx * dt;
-        y += vy * dt;
-        r += vr * dt;
-        rx += (-32 - rx) * dt * 3;
-        ry *= Math.exp(-3 * dt);
-        s += (0.62 - s) * dt * 3.5;
-        const center = origin.top + origin.height / 2 + y - (window.visualViewport?.offsetTop ?? 0);
-        const opacity = clamp((center + 80) / 145, 0, 1);
-        paint(opacity);
-        if (opacity > 0 && Math.abs(x) < innerWidth + 180 && time < 3) raf = requestAnimationFrame(step);
-        else {
-          paint(0);
-          finishFlight = undefined;
-          resolve();
-        }
-      }
-      raf = requestAnimationFrame(step);
+    Object.assign(card.style, {
+      left: rect.left + "px",
+      top: rect.top + "px",
+      width: rect.width + "px",
+      height: rect.height + "px",
     });
+    flight = card.animate(
+      [
+        { transform: start, opacity: 1 },
+        { offset: 0.62, opacity: 0.98 },
+        { transform: end, opacity: 0 },
+      ],
+      { duration: target.duration, easing: "cubic-bezier(.27,.38,.55,1)", fill: "forwards" },
+    );
+    // Stay invisible until the server confirms, including on slow networks.
+    // Cancellation on unmount or a network error also settles the wait.
+    return flight.finished.then(
+      () => undefined,
+      () => undefined,
+    );
   }
   function restore(sent: boolean) {
     reset();
