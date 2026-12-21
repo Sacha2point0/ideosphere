@@ -23,15 +23,15 @@ import {
   type HostSession,
   type SessionItem,
 } from "../../packages/contracts/collect";
-import { apply, initialSession, type Actor, type SessionData } from "./collect-domain";
+import { extractKeywords } from "./structured";
+import { apply, publishKeywords, initialSession, type Actor, type SessionData } from "./collect-domain";
 import { LiveHub } from "./live";
 import { Store } from "./store";
 import { AIRouter, ModelError } from "../../packages/ai";
-import { providers } from "../../packages/contracts";
+import { localModels, providers } from "../../packages/contracts";
 import { vectorProximity } from "../../packages/contracts/proximity";
 import { hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
-import { suggestionRequest, suggestGroups } from "./group-suggestions";
 import { themeRequest } from "../../packages/contracts/themes";
 import { makeTheme, themeBasis } from "./themes";
 
@@ -70,31 +70,152 @@ export class CollectController {
     return row;
   }
 
+  // One short batch per workshop at a time, outside the write queue. The
+  // durable inbox survives a server restart and an unavailable inference service.
+  private jobs = new Map<string, ReturnType<typeof setTimeout>>();
+  private running = new Set<string>();
+  private closing = false;
+  async onApplicationBootstrap() {
+    const rows = await this.store.query<{ id: string }>(
+      "SELECT id FROM collect_sessions WHERE jsonb_array_length(data->'inbox')>0",
+    );
+    for (const { id } of rows) this.schedule(id);
+  }
+  onModuleDestroy() {
+    this.closing = true;
+    for (const timer of this.jobs.values()) clearTimeout(timer);
+    this.jobs.clear();
+  }
+  private schedule(id: string) {
+    if (this.closing || this.jobs.has(id) || this.running.has(id)) return;
+    this.jobs.set(
+      id,
+      setTimeout(() => {
+        this.jobs.delete(id);
+        this.running.add(id);
+        this.processKeywords(id)
+          .catch(() => {
+            // A DB failure leaves the original inbox untouched.
+            if (!this.closing) console.error("Lecture des contributions en attente impossible.");
+          })
+          .finally(() => this.nextBatch(id));
+      }, 120),
+    );
+  }
+  private async nextBatch(id: string) {
+    this.running.delete(id);
+    if (this.closing) return;
+    try {
+      if ((await this.find(id)).data.inbox?.some((item) => !item.issue)) this.schedule(id);
+    } catch {
+      /* The durable inbox is also checked after a restart. */
+    }
+  }
+  private async processKeywords(
+    id: string,
+    approved?: { ids: string[]; profileRevision: number; confirmRemote: boolean },
+  ) {
+    const { data, profile_id } = await this.find(id);
+    const batch = (data.inbox ?? [])
+      .filter((p) => (approved ? !!p.issue && approved.ids.includes(p.id) : !p.issue))
+      .slice(0, 8);
+    if (!batch.length) {
+      if (approved)
+        throw new ConflictException("Ces idées ont déjà été traitées. Actualisez la collecte.");
+      return;
+    }
+    const profile = await this.store.get(profile_id);
+    const route = profile?.ai.routes.suggest_keyword;
+    const external = !!route && !providers[route.provider].local;
+    if (
+      approved &&
+      (approved.ids.length !== batch.length || approved.profileRevision !== profile?.revision)
+    )
+      throw new ConflictException("La collecte ou le profil a changé. Réessayez.");
+    if (approved && external && !approved.confirmRemote)
+      throw new BadRequestException("Confirmez l’envoi externe.");
+    const ids = new Set(batch.map((p) => p.id));
+    let labels: string[] | undefined;
+    const needsConsent = external && !approved;
+    if (profile && route && !needsConsent) {
+      try {
+        labels = await extractKeywords(
+          this.ai,
+          profile,
+          batch.map((p) => p.source),
+        );
+      } catch {
+        /* Never replace a failed inference with a rule-based keyword. */
+      }
+    }
+    if (this.closing) return;
+    await this.persist(id, false, async (current) => {
+      if (labels && (await this.store.get(current.profile_id))?.revision === profile?.revision) {
+        publishKeywords(current.data, new Map(batch.map((idea, i) => [idea.id, labels![i]!])));
+      } else {
+        labels = undefined;
+        for (const entry of current.data.inbox ?? [])
+          if (ids.has(entry.id)) entry.issue = needsConsent ? "remote" : "failed";
+      }
+      return undefined;
+    });
+    if (approved && !labels)
+      throw new BadGatewayException(
+        "Extraction impossible. Les idées sont enregistrées. Vérifiez le modèle de mots-clés puis réessayez.",
+      );
+  }
+  @Post("workshops/:id/keywords")
+  async retryKeywords(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(
+      z.strictObject({
+        ids: z.array(z.uuid()).min(1).max(8),
+        profileRevision: z.number().int().positive(),
+        confirmRemote: z.boolean(),
+      }),
+      body,
+    );
+    if (this.running.has(id) || this.jobs.has(id))
+      throw new ConflictException("Le traitement des autres idées est en cours.");
+    this.running.add(id);
+    try {
+      await this.processKeywords(id, request);
+      return { ok: true };
+    } finally {
+      await this.nextBatch(id);
+    }
+  }
+
   // Serialise concurrent contributions within this process. A conditional UPDATE
   // also protects against a stale snapshot written by a different process.
   private pending = new Map<string, Promise<void>>();
   private async change(id: string, cmd: Command, actor: Actor) {
-    return this.persist(id, ["timer", "status", "configure"].includes(cmd.type), (row) => {
-      const { data } = row;
-      const before = (data.board?.groups ?? []).filter((g) => data.themes?.[g.number]?.length);
-      const result = apply(data, cmd, actor);
-      if (before.length && (cmd.type === "structure" || cmd.type === "remove")) {
-        const archived = before
-          .filter((g) => !data.board?.groups.some((now) => now.number === g.number))
-          .map((g) => g.number);
-        if (archived.some((n) => !cmd.archive?.includes(n)))
-          throw new ConflictException({
-            code: "archive_themes",
-            archive: archived,
-            message:
-              "Cette action archivera " +
-              (archived.length === 1 ? "le thème du groupe " : "les thèmes des groupes ") +
-              archived.join(", ") +
-              ". Continuer ?",
-          });
-      }
-      return result;
-    });
+    const receipt = await this.persist(
+      id,
+      ["timer", "status", "configure"].includes(cmd.type),
+      (row) => {
+        const { data } = row;
+        const before = (data.board?.groups ?? []).filter((g) => data.themes?.[g.number]?.length);
+        const result = apply(data, cmd, actor);
+        if (before.length && (cmd.type === "structure" || cmd.type === "remove")) {
+          const archived = before
+            .filter((g) => !data.board?.groups.some((now) => now.number === g.number))
+            .map((g) => g.number);
+          if (archived.some((n) => !cmd.archive?.includes(n)))
+            throw new ConflictException({
+              code: "archive_themes",
+              archive: archived,
+              message:
+                "Cette action archivera " +
+                (archived.length === 1 ? "le thème du groupe " : "les thèmes des groupes ") +
+                archived.join(", ") +
+                ". Continuer ?",
+            });
+        }
+        return result;
+      },
+    );
+    if (cmd.type === "write" && !("duplicate" in receipt && receipt.duplicate)) this.schedule(id);
+    return receipt;
   }
   private async persist(
     id: string,
@@ -135,7 +256,7 @@ export class CollectController {
       Omit<SessionItem, "shared">
     >(`SELECT id, profile_id AS "profileId", data->>'title' AS title, data->>'question' AS question,
       data->>'status' AS status, (data->'created') AS created,
-      jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)')) AS count
+      jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
       FROM collect_sessions ORDER BY created_at DESC`);
     const active = this.live.sharedWorkshop;
     return sessions.map((session) => ({ ...session, shared: active?.id === session.id }));
@@ -173,6 +294,11 @@ export class CollectController {
     return {
       ...participantView(row),
       board: hostBoard(row.data.board),
+      keywords: {
+        waiting: row.data.inbox?.filter((p) => !p.issue).length ?? 0,
+        retry: row.data.inbox?.filter((p) => p.issue === "failed").map((p) => p.id) ?? [],
+        confirmation: row.data.inbox?.filter((p) => p.issue === "remote").map((p) => p.id) ?? [],
+      },
       themes: row.data.themes ?? {},
       pops,
       id,
@@ -219,9 +345,8 @@ export class CollectController {
     const vectors: number[][] = [];
     for (let start = 0; start < ideas.length; start += 64) {
       if (start) await snapshot();
-      const texts = ideas
-        .slice(start, start + 64)
-        .map((p) => [p.text, data.question, data.title].filter(Boolean).join("\n"));
+      // Shared prompts artificially raise similarity between unrelated ideas.
+      const texts = ideas.slice(start, start + 64).map((p) => p.text);
       try {
         const batch = await this.ai.run(
           profile.ai,
@@ -246,33 +371,14 @@ export class CollectController {
       return vectorProximity(
         ideas.map((p) => p.id),
         vectors,
+        // On the French workshop examples Qwen's unrelated pairs often exceed 0.4.
+        route.provider === "ollama" && route.model === localModels.embedding
+          ? { minimum: 0.53, mutual: 0.48 }
+          : undefined,
       );
     } catch {
       throw new BadGatewayException("Le modèle a renvoyé des données incompatibles.");
     }
-  }
-  @Post("workshops/:id/group-suggestions")
-  async suggestions(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
-    const request = check(suggestionRequest, body);
-    const row = await this.find(id);
-    const profile = await this.store.get(row.profile_id);
-    const stale = () =>
-      new ConflictException("L’atelier ou le modèle a changé. Relancez les suggestions.");
-    if (!profile || profile.revision !== request.profileRevision || row.revision !== request.revision)
-      throw stale();
-    const proposals = await suggestGroups(this.ai, row.data, profile, request);
-    // New arrivals stay out of an in-progress review. Edits invalidate it.
-    const latest = (await this.find(id)).data;
-    const version = new Map(latest.pops.filter((p) => !p.deleted).map((p) => [p.id, p.version]));
-    if (
-      (await this.store.get(row.profile_id))?.revision !== profile.revision ||
-      latest.board?.version !== row.data.board?.version ||
-      row.data.title !== latest.title ||
-      row.data.question !== latest.question ||
-      row.data.pops.some((p) => !p.deleted && version.get(p.id) !== p.version)
-    )
-      throw stale();
-    return proposals;
   }
   @Post("workshops/:id/themes")
   async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -281,7 +387,11 @@ export class CollectController {
     const profile = request.method === "model" ? await this.store.get(row.profile_id) : undefined;
     // Inference runs outside the write queue. Recheck the relevant snapshot
     // under the lock without ever repeating a model call on a database retry.
-    const result = await makeTheme(row.data, request, this.ai, profile);
+    const result = await makeTheme(row.data, request, this.ai, profile, async () => {
+      if ((await this.store.get(row.profile_id))?.revision !== profile?.revision)
+        throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
+      themeBasis((await this.find(id)).data, request);
+    });
     await this.persist(id, false, async (current) => {
       if (profile && (await this.store.get(current.profile_id))?.revision !== profile.revision)
         throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");

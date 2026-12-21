@@ -11,6 +11,7 @@ import {
   Plus,
   QrCode,
   Settings2,
+  RefreshCw,
   SlidersHorizontal,
   UsersRound,
   Volume2,
@@ -27,10 +28,10 @@ import {
   Move,
   Eye,
   LayoutGrid,
-  Network,
   Layers,
   SquareSplitHorizontal,
 } from "lucide-react";
+import { providers, type Bootstrap } from "../../../packages/contracts";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
 import { variables, Atom } from "../preview";
 import { api } from "../api";
@@ -48,11 +49,75 @@ import {
   type BoardAction,
 } from "../../../packages/contracts/groups";
 import { GroupDetail, MoveDialog, clientPaints } from "./bento";
-import { GroupSuggestions } from "./group-suggestions";
 import { Themes } from "./themes";
 
-type Panel =
-  "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | "suggest" | number | Pop;
+function KeywordStatus({ session }: { session: HostSession }) {
+  const [busy, working] = useState(false),
+    [error, report] = useState("");
+  const { waiting, retry, confirmation } = session.keywords ?? {
+    waiting: 0,
+    retry: [],
+    confirmation: [],
+  };
+  const count = waiting + retry.length + confirmation.length;
+  if (!count) return null;
+  async function resume() {
+    working(true);
+    report("");
+    try {
+      const profile = (await api<Bootstrap>("settings")).profiles.find(
+        (p) => p.id === session.profileId,
+      );
+      const route = profile?.ai.routes.suggest_keyword;
+      if (!profile || !route) throw new Error("Choisissez le modèle de mots-clés dans les réglages.");
+      const provider = providers[route.provider];
+      const ids = [...retry, ...confirmation].slice(0, 8);
+      if (
+        !provider.local &&
+        !confirm(
+          "Envoyer " +
+            ids.length +
+            " contribution(s) à " +
+            provider.label +
+            " (" +
+            route.model +
+            ") pour en extraire les mots-clés ? Seules les phrases seront envoyées. Cet appel peut être facturé.",
+        )
+      )
+        return;
+      await api("workshops/" + session.id + "/keywords", "POST", {
+        ids,
+        profileRevision: profile.revision,
+        confirmRemote: !provider.local,
+      });
+    } catch (e) {
+      report(message(e));
+    } finally {
+      working(false);
+    }
+  }
+  return (
+    <div className="keyword-status" role="status">
+      <span>
+        {count} {count === 1 ? "idée enregistrée" : "idées enregistrées"} ·{" "}
+        {busy || waiting
+          ? "Extraction des mots-clés…"
+          : retry.length
+            ? "Extraction des mots-clés interrompue"
+            : "Autorisation nécessaire pour les mots-clés"}
+      </span>
+      {!waiting && (
+        <button disabled={busy} onClick={resume}>
+          <RefreshCw />
+          {retry.length ? "Réessayer" : "Vérifier l’envoi"}
+        </button>
+      )}
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
+
+type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
 export function Projection({ id }: { id: string }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
@@ -162,7 +227,7 @@ export function Projection({ id }: { id: string }) {
       return false;
     const ok = await command({ type: "structure", action, version: board.version, confirmed });
     if (!ok) return false;
-    if (panel === "move" || action.kind === "dissolve" || action.kind === "accept-groups") close();
+    if (panel === "move" || action.kind === "dissolve") close();
     if (
       action.kind === "detach" ||
       action.kind === "dissolve" ||
@@ -173,7 +238,7 @@ export function Projection({ id }: { id: string }) {
       if (action.kind === "detach") select(new Set(action.ids));
       else select(new Set());
     }
-    if (["group", "transfer", "link", "accept-groups"].includes(action.kind)) {
+    if (["group", "transfer", "link"].includes(action.kind)) {
       select(new Set());
       setLasso(false);
     }
@@ -412,14 +477,9 @@ export function Projection({ id }: { id: string }) {
           </button>
         )}
         {!onlyGroups && near.controls}
-        {!onlyGroups && (groups.length ? loose.length > 0 : projection && loose.length >= 2) && (
-          <button className="live-btn solid suggest-groups" onClick={() => open("suggest")}>
-            <Network />
-            {groups.length ? "Suggestions" : "Proposer des groupes"}
-          </button>
-        )}
       </div>
       <Connection offline={offline} />
+      <KeywordStatus session={session} />
       <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
         {active.length ? (
           <Constellation
@@ -621,9 +681,6 @@ export function Projection({ id }: { id: string }) {
         )}
       </footer>
       {near.dialog}
-      {panel === "suggest" && (
-        <GroupSuggestions session={session} apply={apply} close={close} error={error} />
-      )}
       {openedGroup && (
         <GroupDetail
           {...groupProps}

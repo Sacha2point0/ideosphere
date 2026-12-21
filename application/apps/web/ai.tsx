@@ -3,6 +3,7 @@ import { ChevronDown, Cloud, HardDrive, KeyRound, LockKeyhole, Play, ShieldCheck
 import {
   aiSchema,
   allows,
+  collectTasks,
   providers,
   primaryProviders,
   providerIds,
@@ -25,9 +26,9 @@ import "./ai.css";
 const examples: Record<Task, string> = {
   transcribe: "Passer d’un enregistrement à un texte.",
   extract_pops: "Repérer les idées distinctes dans ce texte.",
-  suggest_keyword: "Trouver le mot à afficher dans la constellation.",
+  suggest_keyword: "Extraire le mot-clé de chaque nouvelle contribution.",
   embed_pops: "Mesurer la proximité entre les phrases.",
-  suggest_groups: "Proposer des regroupements de pops.",
+  choose_illustration: "Choisir l’un des onze dessins à partir de la synthèse.",
   summarize_group: "Rédiger la carte d’une thématique.",
   edit_content: "Améliorer la rédaction à la demande.",
   fill_form: "Remplir les champs à partir des idées retenues.",
@@ -126,7 +127,7 @@ export function Models({
   }
   function block() {
     const routes = { ...ai.routes };
-    for (const id of external) routes[id] = null;
+    for (const id of external) routes[id] = collectTasks.includes(id) ? suggestion(id, "ollama") : null;
     update({ localOnly: true, routes });
     close();
   }
@@ -162,7 +163,8 @@ export function Models({
         <div>
           <h2>IA par tâche</h2>
           <p>
-            Choisissez où traiter chaque action de l’atelier. Les tâches désactivées ne font aucun appel.
+            Collect utilise un modèle pour les mots-clés, les proximités, les synthèses et les
+            illustrations. Les autres tâches sont facultatives.
           </p>
         </div>
         <div className="ai-actions">
@@ -260,11 +262,13 @@ export function Models({
                 <p>{examples[task]}</p>
               </div>
               <div className="modes" role="group" aria-label={"Traitement · " + label}>
-                {(Object.keys(modes) as Mode[]).map((id) => (
-                  <button key={id} aria-pressed={mode === id} onClick={() => choose(task, id)}>
-                    {modes[id]}
-                  </button>
-                ))}
+                {(Object.keys(modes) as Mode[])
+                  .filter((id) => id !== "off" || !collectTasks.includes(task))
+                  .map((id) => (
+                    <button key={id} aria-pressed={mode === id} onClick={() => choose(task, id)}>
+                      {modes[id]}
+                    </button>
+                  ))}
               </div>
             </div>
             {row && (
@@ -476,7 +480,10 @@ export function Models({
         {prompt?.kind === "block" && (
           <>
             <h2 id="modal-title">Bloquer les API externes ?</h2>
-            <p>Les tâches suivantes seront désactivées pour ce client après enregistrement.</p>
+            <p>
+              Les quatre tâches de Collect qui utilisent une API externe repasseront sur Qwen avec
+              Ollama. Les autres tâches externes seront désactivées.
+            </p>
             <ul>
               {external.map((id) => (
                 <li key={id}>{tasks[id].label}</li>

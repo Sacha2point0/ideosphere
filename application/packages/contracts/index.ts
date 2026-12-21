@@ -51,10 +51,10 @@ export function lowContrast(t: Theme) {
 export const tasks = {
   transcribe: { label: "Transcrire l’audio", kind: "audio" },
   extract_pops: { label: "Extraire les pops", kind: "chat" },
-  suggest_keyword: { label: "Proposer un mot-clé", kind: "chat" },
+  suggest_keyword: { label: "Extraire le mot-clé", kind: "chat" },
   embed_pops: { label: "Rapprocher les idées", kind: "embedding" },
-  suggest_groups: { label: "Suggérer des groupes", kind: "chat" },
   summarize_group: { label: "Synthétiser un groupe", kind: "chat" },
+  choose_illustration: { label: "Choisir l’illustration", kind: "chat" },
   edit_content: { label: "Reformuler un texte", kind: "chat" },
   fill_form: { label: "Compléter une fiche", kind: "chat" },
 } as const;
@@ -112,6 +112,23 @@ export type AI = z.infer<typeof aiSchema>;
 export function manual(): AI {
   return { localOnly: true, routes: Object.fromEntries(taskIds.map((t) => [t, null])) as AI["routes"] };
 }
+export const collectTasks: readonly Task[] = [
+  "suggest_keyword",
+  "embed_pops",
+  "summarize_group",
+  "choose_illustration",
+];
+export const localModels = { chat: "qwen3.5:4b-mlx", embedding: "qwen3-embedding:0.6b" };
+export function localCollect(): AI {
+  const ai = manual();
+  for (const task of collectTasks) {
+    ai.routes[task] = {
+      provider: "ollama",
+      model: tasks[task].kind === "embedding" ? localModels.embedding : localModels.chat,
+    };
+  }
+  return ai;
+}
 export const nameSchema = z
   .string()
   .trim()
@@ -121,7 +138,10 @@ export const nameSchema = z
 export const profileSchema = z.strictObject({
   name: nameSchema,
   theme: themeSchema.refine((t) => !lowContrast(t).length),
-  ai: aiSchema,
+  ai: aiSchema.refine(
+    (ai) => collectTasks.every((task) => !!ai.routes[task]),
+    "Choisissez un modèle pour chaque tâche de Collect.",
+  ),
 });
 export const updateSchema = profileSchema.extend({ revision: z.number().int().positive() });
 export type Settings = z.infer<typeof profileSchema>;

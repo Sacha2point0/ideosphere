@@ -4,11 +4,19 @@ const { tmpdir } = require("node:os");
 const { join } = require("node:path");
 const { mkdtemp, rm } = require("node:fs/promises");
 const { Store } = require("../dist/apps/api/store");
-const { profileSchema, original, manual, lowContrast } = require("../dist/packages/contracts");
+const {
+  profileSchema,
+  original,
+  localCollect,
+  manual,
+  lowContrast,
+} = require("../dist/packages/contracts");
 
 test("Les couleurs illisibles, les fontes inconnues et les secrets sont refusés", () => {
-  const settings = { name: "Essai", theme: original, ai: manual() };
+  const settings = { name: "Essai", theme: original, ai: localCollect() };
   assert.deepEqual(lowContrast(original), []);
+  assert(profileSchema.safeParse(settings).success);
+  assert(!profileSchema.safeParse({ ...settings, ai: manual() }).success);
   for (const invalid of [
     { theme: { ...original, words: original.background } },
     { theme: { ...original, heading: "url(...)" } },
@@ -30,7 +38,7 @@ test("Les profils sont indépendants, résistent au redémarrage et rejettent un
   });
   const [reference] = await store.list();
   const client = await store.create("Exemple");
-  const ai = manual();
+  const ai = localCollect();
   ai.routes.edit_content = { provider: "ollama", model: "exemple" };
   const change = { name: client.name, theme: { ...original, heading: "fraunces" }, ai };
   const saved = await store.save(client.id, 1, change);

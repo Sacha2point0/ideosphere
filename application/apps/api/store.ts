@@ -1,10 +1,24 @@
 import { PGlite } from "@electric-sql/pglite";
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
-import { manual, original, type Profile, type Settings } from "../../packages/contracts";
+import {
+  localCollect,
+  collectTasks,
+  original,
+  type Profile,
+  type Settings,
+} from "../../packages/contracts";
 
 type Row = { id: string; revision: number; settings: Settings };
 function profile(row: Row): Profile {
+  // Old profiles used an optional group suggestion task. Never copy that
+  // provider to another task, especially if it pointed to a remote API.
+  const routes = row.settings.ai.routes;
+  if ("suggest_groups" in routes) {
+    delete routes.suggest_groups;
+    const defaults = localCollect().routes;
+    for (const task of collectTasks) routes[task] ??= defaults[task];
+  }
   return { id: row.id, revision: row.revision, ...row.settings };
 }
 
@@ -28,7 +42,7 @@ export class Store {
       VALUES ($1, $2) ON CONFLICT (id) DO NOTHING`,
       [
         "00000000-0000-4000-8000-000000000001",
-        JSON.stringify({ name: "Idéosphère", theme: original, ai: manual() }),
+        JSON.stringify({ name: "Idéosphère", theme: original, ai: localCollect() }),
       ],
     );
     await store.query(`CREATE TABLE IF NOT EXISTS collect_sessions (
@@ -56,7 +70,7 @@ export class Store {
   async create(name: string) {
     const [row] = await this.query("INSERT INTO profiles(id, settings) VALUES ($1,$2) RETURNING *", [
       randomUUID(),
-      JSON.stringify({ name, theme: original, ai: manual() }),
+      JSON.stringify({ name, theme: original, ai: localCollect() }),
     ]);
     return profile(row!);
   }

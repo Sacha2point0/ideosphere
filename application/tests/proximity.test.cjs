@@ -1,60 +1,41 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
-const { vocabulary, vectorProximity } = require("../dist/packages/contracts/proximity");
+const { labels, published } = require("./keywords-fixture.cjs");
+const { vectorProximity } = require("../dist/packages/contracts/proximity");
 const { cloudLayout } = require("../apps/web/collect/word-cloud.ts");
 const { makeApp } = require("../dist/apps/api/main");
 const { guestPath } = require("../dist/apps/api/live");
 const { AIRouter, ModelError } = require("../dist/packages/ai");
 const { Store } = require("../dist/apps/api/store");
 
-const ideas = (texts) => texts.map((text, i) => ({ text, id: String(i), keyword: "Temps" }));
-
-test("Trois mots identiques se rapprochent de trois idées différentes selon leur phrase", () => {
-  const pops = ideas([
-    "Nous souhaitons gagner du temps.",
-    "Nous manquons de temps pour nous former.",
-    "Préserver les temps d’échange entre collègues.",
-    "Augmenter la productivité.",
-    "Davantage de formations.",
-    "Créons des moments de discussion.",
-  ]);
-  const graph = vocabulary(pops, "Que changer dans notre organisation ?");
-  assert.deepEqual(graph.neighbors, { 0: ["3"], 1: ["4"], 2: ["5"], 3: ["0"], 4: ["1"], 5: ["2"] });
-  assert.deepEqual(
-    graph,
-    vocabulary(
-      pops.map((p) => ({ ...p, keyword: p.id, author: p.id, source: "sans rapport" })),
-      "Que changer dans notre organisation ?",
-    ),
+test("Les voisinages Qwen écartent les associations faibles sans confondre deux idées", () => {
+  const graph = vectorProximity(
+    ["a", "b", "c", "d", "e"],
+    [
+      [1, 0, 0],
+      [0.9, 0.05, 0],
+      [0, 1, 0],
+      [0, 0.95, 0.1],
+      [0.3, 0.3, 1],
+    ],
+    { minimum: 0.53, mutual: 0.48 },
   );
-  for (let i = 0; i < 3; i++)
-    assert.ok(graph.areas.some((ids) => ids.includes(String(i)) && ids.includes(String(i + 3))));
+  assert.deepEqual(graph.neighbors, { a: ["b"], b: ["a"], c: ["d"], d: ["c"], e: [] });
+  assert.deepEqual(graph.areas.flat().sort(), ["a", "b", "c", "d", "e"]);
 });
-
-test("Avis opposés, formulations proches et idées isolées gardent chacun leur identité", () => {
-  const pops = ideas([
-    "La formation des équipes coûte trop cher.",
-    "Former les équipes ne coûte pas cher.",
-    "Réparer le vélo.",
-    "Prévoir un budget de formation.",
-    "Financer une formation.",
-    "Former les nouveaux collègues.",
-    "Réduire le coût des formations.",
-  ]);
-  const graph = vocabulary(pops, "");
-  assert.equal(graph.neighbors[0][0], "1");
-  assert.deepEqual(graph.neighbors[2], []);
-  for (const [id, row] of Object.entries(graph.neighbors)) {
-    assert.ok(row.length <= 4 && !row.includes(id));
-    assert.equal(new Set(row).size, row.length);
-  }
-  assert.deepEqual(
-    graph.areas.flat().sort(),
-    pops.map((p) => p.id),
-  );
-  assert.deepEqual(vocabulary(ideas(["", "  ", "☀️"]), "").neighbors, { 0: [], 1: [], 2: [] });
+test("Une proximité modérée doit être le premier choix des deux pops", () => {
+  const cutoff = { minimum: 0.53, mutual: 0.48 };
+  const vectors = [
+    [1, 0],
+    [0.5, Math.sqrt(0.75)],
+  ];
+  assert.deepEqual(vectorProximity(["a", "b"], vectors, cutoff).neighbors, { a: ["b"], b: ["a"] });
+  assert.deepEqual(vectorProximity(["a", "b", "c"], [...vectors, [0, 1]], cutoff).neighbors, {
+    a: [],
+    b: ["c"],
+    c: ["b"],
+  });
 });
-
 test("Les vecteurs sont comparés par direction, les réponses incomplètes ou nulles sont refusées", () => {
   const ids = ["a", "b", "c"];
   const graph = vectorProximity(ids, [
@@ -135,6 +116,7 @@ test(
     const ai = app.get(AIRouter);
     const calls = [];
     ai.run = async (settings, task, input, clientId) => {
+      if (task === "suggest_keyword") return labels(input, "Libellé");
       calls.push({ task, input, clientId });
       return input.texts.map((_, i) => [1, i]);
     };
@@ -153,12 +135,12 @@ test(
       call(path + "/commands", {
         type: "write",
         text,
-        keyword: "Libellé secret",
         requestId: i.toString(16).padStart(32, "0"),
       });
     const first = await write("Texte initial", 1);
     await write("Se former", 2);
     const removed = await write("Écarté", 3);
+    await published(() => call(path), 3);
     await call(path + "/commands", { type: "remove", id: removed.id, deleted: true });
     await call(path + "/commands", {
       type: "edit",
@@ -174,7 +156,12 @@ test(
       profileRevision: initial.revision,
       confirmRemote: true,
     };
-    await call(endpoint, request, 400);
+    await call(endpoint, request);
+    assert.deepEqual(
+      calls.map((c) => c.task),
+      ["embed_pops"],
+    );
+    calls.length = 0;
     const { name, theme } = initial;
     const options = initial.ai;
     options.localOnly = false;
@@ -193,7 +180,7 @@ test(
       task: "embed_pops",
       input: {
         kind: "embedding",
-        texts: ["Apprendre\nComment avancer ?\nProjet", "Se former\nComment avancer ?\nProjet"],
+        texts: ["Apprendre", "Se former"],
       },
     });
     assert.deepEqual(Object.keys(graph).sort(), ["areas", "neighbors"]);

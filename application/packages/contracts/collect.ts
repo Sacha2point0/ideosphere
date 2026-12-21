@@ -31,7 +31,7 @@ export const command = z.discriminatedUnion("type", [
     type: z.literal("timer"),
     action: z.enum(["start", "pause", "reset", "plus", "minus"]),
   }),
-  z.strictObject({ type: z.literal("write"), requestId, text: writing, keyword: keyword.optional() }),
+  z.strictObject({ type: z.literal("write"), requestId, text: writing }),
   z.strictObject({
     type: z.literal("edit"),
     id,
@@ -76,6 +76,7 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  keywords: { waiting: number; retry: string[]; confirmation: string[] };
   themes: Themes;
   board: Board;
   id: string;

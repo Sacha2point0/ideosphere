@@ -765,6 +765,27 @@ details.guest-question {
   min-height: 36px;
   font-weight: 670;
 }
+.keyword-status {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  padding: 5px 14px;
+  color: var(--word);
+  font-size: 14px;
+  text-align: center;
+}
+.keyword-status button {
+  color: var(--paper);
+  min-height: 36px;
+}
+.keyword-status button:not(:disabled):hover {
+  color: var(--hi);
+}
+.keyword-status button svg {
+  width: 15px;
+}
 .collect-host {
   height: 100dvh;
   display: flex;

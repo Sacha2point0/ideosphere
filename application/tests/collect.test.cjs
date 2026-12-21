@@ -1,3 +1,4 @@
+const { mockKeywords, published } = require("./keywords-fixture.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { once } = require("node:events");
@@ -56,6 +57,7 @@ test(
     process.env.NODE_ENV = "test";
     process.env.PGLITE_DIR = "memory://";
     const app = await makeApp();
+    mockKeywords(app);
     await app.listen(0, "127.0.0.1");
     const base = await app.getUrl();
     const call = async (path, body, expected = body ? 201 : 200) => {
@@ -126,7 +128,7 @@ test(
     const publicData = await call(join);
     assert.equal(publicData.pops, undefined);
     assert.equal(publicData.profileId, undefined);
-    const current = await call(path);
+    const current = await published(() => call(path), 2);
     assert.equal(current.pops.length, 2);
     assert.equal(current.pops[0].source, message.text);
     assert.equal(current.participants, 2);
@@ -153,7 +155,7 @@ test(
     assert((await call(join + "/ideas", message)).duplicate);
     await cmd({ type: "status", open: true });
     await call(join + "/ideas", another);
-    assert.equal((await call(path)).pops.length, 3);
+    assert.equal((await published(() => call(path), 3)).pops.length, 3);
   },
 );
 
@@ -181,6 +183,7 @@ test(
     });
     async function start() {
       app = await makeApp();
+      mockKeywords(app);
       app.get(LiveHub).address = () => "127.0.0.1";
       await app.listen(0, "127.0.0.1");
       return await app.getUrl();
@@ -242,6 +245,7 @@ test(
     const { token } = await call(guest, session + "/identity", { alias: "Camille" });
     const body = { token, text: "Des pauses plus longues", requestId: randomBytes(16).toString("hex") };
     const receipt = await call(guest, session + "/ideas", body);
+    await published(() => call(base, path), 1);
     await call(base, path + "/commands", { type: "read", detail: true, ids: [receipt.id] });
     await t.test(
       "Transférer le Wi-Fi invalide l’ancien lien et les confirmations périmées",

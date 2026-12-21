@@ -423,7 +423,10 @@ function App({ initial }: { initial: Bootstrap }) {
             onChange={(e) => setNewName(e.target.value)}
             required
           />
-          <p>Le nouveau profil reprend la charte Idéosphère. Les appels à l’IA sont désactivés.</p>
+          <p>
+            Le nouveau profil reprend la charte Idéosphère et utilise Qwen en local pour les quatre
+            tâches de Collect. Les API externes restent bloquées.
+          </p>
           {error && (
             <p role="alert" className="row-error">
               {error}

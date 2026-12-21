@@ -14,7 +14,7 @@ export const symbols = [
   "Budget",
   "Règles",
   "Bureautique",
-];
+] as const;
 export const themeContent = z.strictObject({
   title: z.string().trim().min(1).max(120),
   symbol: z
@@ -40,6 +40,7 @@ export type ThemeVersion = Content & {
   at: number;
   method: "draft" | "model" | "edit";
   model?: string;
+  illustrationModel?: string;
   sources: { id: string; text: string }[];
 };
 export type Themes = Record<number, ThemeVersion[]>;
@@ -54,7 +55,6 @@ const basis = {
   question: z.string().max(500),
 };
 export const themeRequest = z.discriminatedUnion("method", [
-  z.strictObject({ ...basis, method: z.literal("draft") }),
   z.strictObject({
     ...basis,
     method: z.literal("model"),

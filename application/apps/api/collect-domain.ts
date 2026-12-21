@@ -16,10 +16,15 @@ type StoredPop = Pop & {
   requestId: string;
   history: { at: number; text: string; keyword: string }[];
 };
+export type WaitingIdea = Pick<
+  StoredPop,
+  "id" | "requestId" | "authorId" | "author" | "source" | "at"
+> & { issue?: "failed" | "remote" };
 export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   created: number;
   profileRevision: number;
   pops: StoredPop[];
+  inbox?: WaitingIdea[];
   board?: StoredBoard;
   themes?: Themes;
 };
@@ -38,30 +43,29 @@ export function initialSession(profile: Profile, fields: Fields, open: boolean):
     pops: [],
   };
 }
-const stop = new Set(
-  "alors ainsi avec avoir avant après aussi autre autres beaucoup cela cette ces chez comme dans des doit donc donner elle elles encore entre est faire faut grâce idée ils les leur leurs mais mettre mieux moins nos nous notre on par pas pendant peut plus pour proposer pouvoir prendre quand que quel quelle quels qui sans ses son sont sous sur tous tout toutes très une vers vos votre vous être créer permettre avoir faire mieux faudrait davantage besoin chaque cela comment pourquoi avoir favoriser organiser vraiment".split(
-    " ",
-  ),
-);
-// A simple editable label. The original contribution is never rewritten.
-export function labelFor(text: string) {
-  const tokens = text.match(/[\p{L}\p{M}\p{N}]+(?:-[\p{L}\p{M}\p{N}]+)*/gu) || [];
-  const word =
-    tokens.find((t) => t.length >= 3 && !stop.has(t.toLocaleLowerCase("fr"))) ||
-    tokens.sort((a, b) => b.length - a.length)[0] ||
-    "Idée";
-  return Array.from(word).slice(0, 32).join("");
+// The inbox is persisted before we acknowledge a phone. An entry only becomes
+// visible on the projection after its AI label has been validated.
+export function publishKeywords(data: SessionData, results: Map<string, string>) {
+  data.inbox = data.inbox?.filter(({ issue, ...idea }) => {
+    const keyword = results.get(idea.id);
+    if (!keyword) return true;
+    data.pops.push({
+      ...idea,
+      text: idea.source,
+      keyword,
+      detail: false,
+      deleted: false,
+      history: [],
+      version: 1,
+    });
+    return false;
+  });
 }
 export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.now()) {
   const clock = data.timer;
   const left = remaining(clock, now);
   switch (cmd.type) {
     case "structure":
-      if (
-        cmd.action.kind === "accept-groups" &&
-        (cmd.action.title !== data.title || cmd.action.question !== data.question)
-      )
-        throw new ConflictException("La consigne a changé. Relancez les suggestions.");
       changeBoard((data.board ??= blankBoard()), data.pops, cmd.version, cmd.action, cmd.confirmed);
       return;
     case "status":
@@ -97,7 +101,9 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
       return;
     }
     case "write": {
-      const previous = data.pops.find((p) => p.authorId === actor.id && p.requestId === cmd.requestId);
+      const previous = [...data.pops, ...(data.inbox ?? [])].find(
+        (p) => p.authorId === actor.id && p.requestId === cmd.requestId,
+      );
       if (previous) {
         if (previous.source !== cmd.text)
           throw new ConflictException("Cette contribution a déjà été reçue avec un autre texte.");
@@ -106,19 +112,13 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
       if (data.status !== "open")
         throw new ConflictException("La collecte n’est pas ouverte. Votre idée reste en attente.");
       const id = randomUUID();
-      data.pops.push({
+      (data.inbox ??= []).push({
         id,
         requestId: cmd.requestId,
         authorId: actor.id,
         author: actor.name,
         source: cmd.text,
-        text: cmd.text,
         at: now,
-        keyword: cmd.keyword || labelFor(cmd.text),
-        detail: false,
-        deleted: false,
-        history: [],
-        version: 1,
       });
       return { id, duplicate: false };
     }

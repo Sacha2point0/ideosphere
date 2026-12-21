@@ -1,6 +1,6 @@
 # Idéosphère · Collect et réglages client
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Il peut aussi examiner des propositions avec ou sans IA. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. Chaque client dispose de sa charte et de ses réglages d’IA. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA du client. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
 
 ## Démarrer sur le poste local
 
@@ -15,14 +15,34 @@ npm start
 
 Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution crée un profil Idéosphère et une base [PGlite](https://pglite.dev/docs/) dans `.data`. Un seul processus doit ouvrir cette base. Avec `DATABASE_URL`, l’application utilise PostgreSQL via le même schéma. Les tests emploient des bases temporaires et des fournisseurs simulés, sans dépense d’IA.
 
+### Préparer les deux modèles locaux
+
+Sur la machine qui exécute le serveur, démarrer Ollama et vérifier les modèles disponibles. La configuration de départ reprend le modèle texte du poste de développement et la variante 0,6 milliard de paramètres de Qwen3 Embedding.
+
+```sh
+ollama list
+ollama pull qwen3-embedding:0.6b
+```
+
+| Opération | Modèle Ollama par défaut | Déclenchement |
+| --- | --- | --- |
+| Extraire le mot-clé | `qwen3.5:4b-mlx` | Automatique à la réception de chaque nouvelle phrase |
+| Rapprocher les idées | `qwen3-embedding:0.6b` | À la demande, sur les phrases des pops isolés |
+| Synthétiser un groupe | `qwen3.5:4b-mlx` | Pour chaque groupe choisi par le facilitateur |
+| Choisir l’illustration | `qwen3.5:4b-mlx` | Après la synthèse, à partir de son titre et de son texte |
+
+Si la variante texte installée porte un autre nom, renseigner son identifiant exact pour les trois tâches de texte dans [IA par tâche](http://127.0.0.1:4317/#ia). Enregistrer, puis utiliser **Tester**. Les API externes restent bloquées par défaut. La boucle locale désigne la machine du serveur ou son conteneur. Un serveur distant ne voit pas spontanément les modèles du poste du facilitateur.
+
 ## Essayer la collecte écrite
 
 1. Choisir le client, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
 2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
 3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en lançant la carte vers le haut. Un geste trop court laisse le texte en place. Pour un texte long, faire défiler la saisie et utiliser la bande sous le texte pour lancer la carte. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
-4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le mot-clé proposé suit une règle locale simple. La saisie et l’apparition des pops ne sollicitent aucun modèle.
+4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le serveur enregistre la phrase avant de confirmer l’envoi. Le pop apparaît dès que le modèle a fourni son mot-clé. Le facilitateur peut ensuite le corriger.
 5. Cliquer sur des mots ou les entourer à la souris. **Tout sélectionner** fonctionne aussi avec Cmd+A ou Ctrl+A. **Détail** (D) affiche les phrases, **Mot-clé** (M) les replie. Le déplacement individuel et le niveau de lecture sont enregistrés.
 6. L’échéance du minuteur laisse la collecte ouverte. **Clôturer** bloque les envois et **Rouvrir** les autorise de nouveau. La flèche de retour mène aux ateliers du client.
+
+Le serveur traite jusqu’à huit phrases par appel, sans transmettre les champs auteur et heure. Les nouveaux envois restent possibles pendant le calcul. En cas d’échec, les idées restent enregistrées et le facilitateur peut choisir **Réessayer**. Les ressources déjà publiées ne sont pas recalculées à l’ouverture. Si un modèle externe a été choisi pour les mots-clés, **Vérifier l’envoi** demande une confirmation pour chaque lot.
 
 ### Lire le nuage de mots
 
@@ -35,11 +55,9 @@ Au clavier, **Tab** passe d’un mot à l’autre, **Entrée** retourne la bulle
 1. À partir de deux pops, choisir **Rapprocher par le sens**. Les idées se déplacent selon le contenu des phrases. Les espaces entre elles suggèrent des voisinages. Aucune catégorie n’est créée.
 2. Survoler un mot pour repérer jusqu’à trois voisins. Sélectionner ce mot, ouvrir **Idées proches** et cocher une ou plusieurs des quatre suggestions possibles. **Comparer** affiche les phrases côte à côte. Chaque bouton **Source** retrouve le texte d’origine, son auteur et l’heure. On peut aussi comparer directement une sélection au lasso.
 3. **Afficher en détail sur le plateau** garde les phrases ouvertes. Les déplacements manuels dans la vue Proximités sont propres à cette vue. **Retour au nuage** retrouve les positions de la constellation. Un nouveau calcul repart des phrases et réinitialise les déplacements de la vue Proximités.
-4. Si les contributions ou la consigne changent, **Actualiser** relance le calcul. Les arrivées et les corrections ne déclenchent aucun envoi à un fournisseur. Le navigateur conserve la vue active, les identifiants, les versions et les positions de cette projection tant que le stockage local est disponible.
+4. Si les contributions ou la consigne changent, **Actualiser** relance le calcul. Les arrivées et corrections ne relancent pas automatiquement le rapprochement. Le navigateur conserve la vue active, les identifiants, les versions et les positions de cette projection tant que le stockage local est disponible.
 
-**Vocabulaire local** fonctionne sans clé. Le navigateur pondère les mots des phrases actuelles, tient compte de quelques familles de synonymes français et réduit le poids du vocabulaire de la consigne et du titre. Des formulations éloignées peuvent lui échapper. Pour essayer, saisir trois idées avec le mot-clé « Temps » sur le gain de productivité, la formation et les échanges, puis ajouter une idée voisine pour chacune.
-
-Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglages IA du client. Au moment du calcul, le facilitateur choisit le modèle indiqué ou le vocabulaire local. Un envoi externe nécessite une confirmation à chaque lancement et peut être facturé. Le serveur transmet les phrases actuelles des pops actifs encore isolés, la question et le titre, par lots de 64 au maximum. Les auteurs, les sources et les mots-clés ne sont pas joints. Les phrases peuvent elles-mêmes contenir des données personnelles. Le serveur compare les vecteurs en mémoire et renvoie seulement les identifiants ordonnés. Si le profil ou la séance change pendant le calcul, il faut relancer la demande.
+Le serveur demande au modèle de représenter les phrases actuelles des pops isolés sous forme de vecteurs, par lots de 64 au plus. Les libellés, auteurs, sources, titres et consignes sont exclus. La proximité dépend des similarités entre ces vecteurs. Si le calcul échoue, le plateau reste inchangé. Un envoi externe requiert une confirmation.
 
 ### Regrouper les pops dans le bento
 
@@ -51,25 +69,15 @@ Pour utiliser un modèle, configurer **Rapprocher les idées** dans les réglage
 
 Le regroupement manuel fonctionne sans appel à une IA. Les contributions arrivées pendant un geste apparaissent à son terme et restent hors de la sélection. Les groupes et les liens sont réservés au facilitateur. Le texte, la source, l’auteur et le choix **Mot-clé** ou **Détail** suivent chaque pop.
 
-### Examiner les propositions de groupes
-
-1. Après **Rapprocher par le sens**, choisir **Proposer des groupes**. Si un groupe existe déjà, choisir **Suggestions** dans la vue **Tous les pops**.
-2. Le mode **Comparer le vocabulaire sans IA** reste disponible à chaque essai. Si la tâche **Suggérer des groupes** est désactivée, ce calcul s’ouvre directement. Il utilise les phrases et un seuil plus exigeant que les proximités du nuage.
-3. Pour appeler un modèle, le paramétrer dans les réglages IA du client, puis confirmer le calcul dans la fenêtre. **Chercher aussi des liens avec les groupes existants** inclut leurs phrases pour proposer des rattachements. Avec un seul pop isolé, cette recherche est la seule possible.
-4. Décocher les propositions à écarter. Cliquer sur une ligne pour lire les phrases, retirer un membre, ajouter un pop disponible et choisir le point de liaison. **Destination** permet de choisir un groupe existant. Le compteur récapitule la décision.
-5. Valider pour créer les liens et les blocs en une seule fois. **Annuler** restaure le plateau précédent. Si une phrase a été modifiée, relancer les suggestions. Les nouveaux pops reçus pendant la relecture restent isolés.
-
-Le modèle reçoit le titre, la question et les phrases actuelles avec des numéros temporaires. Un groupe inclus dans l’analyse est représenté par une seule entrée. Les champs auteur, source, mot-clé et les identifiants permanents sont exclus. Les textes peuvent eux-mêmes contenir des renseignements personnels. Un envoi externe peut être facturé. Un échec ne provoque aucun autre appel. La validation contrôle les versions, les appartenances et les liens. Les téléphones ne reçoivent aucune proposition.
-
 ### Transformer les groupes en thèmes
 
 1. Dans la constellation, ouvrir **Thèmes**, puis **Synthétiser**. Les groupes sans thème sont cochés par défaut. Pour traiter un seul groupe, on peut aussi ouvrir sa fiche dans le bento et choisir **Synthétiser ce groupe**.
-2. Cliquer sur **Créer un brouillon sans IA** pour assembler les mots-clés et les phrases. Pour obtenir une synthèse rédigée par un modèle, configurer **Synthétiser un groupe** dans [IA par tâche](http://127.0.0.1:4317/#ia). Ce réglage est indépendant de **Suggérer des groupes**. Le choix sans IA reste disponible à chaque essai.
+2. Vérifier les modèles affichés et cliquer sur **Synthétiser en local**. Le modèle rédige un titre, des idées clés reliées aux sources et une synthèse. Un deuxième appel choisit un dessin parmi les onze illustrations vectorielles de l’application. La carte est enregistrée quand les deux résultats sont valides.
 3. Ouvrir une carte pour lire les idées clés. **Retourner** ou **R** affiche la version rédigée. Les flèches gauche et droite, les boutons, la molette ou le balayage passent au thème voisin. **Échap** revient à l’ensemble. Déposer une carte sur une autre échange leurs places pour cette consultation.
-4. Cliquer sur une idée clé pour retrouver les pops cités ou choisir **Sources** pour consulter tout le groupe. **Source originale** affiche la saisie initiale et son auteur. **Modifier** permet de choisir une illustration, corriger le titre et le texte, réordonner les idées et préciser leurs références.
+4. Cliquer sur une idée clé pour retrouver les pops cités ou choisir **Sources** pour consulter tout le groupe. **Source originale** affiche la saisie initiale et son auteur. **Modifier** permet de corriger le titre et le texte, réordonner les idées et préciser leurs références.
 5. Passer à **Classique** ou **Carte mentale** et replier les branches. Les trois vues présentent le même contenu. Une modification de phrase ou de composition signale **À actualiser**. Une nouvelle version conserve les précédentes dans **Historique**. La dissolution d’un groupe synthétisé demande confirmation et archive le thème. **Annuler** restaure le groupe et son historique.
 
-La synthèse avec IA transmet le titre, la question et les phrases actuelles du seul groupe traité, avec des numéros temporaires. Le serveur exclut les champs auteur et source. Les phrases peuvent elles-mêmes contenir des informations personnelles. La fenêtre indique la destination et demande une action explicite avant tout envoi externe. Les traitements se suivent groupe par groupe et peuvent être arrêtés après le groupe en cours. Les résultats déjà enregistrés restent disponibles. Le serveur refuse une référence hors groupe ou une réponse qui écraserait une correction plus récente.
+La synthèse transmet le titre, la question et les phrases actuelles du seul groupe traité, avec des numéros temporaires. Le serveur exclut les champs auteur et source. Les phrases peuvent elles-mêmes contenir des informations personnelles. Le choix du dessin utilise seulement le titre et la synthèse. La fenêtre indique les destinations et demande confirmation avant le premier appel si l’une des tâches utilise une API externe. Les traitements se suivent groupe par groupe et peuvent être arrêtés après le groupe en cours. Les résultats déjà enregistrés restent disponibles. Le serveur refuse une référence hors groupe ou une réponse qui écraserait une correction plus récente.
 
 ### Lancer une idée sur téléphone
 
@@ -105,13 +113,13 @@ Utiliser des exemples non confidentiels et un réseau de confiance. Le partage d
 1. Créer un client avec le bouton **+**. Le profil de départ reste indépendant.
 2. Choisir une des trois chartes ou modifier les quatre couleurs et les deux polices. La projection et le formulaire mobile partagent ces réglages. Les polices sont fournies par les paquets Fontsource et les licences sont intégrées à la compilation.
 3. Enregistrer et changer de client. Une nouvelle sauvegarde depuis un onglet périmé est refusée pour protéger la version la plus récente.
-4. Dans **Intelligence artificielle**, choisir les tâches à activer. Chaque profil démarre avec les huit tâches désactivées et les API externes bloquées. L’enregistrement ne sollicite aucun fournisseur.
+4. Dans **Intelligence artificielle**, vérifier les quatre modèles de Collect. Les autres tâches sont facultatives et désactivées par défaut. L’enregistrement ne sollicite aucun fournisseur.
 
 ## Configurer les modèles
 
 Ouvrir [IA par tâche](http://127.0.0.1:4317/#ia). Une tâche correspond à une action, par exemple la transcription ou la synthèse. Deux actions peuvent employer des services différents.
 
-- **Désactivé** laisse l’action sans traitement par IA.
+- **Désactivé** est réservé aux tâches facultatives. Les quatre opérations de Collect exigent un modèle.
 - **En local** utilise un modèle installé sur la machine du serveur. Ollama est l’un des logiciels possibles. Pour un autre logiciel compatible, régler `LOCAL_AI_BASE_URL` sur le serveur.
 - **API externe** sollicite le fournisseur choisi. Au premier choix, confirmer l’autorisation pour le client. Le blocage reste disponible à tout moment. Enregistrer pour appliquer la modification.
 
@@ -124,7 +132,7 @@ Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permetten
 | Transcription | OpenAI | [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) |
 | Rapprochement sémantique | OpenAI | [text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small) |
 | Extraction, mots-clés et fiches | Google Gemini | [gemini-3.5-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash) |
-| Groupes, synthèses et reformulations | Anthropic | [claude-sonnet-4-6](https://platform.claude.com/docs/en/about-claude/models/overview) |
+| Synthèses, illustrations et reformulations | Anthropic | [claude-sonnet-4-6](https://platform.claude.com/docs/en/about-claude/models/overview) |
 
 Ces identifiants sont modifiables selon les droits et modèles disponibles sur le compte. Changer de fournisseur propose un identifiant adapté. Les autres fournisseurs restent disponibles dans un groupe séparé.
 
@@ -145,7 +153,7 @@ Pour un accès permanent partagé par les profils autorisés, définir une clé 
 | [Kimi (Moonshot)](https://platform.kimi.ai/docs/get-your-api-key) | `MOONSHOT_API_KEY` | Texte |
 | Autre API compatible OpenAI | `CUSTOM_AI_BASE_URL` en HTTPS et clé temporaire ou `CUSTOM_AI_KEY` | Texte, vecteurs et transcription selon le service |
 
-Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. L’extraction de pops depuis une transcription, leurs références audio et les autres sorties métier de l’IA restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
+Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. L’extraction de pops depuis une transcription, leurs références audio et le remplissage de fiches restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
 
 L’application interdit la redirection et le remplacement automatique d’un fournisseur. Le mode local limite les destinations directes à la boucle locale du serveur. L’opérateur doit également désactiver le relais cloud dans le service d’inférence et vérifier les modèles installés. Dans Docker, la boucle locale appartient au conteneur. Un moteur sur un autre ordinateur nécessite une liaison privée terminée dans ce contexte. Aucun modèle n’est installé avec l’application.
 

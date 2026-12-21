@@ -1,3 +1,4 @@
+const { mockKeywords, published } = require("./keywords-fixture.cjs");
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
@@ -58,11 +59,13 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
   const path = "workshops/" + id,
     endpoint = path + "/themes";
   const command = (cmd, status) => call(path + "/commands", cmd, status);
-  const write = async (text, keyword) =>
-    (await command({ type: "write", text, keyword, requestId: randomUUID().replaceAll("-", "") })).id;
-  const a = await write("Texte avant correction", "Stationnement");
-  const b = await write("Installer un abri.", "Pluie");
-  const c = await write("Un autre sujet", "Autre");
+  mockKeywords(app);
+  const write = async (text) =>
+    (await command({ type: "write", text, requestId: randomUUID().replaceAll("-", "") })).id;
+  const a = await write("Texte avant correction");
+  const b = await write("Installer un abri.");
+  const c = await write("Un autre sujet");
+  await published(() => call(path), 3);
   await command({ type: "edit", id: a, version: 1, text: "Installer des arceaux.", keyword: "Vélos" });
   await command({ type: "structure", action: { kind: "group", ids: [a, b] }, version: 0 });
   const start = await call(path);
@@ -80,29 +83,36 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
     prose: "Le groupe propose un stationnement couvert.",
   };
   let during = async () => {};
+  let selectedSymbol = 7;
   ai.run = async (settings, task, input, profileId) => {
     calls.push({ task, input, profileId });
+    if (task === "choose_illustration") return JSON.stringify({ numero: selectedSymbol });
     await during();
     return JSON.stringify(result);
   };
   const model = { ...request, method: "model", profileRevision: initial.revision, confirmRemote: false };
   let first, second, third;
-  await t.test("Le brouillon est explicite et ne nécessite aucun modèle", async () => {
+  await t.test("Une création requiert deux appels IA et exclut le brouillon", async () => {
     assert.deepEqual(start.themes, {});
     assert(!guestPath("POST", "/api/" + endpoint, start.code));
-    await call(endpoint, model, 400);
-    await call(endpoint, { ...request, method: "draft", members: { [b]: 1 } }, 409);
-    await call(endpoint, { ...request, method: "draft", question: "Ancienne question" }, 409);
-    first = await call(endpoint, { ...request, method: "draft" });
-    assert.equal(first.title, "Vélos · Pluie");
+    await call(endpoint, { ...request, method: "draft" }, 400);
+    await call(endpoint, { ...model, members: { [b]: 1 } }, 409);
+    await call(endpoint, { ...model, question: "Autre question" }, 409);
+    assert.equal(calls.length, 0);
+    first = await call(endpoint, model);
+    assert.deepEqual(
+      calls.map((c) => c.task),
+      ["summarize_group", "choose_illustration"],
+    );
+    assert.deepEqual(JSON.parse(calls[1].input.text), { title: result.title, prose: result.prose });
+    assert.equal(first.symbol, 6);
+    assert.equal(first.title, result.title);
+    calls.length = 0;
     assert.deepEqual(first.sources, [
       { id: a, text: "Installer des arceaux." },
       { id: b, text: "Installer un abri." },
     ]);
-    assert.deepEqual(
-      first.bullets.map((b) => b.ids),
-      [[a], [b]],
-    );
+    assert.deepEqual(first.bullets[0].ids, [a, b]);
     assert.equal(calls.length, 0);
     assert.equal((await call("participate/" + start.code)).themes, undefined);
     assert.equal((await call(path)).revision, start.revision + 1);
@@ -111,10 +121,19 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
     "Le modèle ne reçoit que les phrases du groupe et leur contexte après accord",
     async () => {
       model.version = 1;
-      const options = initial.ai;
+      const options = structuredClone(initial.ai);
       options.localOnly = false;
+      options.routes.choose_illustration = { provider: "anthropic", model: "simulated" };
+      const artOnly = await store.save(initial.id, initial.revision, {
+        name: initial.name,
+        theme: initial.theme,
+        ai: options,
+      });
+      await call(endpoint, { ...model, profileRevision: artOnly.revision }, 400);
+      assert.equal(calls.length, 0);
+      options.routes.choose_illustration = initial.ai.routes.choose_illustration;
       options.routes.summarize_group = { provider: "anthropic", model: "simulated" };
-      const profile = await store.save(initial.id, initial.revision, {
+      const profile = await store.save(initial.id, artOnly.revision, {
         name: initial.name,
         theme: initial.theme,
         ai: options,
@@ -126,7 +145,7 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
       await call(endpoint, { ...model, provider: "local" }, 400);
       assert.equal(calls.length, 0);
       second = await call(endpoint, model);
-      assert.equal(calls.length, 1);
+      assert.equal(calls.length, 2);
       assert.equal(calls[0].task, "summarize_group");
       assert.equal(calls[0].profileId, initial.id);
       assert.deepEqual(JSON.parse(calls[0].input.text), {
@@ -141,7 +160,7 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
       assert.equal(second.version, 2);
       assert.deepEqual(second.sources, first.sources);
       await call(endpoint, model, 409);
-      assert.equal(calls.length, 1);
+      assert.equal(calls.length, 2);
     },
   );
   await t.test("Une référence absente ou étrangère ne remplace jamais le thème courant", async () => {
@@ -151,6 +170,10 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
       await call(endpoint, model, 502);
     }
     result.bullets[0].ids = [1, 2];
+    selectedSymbol = 99;
+    await call(endpoint, model, 502);
+    assert.equal((await call(path)).themes[1].length, 2);
+    selectedSymbol = 7;
     const content = {
       title: "À vélo",
       symbol: 6,
@@ -162,6 +185,7 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
     content.bullets[0].ids = [a, a];
     await call(endpoint, edit, 400);
     content.bullets[0].ids = [a];
+    await call(endpoint, { ...edit, content: { ...content, symbol: 4 } }, 400);
     during = async () => {
       third = await call(endpoint, edit);
     };

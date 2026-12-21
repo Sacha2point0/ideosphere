@@ -1,7 +1,8 @@
-import { tasks, type Provider, type Route, type Task, type PrimaryProvider } from "./index";
+import { localModels, tasks, type Provider, type Route, type Task, type PrimaryProvider } from "./index";
 
 // Editable starting points. Availability is specific to the provider account.
 const choices: Partial<Record<Provider, Partial<Record<"chat" | "embedding" | "audio", string[]>>>> = {
+  ollama: { chat: [localModels.chat], embedding: [localModels.embedding] },
   anthropic: { chat: ["claude-sonnet-4-6", "claude-haiku-4-5-20251001"] },
   openai: {
     chat: ["gpt-5-mini"],
@@ -19,7 +20,7 @@ export const suggestedProvider: Record<Task, PrimaryProvider> = {
   extract_pops: "gemini",
   suggest_keyword: "gemini",
   embed_pops: "openai",
-  suggest_groups: "anthropic",
+  choose_illustration: "anthropic",
   summarize_group: "anthropic",
   edit_content: "anthropic",
   fill_form: "gemini",

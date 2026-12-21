@@ -334,7 +334,7 @@ export class AIRouter {
       { method: "POST", headers, body },
       input.kind === "audio"
         ? 120000
-        : task === "suggest_groups" || task === "summarize_group"
+        : task === "suggest_keyword" || task === "choose_illustration" || task === "summarize_group"
           ? 90000
           : 30000,
     );

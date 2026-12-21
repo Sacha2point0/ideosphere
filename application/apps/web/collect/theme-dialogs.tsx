@@ -63,6 +63,9 @@ export function Generate({
   }, [base]);
   const route = profile?.ai.routes.summarize_group;
   const provider = route && providers[route.provider];
+  const art = profile?.ai.routes.choose_illustration;
+  const artist = art && providers[art.provider];
+  const local = provider?.local && artist?.local;
   const chosen = groups.filter((g) => selected.has(g.number));
   const remaining = groups.filter((g) => !completed.current.includes(g.number));
   const allChosen = remaining.length === selected.size;
@@ -73,8 +76,8 @@ export function Generate({
     } else if (completed.current.length) created(completed.current);
     else close();
   };
-  async function run(method: "draft" | "model") {
-    if (busy || !chosen.length) return;
+  async function run() {
+    if (busy || !chosen.length || !profile || !route || !art) return;
     stop.current = false;
     finish(false);
     setError("");
@@ -89,12 +92,12 @@ export function Generate({
           title: base.title,
           question: base.question,
         };
-        await save(
-          base,
-          method === "model"
-            ? { ...common, method, profileRevision: profile!.revision, confirmRemote: !provider!.local }
-            : { ...common, method },
-        );
+        await save(base, {
+          ...common,
+          method: "model",
+          profileRevision: profile.revision,
+          confirmRemote: !local,
+        });
         completed.current.push(g.number);
         select((prev) => {
           const next = new Set(prev);
@@ -174,35 +177,31 @@ export function Generate({
       ) : (
         <>
           {error && <p role="alert">{error}</p>}
-          {route && provider && (
+          {route && provider && art && artist ? (
             <>
               <p>
-                Pour chaque groupe, <strong>{route.model}</strong> ({provider.label}) recevra les phrases
-                actuelles, la question et le titre de l’atelier. Les champs auteur et source sont exclus.{" "}
-                {!provider.local && "Cet envoi externe peut être facturé."}
+                <strong>{route.model}</strong> ({provider.label}) synthétise les phrases de chaque groupe
+                avec le titre et la question de l’atelier. Les champs auteur et source sont exclus.{" "}
+                {art.model === route.model && art.provider === route.provider
+                  ? "Le même modèle"
+                  : art.model + " (" + artist.label + ")"}{" "}
+                choisit ensuite l’illustration à partir du titre et du texte de la synthèse.
+                {!local && " Cet envoi externe peut être facturé."}
               </p>
-              <button className="primary" disabled={!selected.size} onClick={() => run("model")}>
+              <button className="primary" disabled={!selected.size} onClick={run}>
                 <Sparkles />
-                {provider.local ? "Synthétiser en local" : "Envoyer à " + provider.label} ·{" "}
-                {selected.size}
+                {local ? "Synthétiser en local" : "Confirmer l’envoi et synthétiser"} · {selected.size}
               </button>
             </>
-          )}
-          {profile && !route && (
-            <p>
-              La synthèse par IA est désactivée pour ce client. Le brouillon reprend les mots-clés et les
-              phrases du groupe. Vous pourrez le réécrire.
+          ) : profile ? (
+            <p role="alert">
+              Choisissez les modèles de synthèse et d’illustration dans les réglages IA.
             </p>
+          ) : (
+            !error && <p role="status">Lecture des réglages…</p>
           )}
-          <button
-            className={route ? "subtle draft-btn" : "primary"}
-            disabled={!selected.size}
-            onClick={() => run("draft")}
-          >
-            Créer un brouillon sans IA
-          </button>
           {!!completed.current.length && (
-            <button className="subtle draft-btn" onClick={leave}>
+            <button className="subtle completed-themes" onClick={leave}>
               Voir les thèmes enregistrés
             </button>
           )}
@@ -295,7 +294,15 @@ export function Past({
                 </span>
                 <strong>{v.title}</strong>
               </summary>
-              <p>{origin(v)}</p>
+              <p>
+                {origin(v)}
+                {v.illustrationModel && (
+                  <>
+                    <br />
+                    Illustration « {symbols[v.symbol]} » · {v.illustrationModel}
+                  </>
+                )}
+              </p>
               <ul>
                 {v.bullets.map((b, i) => (
                   <li key={i}>{b.text}</li>
@@ -375,18 +382,12 @@ export function Editor({
             onChange={(e) => set({ ...value, title: e.target.value })}
           />
         </label>
-        <div className="art-picker" role="group" aria-label="Illustration">
-          {symbols.map((name, i) => (
-            <button
-              key={i}
-              title={name}
-              aria-label={name}
-              aria-pressed={value.symbol === i}
-              onClick={() => set({ ...value, symbol: i })}
-            >
-              {emblems[i]}
-            </button>
-          ))}
+        <div className="theme-art-preview">
+          <span className="theme-mini">{emblems[value.symbol]}</span>
+          <span>
+            Illustration « {symbols[value.symbol]} »<br />
+            <small>L’IA la choisit à chaque nouvelle synthèse.</small>
+          </span>
         </div>
         <strong>Idées clés</strong>
         {bullets.map((b, i) => (

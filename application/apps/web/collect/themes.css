@@ -782,7 +782,7 @@
   margin: 1px 0;
   accent-color: var(--purple);
 }
-.collect-dialog .draft-btn {
+.collect-dialog .completed-themes {
   width: 100%;
   margin-top: 10px;
   color: var(--purple);
@@ -797,27 +797,14 @@
 .theme-edit > label :is(input, textarea) {
   margin-top: 6px;
 }
-.theme-edit .art-picker {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(42px, 1fr));
-  gap: 5px;
+.theme-art-preview {
+  display: flex;
+  align-items: center;
+  gap: 14px;
   margin-bottom: 20px;
 }
-.art-picker button {
-  aspect-ratio: 1;
-  border-radius: 9px;
-  padding: 5px;
-  color: var(--plum);
-  background: var(--faint);
-}
-.art-picker button[aria-pressed="true"] {
-  background: var(--tile-fill);
-  color: var(--tile-ink);
-  outline: 2px solid var(--plum);
-}
-.art-picker button:not([aria-pressed="true"]) {
-  --tile-fill: var(--faint);
-  --tile-selected: #fff;
+.theme-art-preview small {
+  color: var(--muted);
 }
 .bullet-edit {
   position: relative;

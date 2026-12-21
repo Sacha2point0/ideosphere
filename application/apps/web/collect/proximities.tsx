@@ -10,7 +10,7 @@ import {
 } from "lucide-react";
 import { providers, type Bootstrap, type Route } from "../../../packages/contracts";
 import type { HostSession, Pop } from "../../../packages/contracts/collect";
-import { vocabulary, type Proximity } from "../../../packages/contracts/proximity";
+import type { Proximity } from "../../../packages/contracts/proximity";
 import { api } from "../api";
 import type { Move } from "../../../packages/contracts/groups";
 import { Dialog, message, read, remember } from "./shared";
@@ -39,7 +39,7 @@ export function useProximities(
   active: (Pop & { ordinal: number })[],
   report: (error: string) => void,
 ) {
-  const key = "collect.proximity.v1." + id;
+  const key = "collect.proximity.ai.v2." + id;
   const [view, setView] = useState<View | null>(() => {
     const saved = read<View | null>(key, null);
     return saved &&
@@ -91,27 +91,32 @@ export function useProximities(
     if (!Object.values(graph.neighbors).some((row) => row.length))
       report("Aucune proximité nette. Vous pouvez sélectionner deux idées pour les comparer.");
   }
-  function local() {
-    choose(undefined);
-    save(vocabulary(active, context), "Vocabulaire local");
+  async function calculate({ revision, profileRevision, route }: Choice, confirmRemote: boolean) {
+    const graph = await api<Proximity>("workshops/" + id + "/proximity", "POST", {
+      revision,
+      profileRevision,
+      confirmRemote,
+    });
+    save(graph, route.model);
   }
   async function start() {
     if (!session || pending || active.length < 2) return;
     report("");
     busy(true);
     try {
-      const data = await api<Bootstrap>("settings");
-      const profile = data.profiles.find((p) => p.id === session.profileId);
-      if (!profile) throw new Error("Profil de l’atelier introuvable.");
-      const route = profile.ai.routes.embed_pops;
-      if (!route) local();
-      else
-        choose({
-          route,
-          profileRevision: profile.revision,
-          revision: session.revision,
-          count: active.length,
-        });
+      const { profiles } = await api<Bootstrap>("settings");
+      const profile = profiles.find((p) => p.id === session.profileId);
+      const route = profile?.ai.routes.embed_pops;
+      if (!profile || !route)
+        throw new Error("Choisissez un modèle pour rapprocher les idées dans les réglages IA.");
+      const next = {
+        route,
+        profileRevision: profile.revision,
+        revision: session.revision,
+        count: active.length,
+      };
+      if (providers[route.provider].local) await calculate(next, false);
+      else choose(next);
     } catch (error) {
       report(message(error));
     } finally {
@@ -120,20 +125,12 @@ export function useProximities(
   }
   async function model() {
     if (!session || !choice || pending) return;
-    const { revision, profileRevision, route } = choice;
     choose(undefined);
-    if (session.revision !== revision) {
-      report("L’atelier a changé. Relancez le rapprochement.");
-      return;
-    }
     busy(true);
     try {
-      const graph = await api<Proximity>("workshops/" + id + "/proximity", "POST", {
-        revision,
-        profileRevision,
-        confirmRemote: !providers[route.provider].local,
-      });
-      save(graph, providers[route.provider].label);
+      if (session.revision !== choice.revision)
+        throw new Error("L’atelier a changé. Relancez le rapprochement.");
+      await calculate(choice, true);
     } catch (error) {
       report(message(error));
     } finally {
@@ -207,17 +204,11 @@ export function useProximities(
     <Dialog title="Rapprocher par le sens" close={() => choose(undefined)}>
       <p>
         Le modèle <strong>{choice.route.model}</strong> de {providers[choice.route.provider].label}{" "}
-        recevra les {choice.count} phrases actuelles, la question et le titre de l’atelier. Les champs
-        auteur et source sont exclus.{" "}
+        recevra les {choice.count} phrases des pops isolés. Les champs auteur et source sont exclus.{" "}
         {!providers[choice.route.provider].local && "Cet envoi externe peut être facturé."}
       </p>
       <button className="primary" onClick={model}>
-        {providers[choice.route.provider].local
-          ? "Utiliser le modèle local"
-          : "Envoyer à " + providers[choice.route.provider].label}
-      </button>
-      <button className="subtle near-local" onClick={local}>
-        Comparer le vocabulaire sans IA
+        Envoyer à {providers[choice.route.provider].label}
       </button>
     </Dialog>
   );
@@ -298,7 +289,7 @@ export function Nearby({
         </>
       ) : (
         <p>
-          Aucune suggestion pour ce pop. Vous pouvez sélectionner une autre idée sur le plateau pour les
+          Aucune idée proche de ce pop. Vous pouvez sélectionner une autre idée sur le plateau pour les
           comparer.
         </p>
       )}

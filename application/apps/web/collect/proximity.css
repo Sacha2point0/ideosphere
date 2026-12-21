@@ -56,10 +56,6 @@
   text-decoration-thickness: 0.068em;
   text-underline-offset: 0.09em;
 }
-.near-local {
-  margin-top: 8px;
-  width: 100%;
-}
 .collect-dialog:has(.idea-comparison) {
   width: min(94vw, 1160px);
 }

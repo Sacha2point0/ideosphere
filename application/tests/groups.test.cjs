@@ -1,7 +1,7 @@
 const { test } = require("node:test");
 const assert = require("node:assert/strict");
 const { randomUUID } = require("node:crypto");
-const { apply, initialSession } = require("../dist/apps/api/collect-domain");
+const { apply, initialSession, publishKeywords } = require("../dist/apps/api/collect-domain");
 const { hostBoard } = require("../dist/apps/api/groups");
 const { command } = require("../dist/packages/contracts/collect");
 const { original } = require("../dist/packages/contracts");
@@ -16,13 +16,15 @@ function example(n = 8) {
   );
   const run = (cmd) => apply(data, command.parse(cmd), { id: "host", name: "Alex" });
   let serial = 0;
-  const write = () =>
-    run({
+  const write = () => {
+    const { id } = run({
       type: "write",
       text: "Proposition " + ++serial,
-      keyword: "Temps",
       requestId: serial.toString(16).padStart(32, "0"),
-    }).id;
+    });
+    publishKeywords(data, new Map([[id, "Temps"]]));
+    return id;
+  };
   const ids = Array.from({ length: n }, write);
   const state = () => hostBoard(data.board);
   const change = (action, confirmed = false, version = state().version) =>

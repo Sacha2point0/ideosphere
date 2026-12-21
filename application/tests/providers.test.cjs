@@ -15,7 +15,7 @@ function response(parts, finishReason = "STOP") {
   return Response.json({ candidates: [{ content: { parts }, finishReason }] });
 }
 
-test("La proposition couvre les huit tâches. Le profil de départ reste désactivé", () => {
+test("La proposition couvre les huit tâches. Les propositions ne modifient pas un profil désactivé", () => {
   const draft = manual();
   draft.localOnly = false;
   for (const task of taskIds) draft.routes[task] = suggestion(task);

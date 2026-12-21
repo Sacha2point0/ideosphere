@@ -239,7 +239,7 @@ export function PopEditor({ session, command, pop, close, error }: Base & { pop?
         await command(
           pop
             ? { type: "edit", id: pop.id, text, keyword, version: pop.version }
-            : { type: "write", text, keyword: keyword.trim() || undefined, requestId: request },
+            : { type: "write", text, requestId: request },
         )
       )
         close();
@@ -260,19 +260,22 @@ export function PopEditor({ session, command, pop, close, error }: Base & { pop?
           onChange={(e) => setText(e.target.value)}
           required
         />
-        <label htmlFor="edit-key">Mot-clé</label>
-        <input
-          id="edit-key"
-          placeholder="Choisi dans la phrase si le champ reste vide"
-          maxLength={36}
-          required={!!pop}
-          value={keyword}
-          onChange={(e) => setWord(e.target.value)}
-        />
+        {pop && (
+          <>
+            <label htmlFor="edit-key">Mot-clé</label>
+            <input
+              id="edit-key"
+              maxLength={36}
+              required
+              value={keyword}
+              onChange={(e) => setWord(e.target.value)}
+            />
+          </>
+        )}
         <p>
           {pop
             ? "La source et l’auteur resteront intacts."
-            : "L’idée apparaîtra sous le nom « Facilitateur »."}
+            : "L’IA choisira le mot-clé. L’idée apparaîtra sous le nom « Facilitateur »."}
         </p>
         {error && (
           <p className="row-error" role="alert">
