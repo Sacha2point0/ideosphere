@@ -8,6 +8,12 @@ Le serveur écoute sur 127.0.0.1, port 4317, en HTTPS. La fenêtre valide le cer
 
 L’application requiert Ollama et les deux modèles locaux déjà téléchargés. Le contrôle lance une demande fictive sur chaque modèle de Collect et de réécriture configuré dans Ollama. Aucune API distante n’est testée au démarrage. La base conserve les contributions même si le calcul d’un mot-clé doit être réessayé. Le Mac doit rester éveillé et alimenté.
 
+## Dicter une modification de thème
+
+Dans **Modifier le thème**, cliquez sur le micro du titre ou d’une idée clé. Autorisez l’accès au microphone si macOS le demande. Parlez dès que le niveau sonore s’affiche. Cliquez sur **Terminer** ou attendez l’arrêt automatique après une minute. Whisper transcrit la prise sur le Mac, même si les collectes utilisent une API distante.
+
+Relisez et corrigez le texte proposé avant de choisir **Insérer au curseur**, **Remplacer la sélection** ou **Remplacer le texte**. Cliquez sur **Enregistrer** pour créer la nouvelle version. Si le niveau ne bouge pas, vérifiez l’entrée choisie dans **Réglages Système → Son** et l’autorisation d’Idéosphère dans **Confidentialité et sécurité → Microphone**.
+
 ## Préparer et enchaîner les collectes
 
 1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Modifier le déroulé**.

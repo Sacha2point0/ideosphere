@@ -1,6 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useImperativeHandle, type Ref } from "react";
 import { Mic, Square, X } from "lucide-react";
 
+import { macMicrophone, recordOnMac } from "./mac-dictation";
+
+export type DictationControl = { start: () => void };
 type Mode = "insert" | "replace" | "instruction";
 type Options = { langs: string[]; processLocally: true };
 type Recognition = {
@@ -25,24 +28,47 @@ const speech = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 
 // Never fall back to a browser's default, potentially network-backed recognizer.
 export function Dictation({
+  ref,
   instruction = false,
+  hasSelection = false,
+  dismiss,
   disabled,
   lock,
   receive,
   keyboard,
 }: {
+  ref?: Ref<DictationControl>;
   instruction?: boolean;
+  hasSelection?: boolean;
+  dismiss?: () => void;
   disabled: boolean;
   lock: (busy: boolean) => void;
   receive: (transcript: string, mode: Mode) => void;
   keyboard: (mode: Mode) => void;
 }) {
   const [state, set] = useState<
-    "idle" | "checking" | "listening" | "stopping" | "download" | "installing" | "unavailable"
+    "idle" | "review" | "checking" | "listening" | "stopping" | "download" | "installing" | "unavailable"
   >("idle");
   const [info, notice] = useState("");
-  const [target, select] = useState<Mode>(instruction ? "instruction" : "insert");
-  const recorder = useRef<Recognition | null>(null);
+  const [text, edit] = useState("");
+  const [seconds, time] = useState(0);
+  const meter = useRef<HTMLSpanElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (state === "listening" || state === "review" || info)
+      panel.current?.scrollIntoView({ block: "nearest" });
+  }, [state, info]);
+  const recorder = useRef<Pick<Recognition, "stop" | "abort"> | null>(null);
+  useImperativeHandle(ref, () => ({ start: () => void start() }));
+  function recognized(value: string) {
+    finish();
+    if (instruction) receive(value, "instruction");
+    else {
+      edit(value);
+      set("review");
+      lock(true);
+    }
+  }
   const run = useRef(0);
   useEffect(
     () => () => {
@@ -78,13 +104,40 @@ export function Dictation({
       if (run.current === id) finish("Installation indisponible.", "unavailable");
     }
   }
-  async function start(mode: Mode) {
+  async function start() {
+    if (disabled || recorder.current) return;
     const id = ++run.current;
-    select(mode);
+    time(0);
     lock(true);
     set("checking");
     notice("");
     try {
+      const mic = macMicrophone();
+      if (mic) {
+        recorder.current = recordOnMac(mic, {
+          ready: () => {
+            if (id === run.current) set("listening");
+          },
+          progress: (db, elapsed) => {
+            if (id !== run.current) return;
+            time(elapsed);
+            meter.current?.style.setProperty(
+              "--voice-level",
+              String(Math.max(0, Math.min(1, (db + 65) / 55))),
+            );
+          },
+          transcribing: () => {
+            if (id === run.current) set("stopping");
+          },
+          receive: (value) => {
+            if (id === run.current) recognized(value);
+          },
+          error: (error) => {
+            if (id === run.current) finish(error);
+          },
+        });
+        return;
+      }
       if (!speech?.available || !("processLocally" in speech.prototype))
         return finish("", "unavailable");
       const status = await speech.available(options);
@@ -106,8 +159,8 @@ export function Dictation({
         const text = Array.from(e.results, (r) => r[0]?.transcript ?? "")
           .join(" ")
           .trim();
-        finish(text ? "" : "Aucun texte reconnu. Réessayez.");
-        if (text) receive(text, mode);
+        if (text) recognized(text);
+        else finish("Aucun texte reconnu. Réessayez.");
       };
       rec.onerror = (event) => {
         if (id !== run.current) return;
@@ -125,30 +178,86 @@ export function Dictation({
       set("listening");
       rec.start();
     } catch {
-      if (id === run.current) finish("", "unavailable");
+      if (id === run.current) finish("La dictée n’a pas pu démarrer. Vérifiez le microphone.");
     }
   }
+  function cancel() {
+    finish();
+    edit("");
+    dismiss?.();
+  }
+  if (state === "review")
+    return (
+      <div className="writing-result" ref={panel}>
+        <strong>Texte dicté</strong>
+        <textarea
+          aria-label="Corriger le texte dicté"
+          rows={3}
+          value={text}
+          onChange={(e) => edit(e.target.value)}
+        />
+        <div className="writing-choices">
+          <button className="subtle" onClick={cancel}>
+            Écarter
+          </button>
+          <button
+            className="subtle"
+            disabled={!text.trim()}
+            onClick={() => receive(text.trim(), "insert")}
+          >
+            {hasSelection ? "Remplacer la sélection" : "Insérer au curseur"}
+          </button>
+          <button
+            className="primary"
+            disabled={!text.trim()}
+            onClick={() => receive(text.trim(), "replace")}
+          >
+            Remplacer le texte
+          </button>
+        </div>
+        <small>Le thème sera modifié quand vous cliquerez sur « Enregistrer ».</small>
+      </div>
+    );
   return (
-    <div className="dictation">
+    <div className="dictation" ref={panel}>
       {listening || state === "checking" || state === "installing" ? (
         <>
-          <span role="status">
-            {state === "listening"
-              ? instruction
-                ? "Dictez la consigne…"
-                : "Dictez le texte…"
-              : state === "stopping"
-                ? "Transcription…"
-                : state === "installing"
-                  ? "Installation du français…"
-                  : "Vérification de la dictée locale…"}
+          <span className="voice-status" role="status">
+            {state === "listening" ? (
+              <>
+                <Mic />
+                {instruction ? "Dictez la consigne…" : "Micro actif · Parlez…"}
+              </>
+            ) : state === "stopping" ? (
+              "Transcription locale…"
+            ) : state === "installing" ? (
+              "Installation du français…"
+            ) : macMicrophone() ? (
+              "Ouverture du micro… Autorisez l’accès si le Mac le demande."
+            ) : (
+              "Vérification de la dictée locale…"
+            )}
           </span>
+          {state === "listening" && macMicrophone() && (
+            <>
+              <span ref={meter} className="dictation-level" aria-hidden="true">
+                <i />
+              </span>
+              <time>
+                {Math.floor(seconds / 60)}:{String(seconds % 60).padStart(2, "0")}
+              </time>
+            </>
+          )}
           {state === "listening" && (
             <button
-              className="subtle"
+              className="primary"
               onClick={() => {
                 set("stopping");
-                recorder.current?.stop();
+                try {
+                  recorder.current?.stop();
+                } catch {
+                  finish("La dictée n’a pas pu se terminer. Réessayez.");
+                }
               }}
             >
               <Square />
@@ -156,10 +265,15 @@ export function Dictation({
             </button>
           )}
           {state !== "installing" && (
-            <button className="subtle" onClick={() => finish()}>
+            <button className="subtle" onClick={cancel}>
               <X />
               Annuler
             </button>
+          )}
+          {state === "listening" && macMicrophone() && (
+            <small>
+              Dictez en français puis cliquez sur « Terminer ». Arrêt automatique après une minute.
+            </small>
           )}
         </>
       ) : state === "download" ? (
@@ -172,36 +286,48 @@ export function Dictation({
       ) : state === "unavailable" ? (
         <>
           <span role="status">
-            La dictée locale est indisponible dans ce navigateur. Vous pouvez utiliser la dictée du
-            clavier dans le champ.
+            La dictée locale est indisponible dans ce navigateur. Utilisez la dictée du clavier dans le
+            champ.
           </span>
-          <button className="subtle" disabled={disabled} onClick={() => keyboard(target)}>
-            {target === "replace"
-              ? "Sélectionner le texte"
-              : target === "insert"
-                ? "Revenir au curseur"
-                : "Écrire la consigne"}
+          <button
+            className="subtle"
+            disabled={disabled}
+            onClick={() => {
+              dismiss?.();
+              keyboard(instruction ? "instruction" : "insert");
+            }}
+          >
+            {instruction ? "Écrire la consigne" : "Revenir au curseur"}
           </button>
+          {!instruction && (
+            <button
+              className="subtle"
+              onClick={() => {
+                dismiss?.();
+                keyboard("replace");
+              }}
+            >
+              Sélectionner le texte
+            </button>
+          )}
         </>
-      ) : instruction ? (
-        <button
-          className="subtle"
-          disabled={disabled}
-          title="Dicter la consigne"
-          aria-label="Dicter la consigne"
-          onClick={() => start("instruction")}
-        >
-          <Mic />
-        </button>
       ) : (
         <>
-          <button className="subtle" disabled={disabled} onClick={() => start("insert")}>
+          <button
+            className="subtle"
+            disabled={disabled}
+            title={instruction ? "Dicter la consigne" : "Démarrer la dictée"}
+            aria-label={instruction ? "Dicter la consigne" : "Démarrer la dictée"}
+            onClick={() => void start()}
+          >
             <Mic />
-            Insérer au curseur
+            {!instruction && (info ? "Réessayer" : "Démarrer la dictée")}
           </button>
-          <button className="subtle" disabled={disabled} onClick={() => start("replace")}>
-            Remplacer le texte
-          </button>
+          {!instruction && (
+            <button className="subtle" onClick={cancel}>
+              Fermer
+            </button>
+          )}
         </>
       )}
       {info && <span role="status">{info}</span>}

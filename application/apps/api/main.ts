@@ -9,6 +9,9 @@ import {
   Module,
   Param,
   ParseUUIDPipe,
+  Req,
+  PayloadTooLargeException,
+  ServiceUnavailableException,
   Post,
   Put,
 } from "@nestjs/common";
@@ -20,6 +23,8 @@ import { resolve } from "node:path";
 import { z } from "zod";
 import {
   keyChangeSchema,
+  manual,
+  whisperModel,
   charterSchema,
   modelSettingsSchema,
   taskSchema,
@@ -65,6 +70,53 @@ class SettingsController {
   ) {}
   @Get("health") health() {
     return { ok: true };
+  }
+  private dictating = false;
+  @Post("dictation")
+  async dictate(@Req() req: Request) {
+    if (!req.is("application/octet-stream"))
+      throw new BadRequestException("Format de dictée incorrect.");
+    if (!this.ai.catalog().whisper)
+      throw new ServiceUnavailableException(
+        "Whisper local est indisponible sur ce Mac. Vérifiez son installation.",
+      );
+    if (this.dictating)
+      throw new ConflictException("Une dictée se termine. Réessayez dans quelques secondes.");
+    this.dictating = true;
+    try {
+      const chunks: Buffer[] = [];
+      let length = 0;
+      for await (const chunk of req) {
+        length += chunk.length;
+        if (length > 2200000) throw new PayloadTooLargeException("Limitez la dictée à une minute.");
+        chunks.push(chunk);
+      }
+      const wav = Buffer.concat(chunks);
+      if (
+        wav.toString("ascii", 0, 4) !== "RIFF" ||
+        wav.toString("ascii", 8, 12) !== "WAVE" ||
+        length <= 4096
+      )
+        throw new BadRequestException("Prise trop courte ou illisible. Réessayez.");
+      // Editing never inherits the workshop's remote transcription route.
+      const settings = manual();
+      settings.routes.transcribe = { provider: "whisper", model: whisperModel };
+      try {
+        const text = await this.ai.run(settings, "transcribe", {
+          kind: "audio",
+          filename: "dictee.wav",
+          audio: new Blob([wav], { type: "audio/wav" }),
+        });
+        if (typeof text !== "string" || !text.trim()) throw Error();
+        return { text: text.trim() };
+      } catch {
+        throw new ServiceUnavailableException(
+          "Whisper n’a pas pu transcrire cette prise. Vérifiez le micro et réessayez.",
+        );
+      }
+    } finally {
+      this.dictating = false;
+    }
   }
   @Get("settings") async list() {
     return {
@@ -182,7 +234,8 @@ export async function makeApp(tls?: { key: Buffer; cert: Buffer }) {
     const guest = live.guestRequests.has(req);
     const recording =
       req.method === "POST" &&
-      ((!guest && /^\/api\/workshops\/[a-f0-9-]+\/audio\/transcribe$/i.test(req.path)) ||
+      ((!guest && req.path === "/api/dictation") ||
+        (!guest && /^\/api\/workshops\/[a-f0-9-]+\/audio\/transcribe$/i.test(req.path)) ||
         /^\/api\/participate\/[a-zA-Z0-9_-]{16}\/audio$/.test(req.path)) &&
       req.is("application/octet-stream");
     if (

@@ -2,7 +2,8 @@ import { useEffect, useId, useRef, useState } from "react";
 import { ArrowUp, Check, Mic, Minimize2, Maximize2, RefreshCw, Sparkles, X } from "lucide-react";
 import { type ModelSettings, providers } from "../../../packages/contracts";
 import { actions, type Action, type Proposal } from "../../../packages/contracts/themes";
-import { Dictation } from "./dictation";
+import { flushSync } from "react-dom";
+import { Dictation, type DictationControl } from "./dictation";
 import { message } from "./shared";
 import "./assisted-field.css";
 
@@ -47,6 +48,7 @@ export function AssistedField({
   assisted,
 }: Props) {
   const uid = useId();
+  const voice = useRef<DictationControl>(null);
   const panel = tools.open?.id === id ? tools.open.panel : undefined;
   const [instruction, write] = useState("");
   const [confirm, ask] = useState<Action>();
@@ -67,8 +69,9 @@ export function AssistedField({
     [],
   );
   useEffect(() => {
-    if (result || confirm || pending) review.current?.scrollIntoView({ block: "nearest" });
-  }, [result, confirm, pending]);
+    if (result || confirm || pending || panel === "voice")
+      review.current?.scrollIntoView({ block: "nearest" });
+  }, [result, confirm, pending, panel]);
   const blocked = !sources.length || !value.trim() || value.length > 16000;
   function reset() {
     request.current?.abort();
@@ -141,15 +144,12 @@ export function AssistedField({
           (/^[\p{L}\p{N}]/u.test(after) ? " " : "") +
           after;
     if (joined.length > limit) {
-      warn(
-        "Cette dictée dépasse la limite de " +
-          limit +
-          " caractères. Réessayez avec une phrase plus courte.",
-      );
+      warn("Cette dictée dépasse la limite de " + limit + " caractères. Raccourcissez le texte dicté.");
       return;
     }
-    tools.lock(true);
-    display({ text: joined, origin: "dictation", references: [] });
+    change(joined, "dictation");
+    reset();
+    tools.show();
   }
   function keyboard(mode: "insert" | "replace" | "instruction") {
     if (mode === "instruction") {
@@ -195,9 +195,13 @@ export function AssistedField({
           className="subtle"
           disabled={tools.locked}
           aria-label={"Dicter · " + label}
-          title="Dicter le texte"
+          title="Démarrer la dictée locale"
           aria-expanded={panel === "voice"}
-          onClick={() => toggle("voice")}
+          onClick={() => {
+            warn("");
+            flushSync(() => tools.show({ id, panel: "voice" }));
+            voice.current?.start();
+          }}
         >
           <Mic />
         </button>
@@ -217,7 +221,7 @@ export function AssistedField({
         <div className="writing-tools" ref={review}>
           {result ? (
             <div className="writing-result">
-              <strong>{result.origin === "dictation" ? "Texte dicté" : "Proposition"}</strong>
+              <strong>Proposition</strong>
               <p role="status">{result.text}</p>
               {!!result.references.length && (
                 <details>
@@ -279,17 +283,18 @@ export function AssistedField({
               </div>
             </div>
           ) : panel === "voice" ? (
-            <>
-              <Dictation
-                disabled={tools.locked}
-                lock={tools.lock}
-                receive={dictate}
-                keyboard={keyboard}
-              />
-              <small>
-                Dictée locale en français. Vous pourrez relire le texte avant de l’appliquer.
-              </small>
-            </>
+            <Dictation
+              ref={voice}
+              disabled={tools.locked}
+              lock={tools.lock}
+              receive={dictate}
+              keyboard={keyboard}
+              hasSelection={selection.current[0] !== selection.current[1]}
+              dismiss={() => {
+                warn("");
+                tools.show();
+              }}
+            />
           ) : !tools.models ? (
             <p role="status">{tools.error || "Lecture des réglages…"}</p>
           ) : !route || !provider ? (

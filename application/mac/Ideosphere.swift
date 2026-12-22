@@ -10,6 +10,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
     private let child = Process()
     private let log = Pipe()
     private let keychain = KeychainBridge()
+    private let dictation = DictationBridge()
     private var ready = false
     private var stopping = false
     private var busy = false
@@ -95,7 +96,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         return window
     }
     private func webView(in window:NSWindow, configuration:WKWebViewConfiguration) -> WKWebView {
+        if window === main {
+            configuration.userContentController.addScriptMessageHandler(dictation, contentWorld: .page, name: "ideosphereDictation")
+        }
         let web = WKWebView(frame:window.contentView!.bounds,configuration:configuration)
+        if window === main { dictation.host = web }
         web.navigationDelegate=self
         web.uiDelegate=self
         web.allowsBackForwardNavigationGestures=true
@@ -156,7 +161,14 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         a.addButton(withTitle:"Réessayer");a.addButton(withTitle:"Fermer")
         if a.runModal() == .alertFirstButtonReturn {webView.load(URLRequest(url:startURL))}
     }
+    func webView(_ webView: WKWebView, didStartProvisionalNavigation navigation: WKNavigation!) {
+        if webView === dictation.host { dictation.cancel() }
+    }
+    func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
+        if webView === dictation.host { dictation.cancel() }
+    }
     func windowWillClose(_ notification:Notification) {
+        if (notification.object as? NSWindow) === main { dictation.cancel() }
         guard let w=notification.object as? NSWindow, w !== main else{return}
         windows.removeAll{$0===w}
     }
@@ -173,6 +185,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
             a.addButton(withTitle:"Quitter");a.addButton(withTitle:"Annuler")
             if a.runModal() != .alertFirstButtonReturn {return .terminateCancel}
         }
+        dictation.cancel()
         stopping=true
         child.terminate()
         return .terminateLater

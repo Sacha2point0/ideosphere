@@ -584,6 +584,10 @@ export function Editor({
       close={() => {
         if (busy) return;
         if (edited && !discard) {
+          if (open?.panel === "voice") {
+            show(undefined);
+            lock(false);
+          }
           ask(true);
           return;
         }

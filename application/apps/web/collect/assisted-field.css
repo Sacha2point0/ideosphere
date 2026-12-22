@@ -308,3 +308,48 @@
     scroll-padding-bottom: 125px;
   }
 }
+.dictation .voice-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--purple);
+  font-weight: 700;
+}
+.dictation .voice-status svg {
+  width: 18px;
+}
+.dictation .dictation-level {
+  flex: 1 1 54px;
+  min-width: 48px;
+  height: 9px;
+  border-radius: 10px;
+  background: #e4d7ed;
+  overflow: hidden;
+}
+.dictation-level i {
+  display: block;
+  height: 100%;
+  background: var(--purple);
+  transform-origin: left;
+  transform: scaleX(var(--voice-level, 0));
+}
+.dictation time {
+  font-variant-numeric: tabular-nums;
+}
+.dictation button.primary {
+  min-height: 42px;
+  width: auto;
+  gap: 6px;
+}
+.dictation button.primary svg {
+  width: 15px;
+}
+.dictation small {
+  flex-basis: 100%;
+}
+.writing-result textarea {
+  margin: 8px 0;
+  resize: vertical;
+  font: inherit;
+  width: 100%;
+}
