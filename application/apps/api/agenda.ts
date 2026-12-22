@@ -1,0 +1,256 @@
+import {
+  BadRequestException,
+  Body,
+  ConflictException,
+  Controller,
+  Get,
+  NotFoundException,
+  Param,
+  ParseUUIDPipe,
+  Post,
+  Put,
+} from "@nestjs/common";
+import { randomBytes, randomUUID } from "node:crypto";
+import { z } from "zod";
+import { activity, type AgendaState, type Plan } from "../../packages/contracts/agenda";
+import { initialSession, apply, workshopContext, type SessionData } from "./collect-domain";
+import { Store } from "./store";
+import { LiveHub } from "./live";
+
+const text = (max: number) =>
+  z
+    .string()
+    .max(max)
+    .refine((s) => !s.includes("\0"));
+const key = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+const item = z
+  .strictObject({
+    id: key,
+    kind: z.enum(["collect", "ice", "sheet", "vote"]),
+    title: text(100),
+    minutes: z.number().int().min(1).max(240),
+    prompt: text(500),
+    context: text(3000),
+    timer: z.boolean(),
+    text: z.boolean(),
+    audio: z.enum(["later", "live", "off"]),
+    game: text(120),
+    method: z.enum(["points", "mentions"]),
+    points: z.number().int().min(1).max(100),
+    scale: text(1200),
+    source: z.union([key, z.literal("")]),
+    groups: z.number().int().min(1).max(60),
+    fields: z.array(text(240)).min(1).max(50),
+  })
+  .refine((a) => a.text || a.audio !== "off");
+const version = z.number().int().nonnegative();
+const update = z.strictObject({
+  revision: version,
+  plan: z
+    .strictObject({
+      title: text(100).refine((s) => !!s.trim()),
+      start: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/),
+      context: text(3000),
+      theme: text(120),
+      items: z.array(item).max(100),
+    })
+    .refine((p) => new Set(p.items.map((a) => a.id)).size === p.items.length),
+});
+const launch = z.strictObject({ revision: version, activity: key, replace: z.uuid().optional() });
+type Row = { id: string; code: string; charter_id: string; data: SessionData; revision: number };
+function protectedData(data: SessionData) {
+  return !!(
+    data.pops.length ||
+    data.inbox?.length ||
+    data.board?.groups.length ||
+    Object.keys(data.themes ?? {}).length ||
+    data.status === "open"
+  );
+}
+function original(root: Row): Plan {
+  const d = root.data;
+  const first = {
+    ...activity("collect", root.id),
+    title: d.title,
+    prompt: d.question,
+    minutes: d.minutes || 10,
+    timer: d.minutes > 0,
+  };
+  return {
+    title: d.title,
+    start: "09:00",
+    theme: d.charterName,
+    context: workshopContext(d).context,
+    items: [first],
+  };
+}
+function state(root: Row, rows: Row[], shared?: string): AgendaState {
+  const agenda = root.data.agenda;
+  const { background, ink, highlight } = root.data.theme;
+  return {
+    revision: agenda?.revision ?? 0,
+    colors: { background, ink, highlight },
+    plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
+    active: agenda ? agenda.active : root.id,
+    sessions: rows.map((r) => ({
+      id: r.id,
+      activity: r.data.activityId ?? r.id,
+      shared: shared === r.id,
+      status: r.data.status,
+      protected: protectedData(r.data) || shared === r.id,
+      count: r.data.pops.filter((p) => !p.deleted).length + (r.data.inbox?.length ?? 0),
+    })),
+  };
+}
+async function group(query: Store["query"], id: string, lock = false) {
+  const rows = await query<Row>(
+    `SELECT id,code,charter_id,data,revision FROM collect_sessions
+ WHERE id=$1::uuid OR data->>'parentId'=($1::uuid)::text ORDER BY id${lock ? " FOR UPDATE" : ""}`,
+    [id],
+  );
+  const root = rows.find((r) => r.id === id && !r.data.parentId);
+  if (!root) throw new NotFoundException("Atelier introuvable.");
+  return { root, rows };
+}
+function verify(root: Row, revision: number) {
+  if ((root.data.agenda?.revision ?? 0) !== revision)
+    throw new ConflictException(
+      "Le déroulé a changé dans une autre fenêtre. Rechargez-le avant de continuer.",
+    );
+}
+const operator = { id: "host", name: "Facilitateur" };
+@Controller("api/workshops/:id/agenda")
+export class AgendaController {
+  constructor(
+    private store: Store,
+    private live: LiveHub,
+  ) {}
+  @Get()
+  async read(@Param("id", ParseUUIDPipe) id: string) {
+    const { root, rows } = await group(this.store.query.bind(this.store), id);
+    return state(root, rows, this.live.sharedWorkshop?.id);
+  }
+  @Put()
+  async save(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const parsed = update.safeParse(body);
+    if (!parsed.success)
+      throw new BadRequestException("Vérifiez le titre, la durée et les champs du déroulé.");
+    const { revision, plan } = parsed.data;
+    if (
+      plan.items.some(
+        (a) =>
+          a.kind === "collect" && [plan.context, a.context].filter(Boolean).join("\n\n").length > 3000,
+      )
+    )
+      throw new BadRequestException(
+        "Le contexte de l’atelier et celui de chaque collecte doivent tenir ensemble en 3 000 caractères.",
+      );
+    return this.store.transaction(async (query) => {
+      const { root, rows } = await group(query, id, true);
+      verify(root, revision);
+      const old = state(root, rows, this.live.sharedWorkshop?.id);
+      for (const session of old.sessions) {
+        const next = plan.items.find((a) => a.id === session.activity);
+        if ((next && next.kind !== "collect") || (!next && session.protected))
+          throw new ConflictException(
+            "Conservez les collectes ouvertes, partagées ou contenant des contributions.",
+          );
+      }
+      const active = plan.items.some((a) => a.id === old.active) ? old.active : undefined;
+      for (const row of rows) {
+        if (row !== root && row.data.activityId !== active && !row.data.inactive) {
+          row.data.inactive = true;
+          await query("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+            row.id,
+            JSON.stringify(row.data),
+          ]);
+        }
+      }
+      root.data.agenda = { plan, revision: revision + 1, active };
+      root.data.inactive = active !== id;
+      await query("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+        id,
+        JSON.stringify(root.data),
+      ]);
+      return state(root, rows, this.live.sharedWorkshop?.id);
+    });
+  }
+  @Post("open")
+  async open(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const parsed = launch.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Vérifiez l’activité à ouvrir.");
+    const request = parsed.data;
+    const result = await this.store.transaction(async (query) => {
+      const { root, rows } = await group(query, id, true);
+      verify(root, request.revision);
+      const previous = root.data.agenda;
+      const plan = previous?.plan ?? original(root);
+      const a = plan.items.find((x) => x.id === request.activity);
+      if (!a || a.kind !== "collect" || !a.text || !a.title.trim())
+        throw new BadRequestException("Choisissez une collecte avec un titre et le mode texte actif.");
+      const context = [plan.context.trim(), a.context.trim()].filter(Boolean).join("\n\n");
+      const fields = {
+        title: a.title.trim(),
+        question: a.prompt.trim(),
+        minutes: a.timer ? a.minutes : 0,
+        context,
+      };
+      const charter = {
+        id: root.charter_id,
+        revision: root.data.charterRevision,
+        theme: root.data.theme,
+        name: root.data.charterName,
+      };
+      let target = rows.find((r) => (r.data.activityId ?? r.id) === a.id);
+      const changed = new Set<Row>([root]);
+      for (const row of rows) {
+        if (row === target) continue;
+        if (row.data.status === "open") {
+          if (row.id !== request.replace)
+            throw new ConflictException(
+              "Une autre collecte est ouverte. Actualisez le déroulé avant de la clôturer.",
+            );
+          apply(row.data, { type: "status", open: false }, operator);
+          changed.add(row);
+        }
+        if (!row.data.inactive) {
+          row.data.inactive = true;
+          changed.add(row);
+        }
+      }
+      if (!target) {
+        target = {
+          id: randomUUID(),
+          code: randomBytes(12).toString("base64url"),
+          charter_id: root.charter_id,
+          revision: 1,
+          data: { ...initialSession(charter, fields, true), parentId: id, activityId: a.id },
+        };
+        await query("INSERT INTO collect_sessions(id,code,charter_id,data) VALUES ($1,$2,$3,$4)", [
+          target.id,
+          target.code,
+          target.charter_id,
+          JSON.stringify(target.data),
+        ]);
+      } else {
+        apply(
+          target.data,
+          { type: "configure", ...fields, contextRevision: workshopContext(target.data).revision },
+          operator,
+        );
+        apply(target.data, { type: "status", open: true }, operator);
+        target.data.inactive = false;
+        changed.add(target);
+      }
+      root.data.agenda = { plan, revision: request.revision + 1, active: a.id };
+      for (const row of changed)
+        await query("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+          row.id,
+          JSON.stringify(row.data),
+        ]);
+      return { id: target.id, changed: [...changed].map((r) => ({ id: r.id, code: r.code })) };
+    });
+    for (const row of result.changed) this.live.notify(row.id, row.code, true);
+    return { id: result.id };
+  }
+}

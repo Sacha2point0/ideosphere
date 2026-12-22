@@ -112,6 +112,32 @@ export class Store {
     if (this.db instanceof Pool) return (await this.db.query<T>(sql, args)).rows;
     return (await this.db.query<T>(sql, args)).rows;
   }
+  // Use one physical connection for every step of a change of activity.
+  async transaction<T>(work: (query: Store["query"]) => Promise<T>): Promise<T> {
+    if (!(this.db instanceof Pool)) {
+      return this.db.transaction(async (tx) =>
+        work(
+          async <R extends Record<string, any>>(sql: string, args: (string | number)[] = []) =>
+            (await tx.query<R>(sql, args)).rows,
+        ),
+      );
+    }
+    const client = await this.db.connect();
+    try {
+      await client.query("BEGIN");
+      const result = await work(
+        async <R extends Record<string, any>>(sql: string, args: (string | number)[] = []) =>
+          (await client.query<R>(sql, args)).rows,
+      );
+      await client.query("COMMIT");
+      return result;
+    } catch (e) {
+      await client.query("ROLLBACK");
+      throw e;
+    } finally {
+      client.release();
+    }
+  }
   async list() {
     return (await this.query("SELECT * FROM charters ORDER BY created_at, id")).map(charter);
   }

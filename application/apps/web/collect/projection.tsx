@@ -374,6 +374,17 @@ export function Projection({ id }: { id: string }) {
           <ArrowLeft />
         </a>
         <Brand title={session.title} />
+        <a
+          className="live-btn agenda-link"
+          aria-label="Déroulé"
+          title="Déroulé"
+          href={
+            "/deroule.html?id=" + (session.agendaId ?? id) + "&activity=" + (session.activityId ?? id)
+          }
+        >
+          <List />
+          Déroulé
+        </a>
         {(groups.length > 0 || Object.keys(session.themes ?? {}).length > 0) && (
           <button className="live-btn themes-entry" onClick={() => setThemes({})}>
             <Layers />

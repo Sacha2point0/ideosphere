@@ -16,10 +16,16 @@ const script = (
   })
 ).outputFiles[0].text;
 const fonts = ["@fontsource-variable/dm-sans", "@fontsource/anton"];
-const css = readFileSync("style.css", "utf8").replace(
-  /FONT\((.*?)\)/g,
-  (_, s) => "url(data:font/woff2;base64," + readFileSync(modules + s.replaceAll(" ", "")).toString("base64") + ")",
-);
+const css =
+  [
+    "@fontsource-variable/dm-sans/files/dm-sans-latin-wght-normal.woff2",
+    "@fontsource/anton/files/anton-latin-400-normal.woff2",
+  ]
+    .map(
+      (file, i) =>
+        `@font-face{font-family:"${i ? "Anton" : "DM Sans Variable"}";font-weight:${i ? "400" : "100 1000"};src:url(data:font/woff2;base64,${readFileSync(modules + file).toString("base64")})}`,
+    )
+    .join("") + readFileSync("../../apps/web/planner/style.css", "utf8");
 const notices = [...fonts, "react", "react-dom", "lucide-react"]
   .map((f) => readFileSync(modules + f + "/LICENSE", "utf8"))
   .join("\n");

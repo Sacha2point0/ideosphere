@@ -8,6 +8,16 @@ Le serveur écoute sur 127.0.0.1, port 4317, en HTTPS. La fenêtre valide le cer
 
 L’application requiert Ollama et les deux modèles locaux déjà téléchargés. Le contrôle lance une demande fictive sur chaque modèle de Collect et de réécriture configuré dans Ollama. Aucune API distante n’est testée au démarrage. La base conserve les contributions même si le calcul d’un mot-clé doit être réessayé. Le Mac doit rester éveillé et alimenté.
 
+## Préparer et enchaîner les collectes
+
+1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Déroulé**.
+2. Préparer deux collectes, par exemple « Les irritants » et « Les solutions ». Activer **Texte** sur chacune, régler leurs questions et leurs durées. Le déroulé s’enregistre automatiquement.
+3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Recueillir quelques idées.
+4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Afficher le nouveau QR code avec **Inviter**. Les téléphones doivent le scanner pour participer à cette collecte.
+5. Revenir à la première collecte depuis **Déroulé** pour retrouver son nuage, ses groupes et ses thèmes.
+
+**Simuler l’atelier** permet aussi de vérifier le choix entre écrit et audio sur téléphone, la transcription en direct ou après validation, le vote, l’approfondissement et l’icebreaker. Ces parcours restent simulés en 0.4.30. Pour exploiter un enregistrement en séance, utiliser l’import sur le Mac.
+
 ## Importer un enregistrement
 
 Dans **Intelligence artificielle → Transcrire l’audio**, choisir **GPT-Transcribe** ou **Whisper local** puis **Enregistrer**. Sur un nouveau Mac, GPT-Transcribe est sélectionné. Les réglages précédents sont conservés lors d’une mise à jour. La transcription locale nécessite FFmpeg dans `/opt/homebrew/bin/ffmpeg` ainsi que `whisper-cli` et `ggml-large-v3-turbo-q5_0.bin` dans `~/Library/Application Support/Ideosphere/Whisper`.

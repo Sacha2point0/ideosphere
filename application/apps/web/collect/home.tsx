@@ -55,13 +55,14 @@ export function Workshops({
         charterId: charter.id,
         charterRevision: charter.revision,
       });
-      location.assign("?atelier=" + item.id);
+      location.assign((open ? "?atelier=" : "/deroule.html?id=") + item.id);
     } catch (e) {
       setError(message(e));
       setBusy(false);
     }
   }
-  const link = (item: SessionItem) => "?atelier=" + item.id;
+  const link = (item: SessionItem) =>
+    (item.activities == null && item.status !== "ready" ? "?atelier=" : "/deroule.html?id=") + item.id;
   return (
     <section className="workshop-home">
       {desktop && <MacStatus />}
@@ -75,27 +76,39 @@ export function Workshops({
           </div>
           <div className="recent-list">
             {list.map((w) => (
-              <a href={link(w)} key={w.id}>
-                <div>
-                  <strong>{w.title}</strong>
-                  <span>
-                    {new Date(w.created).toLocaleDateString("fr-FR", {
-                      day: "numeric",
-                      month: "long",
-                      year: "numeric",
-                    })}
-                    {" · "}
-                    {w.charterName} {w.shared && <strong className="shared-label">Partage actif</strong>}
+              <div className="workshop-row" key={w.id}>
+                <a href={link(w)}>
+                  <div>
+                    <strong>{w.title}</strong>
+                    <span>
+                      {new Date(w.created).toLocaleDateString("fr-FR", {
+                        day: "numeric",
+                        month: "long",
+                        year: "numeric",
+                      })}
+                      {" · "}
+                      {w.charterName}{" "}
+                      {w.activities != null &&
+                        " · " + w.activities + " activité" + (w.activities > 1 ? "s" : "")}{" "}
+                      {w.shared && <strong className="shared-label">Partage actif</strong>}
+                    </span>
+                  </div>
+                  <span className={"work-status " + w.status}>
+                    {{ open: "En cours", closed: "Clôturé", ready: "Préparé" }[w.status]}
                   </span>
-                </div>
-                <span className={"work-status " + w.status}>
-                  {{ open: "En cours", closed: "Clôturé", ready: "Préparé" }[w.status]}
-                </span>
-                <span>
-                  {w.count} pop{w.count === 1 ? "" : "s"}
-                </span>
-                <ChevronRight />
-              </a>
+                  <span>
+                    {w.count} pop{w.count === 1 ? "" : "s"}
+                  </span>
+                  <ChevronRight />
+                </a>
+                <a
+                  className="plan-link"
+                  href={"/deroule.html?id=" + w.id}
+                  aria-label={"Préparer le déroulé de " + w.title}
+                >
+                  Déroulé
+                </a>
+              </div>
             ))}
           </div>
         </div>
@@ -104,7 +117,8 @@ export function Workshops({
         <form className="create-live" onSubmit={create}>
           <h2>Nouvel atelier</h2>
           <p>
-            Les participants envoient leurs idées par téléphone. Chaque idée apparaît sur le grand écran.
+            Préparez plusieurs activités ou ouvrez directement une collecte écrite. Vous pourrez adapter
+            le déroulé en séance.
           </p>
           <div className="workshop-charter">
             <label htmlFor="workshop-charter">Charte graphique</label>
@@ -155,7 +169,7 @@ export function Workshops({
               value="prepare"
               disabled={busy || !fields.title.trim()}
             >
-              Préparer pour plus tard
+              Préparer le déroulé
             </button>
           </div>
         </form>

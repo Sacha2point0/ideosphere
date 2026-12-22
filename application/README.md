@@ -37,9 +37,17 @@ ollama pull qwen3-embedding:0.6b
 
 Si la variante texte installée porte un autre nom, renseigner son identifiant exact pour les trois tâches de texte dans [IA par tâche](http://127.0.0.1:4317/#ia). Enregistrer, puis utiliser **Tester**. Sur le serveur de développement, les API externes restent bloquées par défaut. Sur le Mac, la synthèse des groupes et le choix de l’illustration utilisent GPT-6.2 Sol par défaut et peuvent revenir séparément à Qwen local. La boucle locale désigne la machine du serveur ou son conteneur. Un serveur distant ne voit pas spontanément les modèles du poste du facilitateur.
 
+## Préparer plusieurs activités
+
+Dans **Ateliers**, choisir **Préparer le déroulé** pour un nouvel atelier ou **Déroulé** sur un atelier existant. Les ateliers antérieurs gardent leur collecte d’origine. Ajouter, déplacer et régler les activités, puis utiliser **Simuler l’atelier** pour vérifier les consignes et le parcours sur téléphone. Le déroulé s’enregistre dans la base de l’atelier. Un modèle enregistré à la demande reste propre au navigateur.
+
+Pour animer, choisir une collecte avec **Texte** activé et cliquer sur **Ouvrir la collecte**. Revenir au **Déroulé** depuis la projection pour passer à la suivante. Confirmer la clôture de la collecte en cours puis utiliser **Inviter** pour présenter le QR code de la nouvelle collecte. Chaque collecte conserve ses pops, groupes, thèmes et son historique. Les réglages de la projection sont appliqués à l’ouverture ou à la reprise de la collecte.
+
+En version 0.4.30, l’écrit et l’import de fichiers audio sur Mac sont opérationnels. Le choix écrit ou audio sur téléphone, les transcriptions depuis le micro, la priorisation, l’approfondissement et les icebreakers se testent en simulation. Une collecte mixte peut être ouverte en séance pour l’écrit.
+
 ## Essayer la collecte écrite
 
-1. Choisir une charte graphique, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer pour plus tard** enregistre la séance en attente. L’atelier garde la charte enregistrée au moment de sa création.
+1. Choisir une charte graphique, saisir le nom de l’atelier et, au besoin, ajouter une question et un minuteur. **Créer et ouvrir** démarre à vide. **Préparer le déroulé** ouvre la préparation sans lancer la collecte. L’atelier garde la charte enregistrée au moment de sa création.
 2. Sur le même ordinateur, choisir **Tester l’écran participant**. Le formulaire s’ouvre dans un autre onglet. Pour voir les apparitions en direct, placer les deux fenêtres côte à côte. Activer le haut-parleur de la projection pour entendre les arrivées.
 3. Saisir un prénom ou un pseudo. Envoyer une idée de 400 caractères maximum avec **Envoyer** ou en lançant la carte vers le haut. Un geste trop court laisse le texte en place. Pour un texte long, faire défiler la saisie et utiliser la bande sous le texte pour lancer la carte. Le brouillon reste sur l’appareil si le stockage local est disponible. En cas de coupure, **Réessayer l’envoi** réutilise le même identifiant pour éviter un doublon.
 4. Survoler un mot ou maintenir le doigt dessus. La bulle s’ouvre en pointant vers le mot. **Source** retourne la bulle pour afficher la saisie d’origine, son auteur et l’heure. **Retour** redonne la phrase actuelle. Le crayon permet de la modifier en conservant la saisie initiale. Le serveur enregistre la phrase avant de confirmer l’envoi. Le pop apparaît dès que le modèle a fourni son mot-clé. Le facilitateur peut ensuite le corriger.

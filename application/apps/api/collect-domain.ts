@@ -22,6 +22,10 @@ export type WaitingIdea = Pick<
 > & { issue?: "failed" | "remote" };
 export type SessionData = Omit<PublicSession, "revision" | "now"> & {
   contexts?: { revision: number; title: string; question: string; context: string; at: number }[];
+  agenda?: { revision: number; plan: import("../../packages/contracts/agenda").Plan; active?: string };
+  parentId?: string;
+  activityId?: string;
+  inactive?: boolean;
   created: number;
   charterRevision: number;
   charterName: string;

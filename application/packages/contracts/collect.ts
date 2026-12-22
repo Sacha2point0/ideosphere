@@ -92,6 +92,8 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  agendaId?: string;
+  activityId?: string;
   context: string;
   contextRevision: number;
   keywords: { waiting: number; retry: string[]; confirmation: string[] };
@@ -114,7 +116,7 @@ export type HostSession = PublicSession & {
 export type SessionItem = Pick<
   HostSession,
   "id" | "title" | "status" | "created" | "question" | "charterId" | "charterName"
-> & { count: number; shared: boolean };
+> & { count: number; shared: boolean; activities?: number };
 export function remaining(timer: Timer, now: number) {
   return Math.max(0, timer.until === null ? timer.remaining : timer.until - now);
 }

@@ -210,6 +210,19 @@ export class CollectController {
       ["timer", "status", "configure"].includes(cmd.type),
       async (row) => {
         const { data } = row;
+        if (cmd.type === "status" && cmd.open && data.inactive)
+          throw new ConflictException("Passez par le déroulé pour rouvrir cette collecte.");
+        if (
+          cmd.type === "configure" &&
+          (data.agenda || data.parentId) &&
+          (cmd.title !== data.title ||
+            cmd.question !== data.question ||
+            cmd.minutes !== data.minutes ||
+            (cmd.context !== undefined && cmd.context !== workshopContext(data).context))
+        )
+          throw new ConflictException(
+            "Modifiez la question, le contexte et la durée depuis le déroulé.",
+          );
         if (cmd.type === "configure" && cmd.charter) {
           const charter = await this.store.get(cmd.charter.id);
           if (!charter || charter.revision !== cmd.charter.revision)
@@ -277,14 +290,37 @@ export class CollectController {
 
   @Get("workshops")
   async list(): Promise<SessionItem[]> {
-    const sessions = await this.store.query<
-      Omit<SessionItem, "shared">
-    >(`SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName", data->>'title' AS title, data->>'question' AS question,
-      data->>'status' AS status, (data->'created') AS created,
+    const rows = await this.store.query<
+      SessionItem & { parent: string | null; active: string | null; activity: string | null }
+    >(
+      `SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName",
+      coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title, data->>'question' AS question,
+      data->>'status' AS status, (data->'created') AS created,data->>'parentId' AS parent,
+      data#>>'{agenda,active}' AS active,data->>'activityId' AS activity,
+      jsonb_array_length(data#>'{agenda,plan,items}') AS activities,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
-      FROM collect_sessions ORDER BY created_at DESC`);
-    const active = this.live.sharedWorkshop;
-    return sessions.map((session) => ({ ...session, shared: active?.id === session.id }));
+      FROM collect_sessions ORDER BY created_at DESC`,
+    );
+    const shared = this.live.sharedWorkshop?.id;
+    const roots = new Map<string, SessionItem>();
+    for (const { parent, active, activity, activities, ...row } of rows) {
+      if (!parent)
+        roots.set(row.id, {
+          ...row,
+          shared: row.id === shared,
+          ...(activities != null ? { activities } : {}),
+        });
+    }
+    const selected = new Map(rows.filter((r) => !r.parent).map((r) => [r.id, r.active]));
+    for (const child of rows) {
+      if (!child.parent) continue;
+      const root = roots.get(child.parent);
+      if (!root) continue;
+      root.count += child.count;
+      root.shared ||= child.id === shared;
+      if (child.activity === selected.get(child.parent)) root.status = child.status;
+    }
+    return [...roots.values()];
   }
   @Post("workshops")
   async create(@Body() body: unknown) {
@@ -320,6 +356,9 @@ export class CollectController {
     }
     return {
       ...participantView(row),
+      ...(row.data.parentId || row.data.agenda
+        ? { agendaId: row.data.parentId ?? row.id, activityId: row.data.activityId ?? row.id }
+        : {}),
       context: workshopContext(row.data).context,
       contextRevision: workshopContext(row.data).revision,
       board: hostBoard(row.data.board),

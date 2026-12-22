@@ -100,7 +100,17 @@ export function Settings({ session, command, close, error }: Base) {
           )}
           {selected && <p>La nouvelle charte s’appliquera à la projection et aux téléphones.</p>}
         </div>
-        <SetupFields fields={fields} onChange={setFields} />
+        {session.agendaId ? (
+          <p>
+            Pour modifier la question, la durée ou le contexte, ouvrez le{" "}
+            <a href={"/deroule.html?id=" + session.agendaId + "&activity=" + session.activityId}>
+              déroulé de l’atelier
+            </a>
+            .
+          </p>
+        ) : (
+          <SetupFields fields={fields} onChange={setFields} />
+        )}
         {session.minutes !== fields.minutes && (
           <p>Changer la durée réinitialise le minuteur pour tout le monde.</p>
         )}

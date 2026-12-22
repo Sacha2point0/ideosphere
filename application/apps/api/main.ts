@@ -30,6 +30,7 @@ import {
 import { AIRouter, ModelError } from "../../packages/ai";
 import { Store } from "./store";
 import { LiveHub } from "./live";
+import { AgendaController } from "./agenda";
 import { CollectController } from "./collect";
 
 function read<T>(schema: z.ZodType<T>, body: unknown): T {
@@ -147,7 +148,7 @@ class SettingsController {
 }
 
 @Module({
-  controllers: [SettingsController, CollectController, LocalController],
+  controllers: [SettingsController, CollectController, AgendaController, LocalController],
   providers: [
     LiveHub,
     { provide: Store, useFactory: () => Store.connect() },

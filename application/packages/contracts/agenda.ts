@@ -41,14 +41,14 @@ export function activity(kind: Kind, id = crypto.randomUUID() as string): Activi
     kind,
     id,
     title: {
-      ice: games[0],
+      ice: games[0]!,
       collect: "Nouvelle collecte",
       vote: "Choisir nos priorités",
       sheet: "Construire un plan d’action",
     }[kind],
     minutes: { ice: 5, collect: 10, vote: 10, sheet: 30 }[kind],
     prompt: {
-      ice: questions[0],
+      ice: questions[0]!,
       collect: "",
       vote: "Quelles pistes devrions-nous tester en priorité ?",
       sheet: "Décrivez une action concrète à expérimenter dès la prochaine réunion.",
@@ -57,7 +57,7 @@ export function activity(kind: Kind, id = crypto.randomUUID() as string): Activi
     timer: true,
     text: true,
     audio: "off",
-    game: games[0],
+    game: games[0]!,
     method: "points",
     points: 3,
     scale: "Très prioritaire\nPrioritaire\nPeu prioritaire\nPas prioritaire",
@@ -104,7 +104,7 @@ export function lengthLabel(m: number) {
     : Math.floor(m / 60) + " h" + (m % 60 ? " " + String(m % 60).padStart(2, "0") : "");
 }
 export function clock(start: string, offset: number) {
-  const [h, m] = start.split(":").map(Number);
+  const [h = 0, m = 0] = start.split(":").map(Number);
   const value = h * 60 + m + offset;
   return (
     [Math.floor(value / 60) % 24, value % 60].map((x) => String(x).padStart(2, "0")).join(":") +
@@ -155,6 +155,21 @@ export function issue(a: Activity, list: Activity[]) {
 export function move(plan: Plan, from: number, to: number) {
   const items = plan.items.slice();
   const [moved] = items.splice(from, 1);
-  items.splice(to, 0, moved);
+  items.splice(to, 0, moved!);
   return { ...plan, items };
 }
+
+export type AgendaState = {
+  colors: Pick<import("./index").Theme, "background" | "ink" | "highlight">;
+  revision: number;
+  plan: Plan;
+  sessions: {
+    activity: string;
+    id: string;
+    count: number;
+    status: "ready" | "open" | "closed";
+    protected: boolean;
+    shared: boolean;
+  }[];
+  active?: string;
+};
