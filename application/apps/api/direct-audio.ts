@@ -2,7 +2,7 @@ import { BadRequestException, ConflictException } from "@nestjs/common";
 import { createHash, randomUUID } from "node:crypto";
 import type { Request } from "express";
 import type { Store } from "./store";
-import type { AIRouter } from "../../packages/ai";
+import type { AudioPool } from "./audio-pool";
 import type { SessionData } from "./collect-domain";
 import type { HostSession } from "../../packages/contracts/collect";
 import { instructions, outputSchema, verifyPops } from "./audio";
@@ -54,38 +54,31 @@ function covered([a, b]: [number, number], seen: [number, number][]) {
   return seen.some(([c, d]) => Math.min(b, d) - Math.max(a, c) >= 0.8 * Math.min(b - a, d - c));
 }
 export class DirectAudio {
-  private timer?: ReturnType<typeof setTimeout>;
-  private stopped = false;
-  private running = false;
-  private again = false;
   constructor(
     private store: Store,
-    private ai: AIRouter,
+    private pool: AudioPool,
     private refresh: (id: string) => void,
   ) {}
   async start() {
     await this.store.query(
       "UPDATE direct_blocks SET stage='queued' WHERE stage IN ('transcribing','extracting')",
     );
-    this.schedule();
-  }
-  stop() {
-    this.stopped = true;
-    clearTimeout(this.timer);
   }
   expire() {
     return this.store.query(`DELETE FROM direct_blocks WHERE take_id IN (
       SELECT take_id FROM direct_blocks GROUP BY take_id HAVING max(received)<=now()-interval '24 hours')`);
   }
   async status(session: string) {
-    return this.store.query<NonNullable<HostSession["direct"]>[number]>(
+    const rows = await this.store.query<NonNullable<HostSession["direct"]>[number]>(
       `
-      SELECT take_id AS id, sum(duration)::int AS seconds,
+      SELECT take_id AS id, max(p.alias) AS author, sum(duration)::int AS seconds,
+        count(*) FILTER(WHERE stage<>'done')::int AS pending,
         coalesce((array_agg(stage ORDER BY n) FILTER (WHERE stage<>'done'))[1],'waiting') AS stage
-      FROM direct_blocks WHERE session=$1 GROUP BY take_id
+      FROM direct_blocks b JOIN collect_participants p ON p.id=b.participant WHERE b.session=$1 GROUP BY take_id
       HAVING NOT bool_or(final AND stage='done') ORDER BY min(received)`,
       [session],
     );
+    return rows.map((r) => ({ ...r, paused: this.pool.isPaused(r.id) }));
   }
   async retry(session: string, id: string) {
     const rows = await this.store.query(
@@ -99,7 +92,7 @@ export class DirectAudio {
     if (!rows.length)
       throw new ConflictException("Rouvrez cette collecte en direct pour relancer le traitement.");
     this.refresh(session);
-    this.schedule();
+    this.pool.schedule();
     return { ok: true };
   }
   async receive(req: Request, session: string, participant: string) {
@@ -170,44 +163,22 @@ export class DirectAudio {
       );
     });
     this.refresh(session);
-    this.schedule();
+    this.pool.schedule();
     return { id, index: n, final };
   }
-  private schedule() {
-    if (this.stopped || this.timer) return;
-    if (this.running) {
-      this.again = true;
-      return;
-    }
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      this.running = true;
-      this.drain()
-        .catch(() => {
-          if (!this.stopped) console.error("Traitement du direct interrompu.");
-        })
-        .finally(() => {
-          this.running = false;
-          if (this.again) {
-            this.again = false;
-            this.schedule();
-          }
-        });
-    }, 100);
-    this.timer.unref();
-  }
-  private async drain() {
-    while (!this.stopped) {
-      const [job] = await this.store.query<Block>(`UPDATE direct_blocks SET stage='transcribing'
-        WHERE (take_id,n)=(SELECT b.take_id,b.n FROM direct_blocks b WHERE b.stage='queued'
-          AND NOT EXISTS(SELECT 1 FROM direct_blocks p WHERE p.take_id=b.take_id AND p.n<b.n AND p.stage<>'done')
-          ORDER BY b.received LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`);
-      if (!job) return;
+  async claim() {
+    const [job] = await this.store.query<Block>(`UPDATE direct_blocks SET stage='transcribing'
+      WHERE (take_id,n)=(SELECT b.take_id,b.n FROM direct_blocks b WHERE b.stage='queued'
+        AND NOT EXISTS(SELECT 1 FROM direct_blocks p WHERE p.take_id=b.take_id AND p.n<b.n AND p.stage<>'done')
+        AND NOT EXISTS(SELECT 1 FROM direct_blocks p WHERE p.participant=b.participant AND p.stage IN ('transcribing','extracting'))
+        ORDER BY b.received,b.take_id,b.n LIMIT 1 FOR UPDATE SKIP LOCKED) RETURNING *`);
+    if (!job) return;
+    return async () => {
       this.refresh(job.session);
       try {
         await this.process(job);
       } catch (e) {
-        if (!this.stopped)
+        if (!this.pool.stopped)
           await this.store.query("UPDATE direct_blocks SET stage=$3 WHERE take_id=$1 AND n=$2", [
             job.take_id,
             job.n,
@@ -215,7 +186,7 @@ export class DirectAudio {
           ]);
       }
       this.refresh(job.session);
-    }
+    };
   }
   private async current(job: Block) {
     const [row] = await this.store.query<{ data: SessionData; alias: string }>(
@@ -224,7 +195,7 @@ export class DirectAudio {
       WHERE s.id=$1 AND ${active}`,
       [job.session, job.participant],
     );
-    if (!row || this.stopped) throw Error();
+    if (!row || this.pool.stopped) throw Error();
     const settings = await this.store.getModels();
     const { transcribe, extract_pops } = settings.ai.routes;
     if (settings.revision !== job.model_revision || !transcribe || !extract_pops)
@@ -234,10 +205,11 @@ export class DirectAudio {
   private async process(job: Block) {
     const { take_id: id, n, session, final } = job;
     const initial = await this.current(job);
+    const runner = this.pool.runner(session, id, () => this.current(job));
     if (job.transcript === null) {
       const pcm = job.pcm!;
       const value = pcm.some((x) => x !== 0)
-        ? await this.ai.run(initial.ai, "transcribe", {
+        ? await runner.run(initial.ai, "transcribe", {
             kind: "audio",
             filename: "direct.wav",
             audio: wav(pcm),
@@ -275,7 +247,7 @@ export class DirectAudio {
         n,
       ]);
       this.refresh(session);
-      const raw = await this.ai.run(ai, "extract_pops", {
+      const raw = await runner.run(ai, "extract_pops", {
         kind: "chat",
         instructions:
           instructions +
@@ -325,7 +297,7 @@ export class DirectAudio {
         prior.push(...spans);
       }
     }
-    if (this.stopped) return;
+    if (this.pool.stopped) return;
     await this.store.transaction(async (q) => {
       const [row] = await q<{ data: SessionData }>(
         `SELECT data FROM collect_sessions WHERE id=$1 AND ${active} FOR UPDATE`,

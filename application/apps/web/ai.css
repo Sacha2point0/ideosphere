@@ -453,3 +453,31 @@ dialog form .key-remember input[type="checkbox"] {
     overflow-wrap: anywhere;
   }
 }
+.audio-capacity {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px 24px;
+  margin-top: 22px;
+  padding: 18px 0 0;
+  border-top: 1px solid var(--line);
+}
+.audio-capacity > div:first-child {
+  flex: 1 1 390px;
+}
+.audio-capacity p {
+  margin-top: 4px;
+  max-width: 70ch;
+}
+.audio-capacity small {
+  display: block;
+  margin-top: 5px;
+  color: var(--muted);
+  font-size: 13px;
+}
+.audio-capacity select {
+  min-height: 44px;
+  width: 100%;
+  min-width: 180px;
+}

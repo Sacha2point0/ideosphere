@@ -75,6 +75,9 @@ export class Store {
     await store.query(`CREATE TABLE IF NOT EXISTS model_settings (
       singleton boolean PRIMARY KEY DEFAULT true CHECK (singleton),
       ai jsonb NOT NULL, revision integer NOT NULL CHECK (revision > 0))`);
+    await store.query(
+      "ALTER TABLE model_settings ADD COLUMN IF NOT EXISTS audio_parallel integer CHECK (audio_parallel BETWEEN 1 AND 10)",
+    );
     if (!(await store.query("SELECT singleton FROM model_settings")).length) {
       const legacy = await store.query<ModelSettings>(
         "SELECT settings->'ai' AS ai,revision FROM charters LIMIT 2",
@@ -121,6 +124,10 @@ export class Store {
       model_revision integer NOT NULL, final boolean NOT NULL, duration integer NOT NULL,
       digest text NOT NULL, pcm bytea, transcript text, transcriber text, stage text NOT NULL DEFAULT 'queued',
       received timestamptz NOT NULL DEFAULT now())`);
+    await store.query("CREATE INDEX IF NOT EXISTS direct_session ON direct_blocks(session)");
+    await store.query(
+      "CREATE INDEX IF NOT EXISTS direct_active ON direct_blocks(participant,stage) WHERE stage<>'done'",
+    );
     return store;
   }
   async query<T extends Record<string, any> = Row>(

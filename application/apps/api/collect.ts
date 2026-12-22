@@ -3,6 +3,7 @@ import {
   Req,
   Controller,
   Post,
+  Put,
   Get,
   Param,
   ParseUUIDPipe,
@@ -15,6 +16,7 @@ import {
 import type { Request } from "express";
 import { finishRecording, inbox, loadRecording, readPart, receive } from "./mobile-audio";
 import { Recordings } from "./audio";
+import { AudioPool } from "./audio-pool";
 import { DirectAudio } from "./direct-audio";
 import { AutomaticAudio } from "./automatic-audio";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
@@ -90,13 +92,24 @@ export class CollectController {
     private live: LiveHub,
     private ai: AIRouter,
   ) {
-    this.direct = new DirectAudio(store, ai, (id) => live.notify(id, "", false));
+    this.pool = new AudioPool(store, ai, (id) => live.notify(id, "", false));
+    this.direct = new DirectAudio(store, this.pool, (id) => live.notify(id, "", false));
     this.automatic = new AutomaticAudio(
       store,
-      ai,
+      this.pool,
       (id) => live.notify(id, "", false),
       (id, ticket, indices, drafts) => this.publishDraft(id, ticket, indices, drafts),
     );
+  }
+  private pool: AudioPool;
+  @Get("models/audio-parallel")
+  audioCapacity() {
+    return this.pool.settings();
+  }
+  @Put("models/audio-parallel")
+  setAudioCapacity(@Body() body: unknown) {
+    const { limit } = check(z.strictObject({ limit: z.number().int().min(1).max(10) }), body);
+    return this.pool.configure(limit);
   }
   private direct: DirectAudio;
   private automatic: AutomaticAudio;
@@ -146,6 +159,7 @@ export class CollectController {
     await expire();
     await this.direct.start();
     await this.automatic.start();
+    this.pool.start(this.direct, this.automatic);
     this.cleanup = setInterval(
       () => void expire().catch(() => console.error("Nettoyage des audios différé.")),
       15 * 60000,
@@ -157,8 +171,7 @@ export class CollectController {
     for (const { id } of rows) this.schedule(id);
   }
   onModuleDestroy() {
-    this.direct.stop();
-    this.automatic.stop();
+    this.pool.stop();
     clearInterval(this.cleanup);
     this.closing = true;
     for (const timer of this.jobs.values()) clearTimeout(timer);
@@ -440,7 +453,7 @@ export class CollectController {
       code: workshop.code,
       workshopTitle: workshop.title,
       direct: await this.direct.status(id),
-      recordings: await inbox(this.store, id),
+      recordings: (await inbox(this.store, id)).map((r) => ({ ...r, paused: this.pool.isPaused(r.id) })),
       created: row.data.created,
       participants: count?.n || 0,
       sharing: this.live.url(workshop.code),
@@ -477,7 +490,7 @@ export class CollectController {
     );
     if (!queued) throw new ConflictException("Cette prise ne peut plus être relancée.");
     this.live.notify(id, "", false);
-    this.automatic.schedule();
+    this.pool.schedule();
     return { ok: true };
   }
   @Post("workshops/:id/audio/transcribe")
@@ -709,7 +722,7 @@ export class CollectController {
     const receipt = await receive(this.store, row.id, actor.id, part, revision);
     if (receipt.complete) {
       this.live.notify(row.id, code, false);
-      this.automatic.schedule();
+      this.pool.schedule();
     }
     return receipt;
   }

@@ -21,6 +21,7 @@ export function inProgress(stage?: AudioStage | null) {
 }
 export type MobileRecording = {
   processing?: AudioStage | null;
+  paused?:boolean;
   id: string;
   author: string;
   received: number;

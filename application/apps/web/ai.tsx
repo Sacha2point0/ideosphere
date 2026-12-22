@@ -67,6 +67,80 @@ function modeLabel(task: Task, mode: Mode, route: Route | null) {
   return modes[mode];
 }
 
+type Capacity = { limit: number; effective: number; local: boolean };
+function AudioCapacity({ revision }: { revision: number }) {
+  const [value, setValue] = useState<Capacity>();
+  const [saving, setSaving] = useState(false);
+  const [error, warn] = useState("");
+  const [saved, confirm] = useState(false);
+  useEffect(() => {
+    let mounted = true;
+    api<Capacity>("models/audio-parallel")
+      .then((result) => {
+        if (mounted) setValue(result);
+      })
+      .catch(() => {
+        if (mounted) warn("Impossible de charger le réglage audio.");
+      });
+    return () => {
+      mounted = false;
+    };
+  }, [revision]);
+  async function save(limit: number) {
+    setSaving(true);
+    warn("");
+    confirm(false);
+    try {
+      setValue(await api<Capacity>("models/audio-parallel", "PUT", { limit }));
+      confirm(true);
+    } catch {
+      warn("Réglage non enregistré. Réessayez.");
+    } finally {
+      setSaving(false);
+    }
+  }
+  return (
+    <section className="audio-capacity" aria-labelledby="capacity-title">
+      <div>
+        <h3 id="capacity-title">Traitements audio simultanés</h3>
+        <p id="capacity-description">
+          Le direct et le différé partagent cette limite. Les lots de chaque prise restent dans l’ordre.
+        </p>
+        {value?.local && (
+          <p>
+            Avec une étape locale ou désactivée, une seule prise est traitée à la fois. Le réglage est
+            conservé pour les API.
+          </p>
+        )}
+        {error && (
+          <p className="row-error" role="alert">
+            {error}
+          </p>
+        )}
+      </div>
+      <div>
+        <select
+          aria-label="Nombre maximal de traitements audio par API"
+          aria-describedby="capacity-description"
+          value={value?.limit ?? ""}
+          disabled={!value || saving}
+          onChange={(e) => void save(Number(e.target.value))}
+        >
+          {!value && <option value="">Chargement…</option>}
+          {Array.from({ length: 10 }, (_, i) => (
+            <option key={i} value={i + 1}>
+              {i + 1} {i === 0 ? "prise" : "prises"}
+            </option>
+          ))}
+        </select>
+        <small role="status">
+          {saving ? "Enregistrement…" : saved ? "Réglage enregistré" : "Enregistrement automatique"}
+        </small>
+      </div>
+    </section>
+  );
+}
+
 export function Models({
   draft,
   configured,
@@ -230,6 +304,7 @@ export function Models({
           );
         })}
       </div>
+      <AudioCapacity revision={draft.revision} />
       <div className="ai-guide">
         <div>
           <HardDrive />

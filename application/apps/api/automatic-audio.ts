@@ -1,23 +1,17 @@
 import { BadRequestException } from "@nestjs/common";
 import type { Store } from "./store";
-import type { AIRouter } from "../../packages/ai";
+import type { AudioPool } from "./audio-pool";
 import type { AudioStage } from "../../packages/contracts/audio";
 import { Recordings } from "./audio";
 import { loadRecording } from "./mobile-audio";
 
 type Job = { id: string; session: string; model_revision: number };
 
-// One automatic job at a time on the Mac. The durable receipt is also the job:
-// retransmitting a fragment cannot enqueue a second paid transcription.
+// The durable receipt is also the job. A repeated upload cannot enqueue a second transcription.
 export class AutomaticAudio {
-  private timer?: ReturnType<typeof setTimeout>;
-  private running = false;
-  private stopped = false;
-  private again = false;
-  private readonly drafts = new Recordings();
   constructor(
     private store: Store,
-    private ai: AIRouter,
+    private pool: AudioPool,
     private refresh: (session: string) => void,
     private publish: (
       session: string,
@@ -29,66 +23,43 @@ export class AutomaticAudio {
   async start() {
     await this.store.query(`UPDATE mobile_recordings SET processing='queued'
       WHERE state='ready' AND processing IN ('transcribing','extracting')`);
-    this.schedule();
   }
-  stop() {
-    this.stopped = true;
-    clearTimeout(this.timer);
-  }
-  schedule() {
-    if (this.stopped || this.timer) return;
-    if (this.running) {
-      this.again = true;
-      return;
-    }
-    this.timer = setTimeout(() => {
-      this.timer = undefined;
-      this.running = true;
-      this.drain()
-        .catch(() => {
-          if (!this.stopped) console.error("File audio momentanément indisponible.");
-        })
-        .finally(() => {
-          this.running = false;
-          if (this.again) {
-            this.again = false;
-            this.schedule();
-          }
-        });
-    }, 150);
-    this.timer.unref();
-  }
-  private async drain() {
-    while (!this.stopped) {
-      const [job] = await this.store.query<Job>(`UPDATE mobile_recordings SET processing='transcribing'
-        WHERE id=(SELECT id FROM mobile_recordings WHERE state='ready' AND processing='queued'
-          AND received>now()-interval '24 hours' ORDER BY received LIMIT 1 FOR UPDATE SKIP LOCKED)
-        RETURNING id,session,model_revision`);
-      if (!job) return;
+  async claim() {
+    const [job] = await this.store.query<Job>(`UPDATE mobile_recordings SET processing='transcribing'
+      WHERE id=(SELECT b.id FROM mobile_recordings b WHERE b.state='ready' AND b.processing='queued'
+        AND b.received>now()-interval '24 hours'
+        AND NOT EXISTS(SELECT 1 FROM mobile_recordings p WHERE p.participant=b.participant AND p.state='ready'
+          AND p.processing IN ('transcribing','extracting'))
+        ORDER BY b.received,b.id LIMIT 1 FOR UPDATE SKIP LOCKED)
+      RETURNING id,session,model_revision`);
+    if (!job) return;
+    return async () => {
       this.refresh(job.session);
       try {
         await this.process(job);
       } catch (error) {
-        if (!this.stopped)
+        if (!this.pool.stopped)
           await this.stage(job, error instanceof BadRequestException ? "settings" : "failed");
       }
-    }
+    };
   }
   private async stage(job: Job, stage: AudioStage) {
     const rows = await this.store.query(
       `UPDATE mobile_recordings SET processing=$2
-      WHERE id=$1 AND state='ready' AND received>now()-interval '24 hours' RETURNING id`,
+      WHERE id=$1 AND state='ready' AND processing IN ('transcribing','extracting')
+      AND received>now()-interval '24 hours' RETURNING id`,
       [job.id, stage],
     );
     this.refresh(job.session);
     return !!rows.length;
   }
   private async current(job: Job) {
-    if (this.stopped) return false;
+    if (this.pool.stopped) return false;
     const [active] = await this.store.query(
-      `SELECT 1 FROM collect_sessions
-      WHERE id=$1 AND data->>'status'='open' AND coalesce(data->>'inactive','false')='false'`,
-      [job.session],
+      `SELECT 1 FROM collect_sessions s JOIN mobile_recordings r ON r.session=s.id
+      WHERE s.id=$1 AND r.id=$2 AND r.state='ready' AND r.processing IN ('transcribing','extracting')
+      AND r.received>now()-interval '24 hours' AND data->>'status'='open' AND coalesce(data->>'inactive','false')='false'`,
+      [job.session, job.id],
     );
     if (!active) throw Error();
     const settings = await this.store.getModels();
@@ -105,11 +76,13 @@ export class AutomaticAudio {
   private async process(job: Job) {
     const settings = await this.current(job);
     if (!settings) return;
+    const drafts = new Recordings();
+    const runner = this.pool.runner(job.session, job.id, () => this.current(job));
     const mobile = await loadRecording(this.store, job.session, job.id);
-    const { ticket } = await this.drafts.transcribe(this.ai, settings, job.session, undefined, mobile);
+    const { ticket } = await drafts.transcribe(runner, settings, job.session, undefined, mobile);
     try {
       if (!(await this.current(job)) || !(await this.stage(job, "extracting"))) return;
-      const { pops } = await this.drafts.extract(this.ai, settings, job.session, {
+      const { pops } = await drafts.extract(runner, settings, job.session, {
         ticket,
         revision: settings.revision,
         confirmRemote: true,
@@ -122,10 +95,10 @@ export class AutomaticAudio {
         job.session,
         ticket,
         pops.map((_, i) => i),
-        this.drafts,
+        drafts,
       );
     } finally {
-      this.drafts.discard(job.session, ticket);
+      drafts.discard(job.session, ticket);
     }
   }
 }

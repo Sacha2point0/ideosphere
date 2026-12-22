@@ -111,6 +111,9 @@ export type HostSession = PublicSession & {
   workshopTitle: string;
   direct?: {
     id: string;
+    author: string;
+    pending: number;
+    paused?: boolean;
     seconds: number;
     stage: "queued" | "transcribing" | "extracting" | "waiting" | "failed" | "settings";
   }[];

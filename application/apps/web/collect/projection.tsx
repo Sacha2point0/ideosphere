@@ -37,7 +37,7 @@ import { providers, type ModelSettings } from "../../../packages/contracts";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
 import { variables, Atom } from "../preview";
 import { api } from "../api";
-import { useSession, Waiting, Brand, Connection, message } from "./shared";
+import { useSession, Waiting, Brand, Connection, message, Dialog } from "./shared";
 import { inProgress, type AudioStage } from "../../../packages/contracts/audio";
 import { Player } from "./player";
 import { AudioImport } from "./audio-import";
@@ -68,91 +68,124 @@ const audioLabels: Record<AudioStage, string> = {
 function AudioProgress({ session, review }: { session: HostSession; review: (id: string) => void }) {
   const [error, warn] = useState("");
   const [busy, work] = useState(false);
-  const receipts = session.recordings?.filter((r) => r.processing);
-  if (!receipts?.length && !session.direct?.length) return null;
-  const labels = {
-    queued: "En attente",
-    transcribing: "Transcription…",
-    extracting: "Création des pops…",
-    waiting: "Dernier lot reçu",
-    failed: "Traitement interrompu",
-    settings: "Vérifiez les réglages IA",
-  };
+  const [expanded, show] = useState(false);
+  const rows = [
+    ...(session.direct ?? []).map((r) => ({ ...r, live: true })),
+    ...(session.recordings ?? [])
+      .filter((r) => r.processing)
+      .map((r) => ({ ...r, live: false, stage: r.processing!, pending: 0 })),
+  ];
+  if (!rows.length && !expanded) return null;
+  type Row = (typeof rows)[number];
+  const labels = { ...audioLabels, queued: "En attente", waiting: "Dernier lot traité" };
+  const needsAction = (r: Row) => r.stage !== "waiting" && !inProgress(r.stage);
+  const issues = rows.filter(needsAction).length;
+  const processing = rows.filter(
+    (r) => !r.paused && (r.stage === "transcribing" || r.stage === "extracting"),
+  ).length;
+  const pending = rows.filter((r) => r.stage === "queued" || r.paused).length;
+  const stage = (r: Row) => (r.paused ? "Limite API · reprise automatique" : labels[r.stage]);
+  async function retry(r: Row) {
+    if (
+      r.stage === "settings" &&
+      !confirm(
+        "Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.",
+      )
+    )
+      return;
+    work(true);
+    warn("");
+    try {
+      await api("workshops/" + session.id + "/audio/" + (r.live ? "direct/" : "") + "retry", "POST", {
+        recording: r.id,
+      });
+    } catch (e) {
+      warn(message(e));
+    } finally {
+      work(false);
+    }
+  }
+  function actions(r: Row) {
+    if (!needsAction(r) || session.status !== "open" || (r.live && !session.mobileLive)) return null;
+    return (
+      <>
+        {!r.live && (
+          <button
+            onClick={() => {
+              show(false);
+              review(r.id);
+            }}
+          >
+            Consulter
+          </button>
+        )}
+        <button disabled={busy} onClick={() => void retry(r)}>
+          Relancer
+        </button>
+      </>
+    );
+  }
+  const duration = (r: Row) =>
+    Math.floor(r.seconds / 60) + ":" + String(r.seconds % 60).padStart(2, "0");
+  const single = rows.length === 1 ? rows[0] : undefined;
+  const waiting = rows.filter((r) => r.stage === "waiting").length;
+  const throttled = rows.some((r) => r.paused);
   return (
     <div className="audio-progress" role="region" aria-label="Traitement des audios">
-      {session.direct?.map((r) => (
-        <div
-          className="audio-chip"
-          key={r.id}
-          data-active={["transcribing", "extracting", "queued"].includes(r.stage)}
+      <div className="audio-chip" data-active={!!processing}>
+        <AudioLines aria-hidden="true" />
+        <span role="status">
+          {single
+            ? (single.live ? "Direct" : "Audio") + " · " + duration(single) + " · " + stage(single)
+            : [
+                rows.length + " audios",
+                processing ? processing + " en cours" : "",
+                pending ? pending + " en attente" : "",
+                waiting ? waiting + " à jour" : "",
+                issues ? issues + " à vérifier" : "",
+                throttled ? "Limite API · reprise automatique" : "",
+              ]
+                .filter(Boolean)
+                .join(" · ")}
+        </span>
+        {single && actions(single)}
+        <button
+          onClick={() => show(true)}
+          aria-haspopup="dialog"
+          title="Afficher les pseudos et l’avancement des prises"
         >
-          <AudioLines aria-hidden="true" />
-          <span role="status">
-            Direct · {Math.floor(r.seconds / 60)}:{String(r.seconds % 60).padStart(2, "0")} ·{" "}
-            {labels[r.stage]}
-          </span>
-          {["failed", "settings"].includes(r.stage) &&
-            session.status === "open" &&
-            session.mobileLive && (
-              <button
-                disabled={busy}
-                onClick={async () => {
-                  if (
-                    r.stage === "settings" &&
-                    !confirm(
-                      "Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.",
-                    )
-                  )
-                    return;
-                  work(true);
-                  warn("");
-                  try {
-                    await api("workshops/" + session.id + "/audio/direct/retry", "POST", {
-                      recording: r.id,
-                    });
-                  } catch (e) {
-                    warn(message(e));
-                  } finally {
-                    work(false);
-                  }
-                }}
-              >
-                Relancer
-              </button>
-            )}
-        </div>
-      ))}
-      {receipts?.map((r) => (
-        <div className="audio-chip" key={r.id} data-active={inProgress(r.processing)}>
-          <AudioLines aria-hidden="true" />
-          <span role="status">
-            Audio · {Math.floor(r.seconds / 60)}:{String(r.seconds % 60).padStart(2, "0")} ·{" "}
-            {audioLabels[r.processing!]}
-          </span>
-          {!inProgress(r.processing) && session.status === "open" && (
-            <>
-              <button onClick={() => review(r.id)}>Consulter</button>
-              <button
-                disabled={busy}
-                onClick={async () => {
-                  work(true);
-                  warn("");
-                  try {
-                    await api("workshops/" + session.id + "/audio/retry", "POST", { recording: r.id });
-                  } catch (e) {
-                    warn(message(e));
-                  } finally {
-                    work(false);
-                  }
-                }}
-              >
-                Relancer
-              </button>
-            </>
-          )}
-        </div>
-      ))}
-      {error && <span role="alert">{error}</span>}
+          Suivi audio
+        </button>
+      </div>
+      {!expanded && error && <span role="alert">{error}</span>}
+      {expanded && (
+        <Dialog
+          title="Suivi audio"
+          wide
+          close={() => {
+            show(false);
+            warn("");
+          }}
+        >
+          {!rows.length && <p>Tous les audios ont été traités.</p>}
+          {rows.map((r) => (
+            <div className="audio-group-row" key={r.id}>
+              <div>
+                <strong>{r.author}</strong>
+                <span>
+                  {r.live ? "Direct" : "Différé"} · {duration(r)}
+                </span>
+                <p data-issue={needsAction(r)}>
+                  {stage(r)}
+                  {r.pending > 1 ? " · " + r.pending + " lots restants" : ""}
+                </p>
+              </div>
+              <div>{actions(r)}</div>
+            </div>
+          ))}
+          {error && <p role="alert">{error}</p>}
+        </Dialog>
+      )}
     </div>
   );
 }

@@ -30,6 +30,20 @@ export class ModelError extends Error {
   }
 }
 
+export class RateLimitError extends ModelError {
+  readonly retryMs: number;
+  constructor(value: string | null) {
+    super("unavailable");
+    const duration =
+      value && /^\d+(?:\.\d+)?$/.test(value)
+        ? Number(value) * 1000
+        : value
+          ? Date.parse(value) - Date.now()
+          : 0;
+    this.retryMs = Number.isFinite(duration) ? Math.max(0, duration) : 0;
+  }
+}
+
 // Only server configuration defines destinations. Never accept a URL from a browser or model.
 function endpoint(
   base: string | undefined,
@@ -495,6 +509,7 @@ export class AIRouter {
     // Never return a provider error message containing confidential payloads or credentials.
     if (!response.ok) {
       await response.body?.cancel().catch(() => {});
+      if (response.status === 429) throw new RateLimitError(response.headers.get("retry-after"));
       throw new ModelError("unavailable");
     }
     try {

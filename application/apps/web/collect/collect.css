@@ -1929,3 +1929,43 @@ details.guest-question {
   max-width: 32ch;
   font-size: 14px;
 }
+.audio-group-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 12px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--line);
+}
+.audio-group-row > div:first-child {
+  flex: 1 1 200px;
+  overflow-wrap: anywhere;
+}
+.audio-group-row span {
+  margin-left: 10px;
+  font-size: 14px;
+  color: var(--muted);
+}
+.audio-group-row p {
+  margin: 3px 0 0;
+}
+.audio-group-row p[data-issue="true"] {
+  font-weight: 700;
+  color: #992c44;
+}
+.audio-group-row button {
+  min-height: 44px;
+  color: var(--purple);
+  padding: 0 6px;
+}
+@media (max-width: 700px) {
+  .audio-progress .audio-chip {
+    white-space: normal;
+    flex-wrap: wrap;
+    gap: 4px 10px;
+  }
+  .audio-progress .audio-chip span {
+    flex: 1 1 190px;
+  }
+}

@@ -7,7 +7,8 @@ import {
 import { randomUUID } from "node:crypto";
 import type { Request } from "express";
 import { z } from "zod";
-import { AIRouter, ModelError } from "../../packages/ai";
+import type { AudioRunner } from "./audio-pool";
+import { ModelError } from "../../packages/ai";
 import { providers, type ModelSettings } from "../../packages/contracts";
 import { audioLimit, audioTypes, type AudioPop } from "../../packages/contracts/audio";
 import type { SessionData } from "./collect-domain";
@@ -92,7 +93,7 @@ export class Recordings {
     return draft?.workshop === workshop ? draft.source : undefined;
   }
   async transcribe(
-    router: AIRouter,
+    router: AudioRunner,
     models: ModelSettings,
     workshop: string,
     req: Request | undefined,
@@ -149,7 +150,7 @@ export class Recordings {
     }
   }
   async extract(
-    router: AIRouter,
+    router: AudioRunner,
     models: ModelSettings,
     workshop: string,
     request: { ticket: string; revision: number; confirmRemote: boolean },
