@@ -220,6 +220,25 @@ function Toggle({ title, on, toggle }: { title: string; on: boolean; toggle: () 
     </button>
   );
 }
+function Segment({
+  selected,
+  onSelect,
+  children,
+}: {
+  selected: boolean;
+  onSelect: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button type="button" aria-pressed={selected} onClick={onSelect}>
+      <span>
+        {selected && <Check aria-hidden="true" />}
+        {children}
+      </span>
+    </button>
+  );
+}
+
 function Editor({
   a,
   plan,
@@ -296,7 +315,7 @@ function Editor({
         {(a.kind === "collect" || a.kind === "sheet") && (
           <div>
             <span className="label">Modes de contribution</span>
-            <div className="modes">
+            <div className="modes" role="group" aria-label="Modes de contribution">
               <button
                 aria-pressed={a.text}
                 disabled={a.text && !audio}
@@ -317,15 +336,13 @@ function Editor({
             {audio && (
               <div className="choice">
                 <span className="label">Transcription audio</span>
-                <div className="segments">
-                  <button aria-pressed={a.audio === "later"} onClick={() => patch({ audio: "later" })}>
-                    <Clock3 />
+                <div className="segments" role="group" aria-label="Transcription audio">
+                  <Segment selected={a.audio === "later"} onSelect={() => patch({ audio: "later" })}>
                     En différé
-                  </button>
-                  <button aria-pressed={a.audio === "live"} onClick={() => patch({ audio: "live" })}>
-                    <AudioLines />
+                  </Segment>
+                  <Segment selected={a.audio === "live"} onSelect={() => patch({ audio: "live" })}>
                     En direct
-                  </button>
+                  </Segment>
                 </div>
               </div>
             )}
@@ -358,16 +375,16 @@ function Editor({
             </label>
             <div>
               <span className="label">Méthode de vote</span>
-              <div className="segments">
-                <button aria-pressed={a.method === "points"} onClick={() => patch({ method: "points" })}>
+              <div className="segments" role="group" aria-label="Méthode de vote">
+                <Segment selected={a.method === "points"} onSelect={() => patch({ method: "points" })}>
                   Gommettes
-                </button>
-                <button
-                  aria-pressed={a.method === "mentions"}
-                  onClick={() => patch({ method: "mentions" })}
+                </Segment>
+                <Segment
+                  selected={a.method === "mentions"}
+                  onSelect={() => patch({ method: "mentions" })}
                 >
                   Jugement majoritaire
-                </button>
+                </Segment>
               </div>
             </div>
             {a.method === "points" ? (
