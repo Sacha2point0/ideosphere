@@ -24,7 +24,7 @@ export async function playWorkshop(id: string, target?: string, expectedRevision
     )
   )
     return;
-  if (item.kind !== "collect" || (!item.text && item.audio !== "later")) {
+  if (item.kind !== "collect" || (!item.text && item.audio === "off")) {
     if (open) await api("workshops/" + open.id + "/commands", "POST", { type: "status", open: false });
     location.assign("/?" + nav.slice(1));
     return;

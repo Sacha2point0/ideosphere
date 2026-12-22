@@ -99,3 +99,19 @@ export async function sendClip(
     progress(Math.round((100 * offset) / blob.size));
   }
 }
+
+// Keep the last acknowledged batch until its successor arrives. It supplies
+// the take ID and sequence number after a reload, even with no unsent audio.
+export type LivePart = {
+  scope: string;
+  id: string;
+  index: number;
+  at: number;
+  bytes: ArrayBuffer;
+  final: boolean;
+};
+export const saveLive = (part: LivePart) => run((store) => store.add(part));
+export const liveBatch = (scope: string, start = 0): Promise<LivePart[]> =>
+  run((store) => store.getAll(IDBKeyRange.bound([scope, start], [scope, Number.MAX_SAFE_INTEGER]), 6));
+export const trimLive = (scope: string, before: number) =>
+  run((store) => store.delete(IDBKeyRange.bound([scope, 0], [scope, before], false, true)));

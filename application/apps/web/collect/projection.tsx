@@ -69,10 +69,60 @@ function AudioProgress({ session, review }: { session: HostSession; review: (id:
   const [error, warn] = useState("");
   const [busy, work] = useState(false);
   const receipts = session.recordings?.filter((r) => r.processing);
-  if (!receipts?.length) return null;
+  if (!receipts?.length && !session.direct?.length) return null;
+  const labels = {
+    queued: "En attente",
+    transcribing: "Transcription…",
+    extracting: "Création des pops…",
+    waiting: "Dernier lot reçu",
+    failed: "Traitement interrompu",
+    settings: "Vérifiez les réglages IA",
+  };
   return (
     <div className="audio-progress" role="region" aria-label="Traitement des audios">
-      {receipts.map((r) => (
+      {session.direct?.map((r) => (
+        <div
+          className="audio-chip"
+          key={r.id}
+          data-active={["transcribing", "extracting", "queued"].includes(r.stage)}
+        >
+          <AudioLines aria-hidden="true" />
+          <span role="status">
+            Direct · {Math.floor(r.seconds / 60)}:{String(r.seconds % 60).padStart(2, "0")} ·{" "}
+            {labels[r.stage]}
+          </span>
+          {["failed", "settings"].includes(r.stage) &&
+            session.status === "open" &&
+            session.mobileLive && (
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  if (
+                    r.stage === "settings" &&
+                    !confirm(
+                      "Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.",
+                    )
+                  )
+                    return;
+                  work(true);
+                  warn("");
+                  try {
+                    await api("workshops/" + session.id + "/audio/direct/retry", "POST", {
+                      recording: r.id,
+                    });
+                  } catch (e) {
+                    warn(message(e));
+                  } finally {
+                    work(false);
+                  }
+                }}
+              >
+                Relancer
+              </button>
+            )}
+        </div>
+      ))}
+      {receipts?.map((r) => (
         <div className="audio-chip" key={r.id} data-active={inProgress(r.processing)}>
           <AudioLines aria-hidden="true" />
           <span role="status">

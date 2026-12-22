@@ -594,7 +594,7 @@ function Phone({ a, plan, theme }: { a: Activity; plan: Plan; theme?: Session["i
                 {running ? <AudioLines /> : <Mic />}
               </button>
               <b>{running ? "Arrêter la simulation" : "Simuler la prise de son"}</b>
-              <p>{a.audio === "live" ? "Transcription en direct" : "Transcription après validation"}</p>
+              <p>{a.audio === "live" ? "Transcription en direct" : "Transcription après envoi"}</p>
             </div>
           ) : a.kind === "sheet" ? (
             <div className="formPreview">
@@ -1016,7 +1016,7 @@ export function Planner({ session }: { session?: Session }) {
               <>
                 {session && (
                   <div className="launch">
-                    {current.kind === "collect" && (current.text || current.audio === "later") ? (
+                    {current.kind === "collect" && (current.text || current.audio !== "off") ? (
                       <>
                         <div className="flex">
                           <span>
@@ -1030,13 +1030,13 @@ export function Planner({ session }: { session?: Session }) {
                           >
                             <Play />
                             {bound?.status === "open" ? "Reprendre" : "Ouvrir"} la collecte
-                            {current.audio === "live" ? " écrite" : ""}
                           </button>
                         </div>
                         {current.audio === "live" && (
                           <p className="hint">
-                            Le direct reste en simulation. Pour enregistrer sur téléphone, sélectionnez «
-                            En différé ».
+                            Le téléphone envoie le son toutes les 30 secondes. L’IA publie les pops au
+                            fil de la discussion. Selon vos réglages, chaque lot peut entraîner des frais
+                            d’API.
                           </p>
                         )}
                         {current.audio === "later" && (
@@ -1054,7 +1054,7 @@ export function Planner({ session }: { session?: Session }) {
                     ) : (
                       <p>
                         {current.kind === "collect"
-                          ? "La transcription en direct est disponible en simulation. Sélectionnez « En différé » pour enregistrer sur téléphone."
+                          ? "Activez le texte ou l’audio pour ouvrir la collecte."
                           : "Activité en préparation · Disponible en simulation uniquement."}
                         {bound && (
                           <a

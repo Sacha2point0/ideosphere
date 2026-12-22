@@ -114,6 +114,13 @@ export class Store {
     await store.query(`CREATE TABLE IF NOT EXISTS mobile_parts(
       recording text NOT NULL REFERENCES mobile_recordings(id) ON DELETE CASCADE,
       start_byte integer NOT NULL, bytes bytea NOT NULL, PRIMARY KEY(recording,start_byte))`);
+    await store.query(`CREATE TABLE IF NOT EXISTS direct_blocks(
+      take_id text NOT NULL, n integer NOT NULL, PRIMARY KEY(take_id,n),
+      session uuid NOT NULL REFERENCES collect_sessions(id) ON DELETE CASCADE,
+      participant uuid NOT NULL REFERENCES collect_participants(id) ON DELETE CASCADE,
+      model_revision integer NOT NULL, final boolean NOT NULL, duration integer NOT NULL,
+      digest text NOT NULL, pcm bytea, transcript text, transcriber text, stage text NOT NULL DEFAULT 'queued',
+      received timestamptz NOT NULL DEFAULT now())`);
     return store;
   }
   async query<T extends Record<string, any> = Row>(

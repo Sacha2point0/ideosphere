@@ -53,7 +53,13 @@ Le téléphone affiche **Audio bien envoyé !** après confirmation de la récep
 
 Les fragments du navigateur sont sauvegardés dans IndexedDB si possible. L’envoi utilise des blocs de 512 Kio et reprend au premier octet manquant après vérification du premier bloc. Les prises complètes et partielles restent dans deux tables distinctes des données exportées par les sauvegardes. Une prise complète en attente survit au redémarrage du serveur. L’accès expire après 24 h. Le serveur purge les prises expirées au démarrage puis toutes les 15 minutes. Publier ou supprimer une prise retire ses octets immédiatement de la base. Les citations publiées restent dans l’atelier.
 
-Limites de la version 0.4.36 : 25 Mo par fichier, 14 Mo pour la transcription avec Gemini, 100 prises en attente et 500 Mo par collecte. L’enregistrement en arrière-plan n’est pas garanti. Pour le direct, la priorisation, l’approfondissement et les icebreakers, la participation sur téléphone reste simulée. [Guide d’essai sur Mac](mac/README.md).
+Limites de l’audio différé en 0.4.37 : 25 Mo par fichier, 14 Mo pour la transcription avec Gemini, 100 prises en attente et 500 Mo par collecte. L’enregistrement en arrière-plan n’est pas garanti. Pour la priorisation, l’approfondissement et les icebreakers, la participation sur téléphone reste simulée. [Guide d’essai sur Mac](mac/README.md).
+
+## Audio en direct
+
+Dans le déroulé, choisir **Audio → En direct**. Le participant lance le micro. Toutes les cinq secondes, le navigateur sauvegarde le son localement. Il transmet six fragments par lot et envoie le reliquat à l’arrêt. Chaque lot complet représente 960 ko en PCM mono 16 kHz, soit environ 115 Mo par heure sur le réseau local. Le téléphone conserve le dernier lot confirmé et les suivants jusqu’à la confirmation finale. L’utilisation en arrière-plan peut interrompre la prise.
+
+Le Mac traite les lots dans l’ordre avec les modèles configurés. Chaque lot peut entraîner des frais de transcription et d’extraction. L’extraction tient compte des deux lots précédents. À l’arrêt, elle relit la transcription disponible et cherche les idées manquantes. La position des citations distingue les occurrences et limite les doublons. Les appels IA restent à évaluer en salle. **Relancer** reprend un traitement interrompu. Après transcription, le Mac retire les octets audio. Après publication finale, il retire aussi la transcription de travail. Les citations publiées restent dans l’atelier. Les reçus et les prises inachevées sont purgés 24 h après le dernier lot, au prochain nettoyage.
 
 ## Essayer la collecte écrite
 

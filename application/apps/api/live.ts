@@ -44,6 +44,7 @@ export function guestPath(method: string, url: string, code: string) {
       path === base ||
       url === "/?participer=" + code ||
       path === "/atom.svg" ||
+      path === "/voice-processor.js" ||
       /^\/assets\/[a-zA-Z0-9._-]+\.(?:js|css|woff2?)$/.test(path || "")
     );
   return (

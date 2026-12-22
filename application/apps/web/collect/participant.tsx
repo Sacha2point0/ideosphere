@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { followKeyboard } from "./writing-viewport";
 import { tactileFlick } from "./tactile-flick";
+import { LivePhone } from "./live-phone";
 import { PhoneAudio } from "./phone-audio";
 import { Mic, Pencil, ArrowRight, ArrowUp, Check, UserRound, RefreshCw } from "lucide-react";
 import type { PublicSession } from "../../../packages/contracts/collect";
@@ -62,7 +63,8 @@ function CollectionForm({
 }) {
   const [voice, chooseVoice] = useState(false);
   const [voiceBusy, lockVoice] = useState(false);
-  const audio = !!session.mobileAudio;
+  const audio = !!session.mobileAudio || !!session.mobileLive;
+  const Recorder = session.mobileLive ? LivePhone : PhoneAudio;
   const text = session.mobileText !== false;
   const recording = audio && (!text || voice);
   const [alias, setAlias] = useState("");
@@ -225,7 +227,7 @@ function CollectionForm({
           </div>
         )}
         {identity && audio && (
-          <PhoneAudio
+          <Recorder
             base={base}
             token={identity.token}
             alias={identity.alias}

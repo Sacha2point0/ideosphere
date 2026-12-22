@@ -107,7 +107,13 @@ export function PopBubble({ tip, preview, pop, number, stay, leave, close, edit,
           <svg viewBox="0 0 32 26" fill="currentColor" aria-hidden="true">
             <path d="M1 24V14Q1 3 13 1V6Q7 7 7 13h7v11ZM18 24V14Q18 3 30 1V6Q24 7 24 13h7v11Z" />
           </svg>
-          <span>{back ? "Source écrite" : "Pop " + String(number).padStart(3, "0")}</span>
+          <span>
+            {back
+              ? pop.recording
+                ? "Source audio"
+                : "Source écrite"
+              : "Pop " + String(number).padStart(3, "0")}
+          </span>
           <button type="button" onClick={edit} aria-label="Modifier" title="Modifier le pop">
             <Pencil />
           </button>
@@ -128,7 +134,12 @@ export function PopBubble({ tip, preview, pop, number, stay, leave, close, edit,
               <UserRound />
               <span>
                 {pop.author} ·{" "}
-                {new Date(pop.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+                {pop.recording?.seconds != null
+                  ? "Lot à " +
+                    Math.floor(pop.recording.seconds / 60) +
+                    ":" +
+                    String(pop.recording.seconds % 60).padStart(2, "0")
+                  : new Date(pop.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
               </span>
             </small>
           )}

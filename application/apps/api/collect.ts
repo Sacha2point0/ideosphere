@@ -15,6 +15,7 @@ import {
 import type { Request } from "express";
 import { finishRecording, inbox, loadRecording, readPart, receive } from "./mobile-audio";
 import { Recordings } from "./audio";
+import { DirectAudio } from "./direct-audio";
 import { AutomaticAudio } from "./automatic-audio";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -71,6 +72,7 @@ function participantView(row: Collection): PublicSession {
     channel: channel(row),
     mobileText: row.data.mobileText ?? true,
     mobileAudio: row.data.mobileAudio ?? false,
+    mobileLive: row.data.mobileLive ?? false,
     theme,
     title,
     question,
@@ -88,6 +90,7 @@ export class CollectController {
     private live: LiveHub,
     private ai: AIRouter,
   ) {
+    this.direct = new DirectAudio(store, ai, (id) => live.notify(id, "", false));
     this.automatic = new AutomaticAudio(
       store,
       ai,
@@ -95,6 +98,7 @@ export class CollectController {
       (id, ticket, indices, drafts) => this.publishDraft(id, ticket, indices, drafts),
     );
   }
+  private direct: DirectAudio;
   private automatic: AutomaticAudio;
   private async find(value: string) {
     const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE id=$1", [value]);
@@ -135,9 +139,12 @@ export class CollectController {
   private closing = false;
   private cleanup?: ReturnType<typeof setInterval>;
   async onApplicationBootstrap() {
-    const expire = () =>
-      this.store.query("DELETE FROM mobile_recordings WHERE received<=now()-interval '24 hours'");
+    const expire = async () => {
+      await this.direct.expire();
+      await this.store.query("DELETE FROM mobile_recordings WHERE received<=now()-interval '24 hours'");
+    };
     await expire();
+    await this.direct.start();
     await this.automatic.start();
     this.cleanup = setInterval(
       () => void expire().catch(() => console.error("Nettoyage des audios différé.")),
@@ -150,6 +157,7 @@ export class CollectController {
     for (const { id } of rows) this.schedule(id);
   }
   onModuleDestroy() {
+    this.direct.stop();
     this.automatic.stop();
     clearInterval(this.cleanup);
     this.closing = true;
@@ -431,6 +439,7 @@ export class CollectController {
       charterName: row.data.charterName,
       code: workshop.code,
       workshopTitle: workshop.title,
+      direct: await this.direct.status(id),
       recordings: await inbox(this.store, id),
       created: row.data.created,
       participants: count?.n || 0,
@@ -448,6 +457,11 @@ export class CollectController {
     await this.store.transaction((q) => finishRecording(q, id, recording, "removed"));
     this.live.notify(id, "", false);
     return { ok: true };
+  }
+  @Post("workshops/:id/audio/direct/retry")
+  async retryDirect(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { recording } = check(z.strictObject({ recording: z.string().regex(/^[a-f0-9]{32}$/) }), body);
+    return this.direct.retry(id, recording);
   }
   @Post("workshops/:id/audio/retry")
   async retryRecording(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -685,6 +699,8 @@ export class CollectController {
   async mobileAudio(@Param("code") code: string, @Req() req: Request) {
     const token = check(z.string().regex(/^[a-f0-9]{48}$/), req.get("x-participant-token"));
     const { actor, row } = await this.sender(code, token, req.get("x-collection") ?? "");
+    if (row.data.mobileLive && row.data.status === "open")
+      return this.direct.receive(req, row.id, actor.id);
     if (!row.data.mobileAudio || row.data.status !== "open")
       throw new ConflictException("L’audio est fermé pour cette collecte.");
     const part = await readPart(req);

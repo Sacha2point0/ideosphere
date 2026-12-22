@@ -219,9 +219,9 @@ export class AgendaController {
       const previous = root.data.agenda;
       const plan = previous?.plan ?? original(root);
       const a = plan.items.find((x) => x.id === request.activity);
-      if (!a || a.kind !== "collect" || (!a.text && a.audio !== "later") || !a.title.trim())
+      if (!a || a.kind !== "collect" || (!a.text && a.audio === "off") || !a.title.trim())
         throw new BadRequestException(
-          "Choisissez une collecte avec un titre et activez le texte ou l’audio différé.",
+          "Choisissez une collecte avec un titre et activez le texte ou l’audio.",
         );
       const context = [plan.context.trim(), a.context.trim()].filter(Boolean).join("\n\n");
       const fields = {
@@ -253,7 +253,11 @@ export class AgendaController {
           changed.add(row);
         }
       }
-      const modes = { mobileText: a.text, mobileAudio: a.audio === "later" };
+      const modes = {
+        mobileText: a.text,
+        mobileAudio: a.audio === "later",
+        mobileLive: a.audio === "live",
+      };
       if (!target) {
         target = {
           id: randomUUID(),

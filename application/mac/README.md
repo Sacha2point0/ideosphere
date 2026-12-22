@@ -18,7 +18,7 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
-**Simuler l’atelier** permet de préparer le direct, le vote, l’approfondissement et l’icebreaker. Pour ces quatre parcours, la participation sur téléphone reste simulée.
+**Simuler l’atelier** permet de préparer le vote, l’approfondissement et l’icebreaker. Pour ces trois parcours, la participation sur téléphone reste simulée.
 
 Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
 
@@ -33,6 +33,16 @@ Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. 
 Le téléphone tente de sauvegarder la prise toutes les cinq secondes. En cas de rechargement, rouvrir **Enregistrer** sur le même navigateur avec le même lien et la même identité. Une interruption brutale peut rendre le dernier fragment illisible. La récupération dépend du stockage du navigateur. Les fragments locaux de plus de 24 h sont nettoyés à l’ouverture du module. L’application demande le maintien de l’écran éveillé quand le navigateur le permet.
 
 La limite par prise est de 25 Mo. L’approche de cette limite déclenche l’arrêt de la prise. Gemini accepte 14 Mo pour la transcription. Une prise reçue est conservée sur le Mac jusqu’à publication, suppression ou expiration au bout de 24 h. L’audio brut est exclu des sauvegardes d’atelier. Les pops publiés conservent leurs extraits et le nom du groupe ou du participant qui a enregistré.
+
+## Essayer l’audio en direct
+
+1. Dans **Déroulé**, ouvrir ou reprendre une collecte avec **Audio → En direct**. Garder **Texte** si les participants doivent aussi pouvoir écrire.
+2. Sur un téléphone connecté au même réseau, scanner le QR code HTTPS. Après identification, choisir **Enregistrer** si les deux modes sont proposés. Prévenir les personnes présentes et obtenir leur accord avant de toucher **Démarrer le direct**. Selon les réglages, chaque lot peut être traité par des API payantes.
+3. Parler pendant au moins 45 secondes. Garder la page visible et le téléphone déverrouillé. Le premier lot part à 30 secondes. Sur le Mac, suivre la transcription puis la création des pops. Le délai dépend des modèles et du nombre de prises en cours.
+4. Appuyer sur **Arrêter et envoyer**. **Audio envoyé** confirme que le Mac a reçu le dernier lot. Attendre la fin du traitement avant de changer de collecte. Au dos d’un pop, vérifier la citation, le pseudo et le repère du lot.
+5. Pour tester une coupure, désactiver le Wi-Fi pendant un lot, puis le réactiver sans quitter la page. L’envoi reprend. En cas de rechargement, choisir **Terminer l’envoi** depuis le même navigateur et le même lien. Si le traitement IA échoue, utiliser **Relancer** sur le Mac.
+
+Une prise est limitée à une heure. Les essais prolongés sur iPhone et Android restent à réaliser. Le passage en arrière-plan peut interrompre la prise. La sauvegarde locale dépend du stockage disponible.
 
 ## Importer un enregistrement
 

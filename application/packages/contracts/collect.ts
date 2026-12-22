@@ -79,6 +79,7 @@ export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Omit<Fields, "context"> & {
   channel: string;
   mobileAudio?: boolean;
+  mobileLive?: boolean;
   mobileText?: boolean;
   theme: Theme;
   status: "ready" | "open" | "closed";
@@ -92,7 +93,14 @@ export type Pop = {
   text: string;
   author: string;
   source: string;
-  recording?: { id: string; transcriber: string; extractor: string; quotes: string[] };
+  recording?: {
+    id: string;
+    transcriber: string;
+    extractor: string;
+    quotes: string[];
+    spans?: [number, number][];
+    seconds?: number;
+  };
   at: number;
   version: number;
   detail: boolean;
@@ -101,6 +109,11 @@ export type Pop = {
 };
 export type HostSession = PublicSession & {
   workshopTitle: string;
+  direct?: {
+    id: string;
+    seconds: number;
+    stage: "queued" | "transcribing" | "extracting" | "waiting" | "failed" | "settings";
+  }[];
   recordings: import("./audio").MobileRecording[];
   agendaId?: string;
   activityId?: string;
