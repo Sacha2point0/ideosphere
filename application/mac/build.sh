@@ -17,7 +17,7 @@ cp "$(command -v node)" "$contents/MacOS/node"
 cp package.json package-lock.json "$runtime/"
 (cd "$runtime" && npm ci --offline --omit=dev --ignore-scripts --no-audit --no-fund --logs-dir="$out/npmlogs")
 cp -R dist "$runtime/dist"
-swiftc -swift-version 5 -module-cache-path "$out/swift-modules" mac/Ideosphere.swift -o "$contents/MacOS/Ideosphere"
+swiftc -swift-version 5 -module-cache-path "$out/swift-modules" mac/Ideosphere.swift mac/Keychain.swift -o "$contents/MacOS/Ideosphere"
 swiftc -swift-version 5 -module-cache-path "$out/swift-modules" mac/Icon.swift -o "$out/icon-maker"
 "$out/icon-maker" "$out/App.iconset"
 iconutil -c icns "$out/App.iconset" -o "$contents/Resources/Ideosphere.icns"

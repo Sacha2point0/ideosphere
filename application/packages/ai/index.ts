@@ -9,6 +9,7 @@ import {
   remoteProviderSchema,
   type RemoteProvider,
   type Connections,
+  type KeyChange,
   type Catalog,
   type Provider,
   type Task,
@@ -263,7 +264,57 @@ function parse(provider: Provider, input: Input, data: unknown) {
     .object({ choices: z.array(z.object({ message: z.object({ content: text }) })).min(1) })
     .parse(data).choices[0]!.message.content;
 }
+export type KeyStore = (
+  operation: "list" | "read" | "save" | "forget",
+  provider?: RemoteProvider,
+  key?: string,
+) => Promise<string>;
+
 export class AIRouter {
+  private store?: KeyStore;
+  private saved = new Set<RemoteProvider>();
+  private updating = new Set<RemoteProvider>();
+  private keychain?: Connections["keychain"];
+
+  async attachKeychain(store: KeyStore) {
+    try {
+      const accounts = (await store("list")).split(",");
+      this.saved = new Set(
+        remoteProviderSchema.options.filter((id) => id !== "custom" && accounts.includes(id)),
+      );
+      this.store = store;
+      this.keychain = "available";
+    } catch {
+      this.keychain = "unavailable";
+    }
+  }
+
+  async changeKey(change: KeyChange) {
+    const id = change.provider;
+    if (this.updating.has(id)) throw new ModelError("incompatible");
+    if (!("action" in change)) return this.setTemporaryKey(id, change.key);
+    const status = this.connections()[id];
+    if (!this.store || id === "custom" || status === "server" || status === "noEndpoint")
+      throw new ModelError("incompatible");
+    this.updating.add(id);
+    try {
+      if (change.action === "forget") {
+        if (status !== "saved") throw new ModelError("incompatible");
+        await this.store("forget", id);
+        this.saved.delete(id);
+      } else {
+        const key = change.action === "save" ? change.key : this.temporaryKeys.get(id);
+        if (!key) throw new ModelError("incompatible");
+        await this.store("save", id, key);
+        this.saved.add(id);
+        this.temporaryKeys.delete(id);
+      }
+      return this.connections();
+    } finally {
+      this.updating.delete(id);
+    }
+  }
+
   private readonly endpoints: Targets;
   private readonly whisper: Whisper;
   // Temporary keys never enter the settings, DB, browser storage or the provider catalog.
@@ -286,21 +337,17 @@ export class AIRouter {
     ) as Catalog;
   }
   connections(): Connections {
-    return Object.fromEntries(
-      remoteProviderSchema.options.map((id) => {
-        const endpoint = this.endpoints[id];
-        return [
-          id,
-          !endpoint
-            ? "noEndpoint"
-            : endpoint.key
-              ? "server"
-              : this.temporaryKeys.has(id)
-                ? "temporary"
-                : "missing",
-        ];
-      }),
-    ) as Connections;
+    const states = {} as Connections;
+    for (const id of remoteProviderSchema.options) {
+      const endpoint = this.endpoints[id];
+      if (!endpoint) states[id] = "noEndpoint";
+      else if (endpoint.key) states[id] = "server";
+      else if (this.saved.has(id)) states[id] = "saved";
+      else if (this.temporaryKeys.has(id)) states[id] = "temporary";
+      else states[id] = "missing";
+    }
+    if (this.keychain) states.keychain = this.keychain;
+    return states;
   }
   setTemporaryKey(id: RemoteProvider, key: string | null) {
     const status = this.connections()[id];
@@ -309,7 +356,7 @@ export class AIRouter {
     else this.temporaryKeys.set(id, key);
     return this.connections();
   }
-  private connection(settings: AI, task: Task) {
+  private async connection(settings: AI, task: Task) {
     const parsed = aiSchema.safeParse(settings);
     if (!parsed.success) throw new ModelError("incompatible");
     const route = parsed.data.routes[task];
@@ -318,8 +365,18 @@ export class AIRouter {
     const target = this.endpoints[provider];
     if (!target) throw new ModelError("unconfigured");
     const headers: Record<string, string> = {};
-    const key =
-      target.key || (!providers[provider].local ? this.temporaryKeys.get(provider) : undefined);
+    let key = target.key;
+    if (!key && !providers[provider].local) {
+      const id = provider as RemoteProvider;
+      key = this.temporaryKeys.get(id);
+      if (this.saved.has(id)) {
+        try {
+          key = await this.store!("read", id);
+        } catch {
+          throw new ModelError("unconfigured");
+        }
+      }
+    }
     if (!providers[provider].local && !key) throw new ModelError("unconfigured");
     if (key && provider === "anthropic") {
       headers["x-api-key"] = key;
@@ -336,7 +393,7 @@ export class AIRouter {
       if (!this.whisper.ready()) throw new ModelError("unconfigured");
       return;
     }
-    const { base, provider, model, headers } = this.connection(settings, "transcribe");
+    const { base, provider, model, headers } = await this.connection(settings, "transcribe");
     if (provider !== "openai" && provider !== "gemini") throw new ModelError("incompatible");
     const id = provider === "gemini" ? model.replace(/^models\//, "") : model;
     const data = await this.send(
@@ -366,7 +423,7 @@ export class AIRouter {
         throw new ModelError("unavailable");
       }
     }
-    const { base, provider, model, headers } = this.connection(settings, task);
+    const { base, provider, model, headers } = await this.connection(settings, task);
     const { path, body } = await request(provider, input, model);
     if (typeof body === "string") headers["Content-Type"] = "application/json";
     const data = await this.send(

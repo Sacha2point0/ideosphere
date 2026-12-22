@@ -100,15 +100,21 @@ class SettingsController {
     return this.ai.connections();
   }
   @Put("models/connections")
-  configure(@Body() body: unknown) {
+  async configure(@Body() body: unknown) {
     const result = keyChangeSchema.safeParse(body);
     if (!result.success) throw new BadRequestException("Vérifiez la clé et le fournisseur.");
-    const { provider, key } = result.data;
+    const { provider } = result.data;
     const state = this.ai.connections()[provider];
     if (state === "server") throw new BadRequestException("La clé est déjà gérée par le serveur.");
     if (state === "noEndpoint")
       throw new BadRequestException("Configurez d’abord l’adresse de cette API sur le serveur.");
-    return this.ai.setTemporaryKey(provider, key);
+    try {
+      return await this.ai.changeKey(result.data);
+    } catch {
+      throw new BadRequestException(
+        "Modification impossible. Vérifiez le Trousseau du Mac et actualisez les réglages.",
+      );
+    }
   }
 
   @Post("models/probe") async probe(@Body() body: unknown) {

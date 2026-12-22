@@ -160,7 +160,7 @@ export const primaryProviders = ["anthropic", "openai", "gemini"] as const;
 export type PrimaryProvider = (typeof primaryProviders)[number];
 export const remoteProviderSchema = z.enum([...primaryProviders, "mistral", "kimi", "custom"]);
 export type RemoteProvider = z.infer<typeof remoteProviderSchema>;
-export const keyChangeSchema = z.strictObject({
+const keyInput = z.strictObject({
   provider: remoteProviderSchema,
   key: z
     .string()
@@ -170,8 +170,14 @@ export const keyChangeSchema = z.strictObject({
     .regex(/^[!-~]+$/)
     .nullable(),
 });
-export type KeyStatus = "server" | "temporary" | "missing" | "noEndpoint";
-export type Connections = Record<RemoteProvider, KeyStatus>;
+export const keyChangeSchema = z.union([
+  keyInput,
+  keyInput.extend({ key: keyInput.shape.key.unwrap(), action: z.literal("save") }),
+  z.strictObject({ provider: remoteProviderSchema, action: z.enum(["remember", "forget"]) }),
+]);
+export type KeyChange = z.infer<typeof keyChangeSchema>;
+export type KeyStatus = "saved" | "server" | "temporary" | "missing" | "noEndpoint";
+export type Connections = Record<RemoteProvider, KeyStatus> & { keychain?: "available" | "unavailable" };
 export type Catalog = Record<Provider, boolean>;
 export type Bootstrap = {
   desktop?: boolean;

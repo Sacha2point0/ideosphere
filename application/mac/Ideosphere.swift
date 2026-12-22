@@ -9,6 +9,7 @@ let startURL = URL(string: origin + "/#ateliers")!
 final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUIDelegate, NSWindowDelegate {
     private let child = Process()
     private let log = Pipe()
+    private let keychain = KeychainBridge()
     private var ready = false
     private var stopping = false
     private var busy = false
@@ -45,10 +46,11 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         child.currentDirectoryURL = bundle.resourceURL!.appendingPathComponent("service")
         child.executableURL = bundle.executableURL!.deletingLastPathComponent().appendingPathComponent("node")
         child.arguments = ["dist/apps/api/mac-main.js"]
-        child.environment = ["HOME":FileManager.default.homeDirectoryForCurrentUser.path,
+        child.environment = ["IDEOSPHERE_KEYCHAIN":"1", "HOME":FileManager.default.homeDirectoryForCurrentUser.path,
                              "PATH":"/usr/bin:/bin:/usr/sbin:/sbin:/opt/homebrew/bin:/usr/local/bin",
                              "TMPDIR":NSTemporaryDirectory(),"LANG":"fr_FR.UTF-8"]
-        child.standardOutput = log
+        child.standardOutput = keychain.requests
+        child.standardInput = keychain.replies
         child.standardError = log
         log.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let bytes = handle.availableData
@@ -62,7 +64,7 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
                 else {self.failure()}
             }
         }
-        do {try child.run()} catch {failure()}
+        do {try child.run(); keychain.start()} catch {failure()}
     }
     private func received(_ value: String) {
         pendingOutput = String((pendingOutput+value).suffix(4096))
@@ -201,8 +203,13 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         NSApp.mainMenu=bar
     }
 }
-let app=NSApplication.shared
-let delegate=Desktop()
-app.setActivationPolicy(.regular)
-app.delegate=delegate
-app.run()
+@main
+struct Launcher {
+    @MainActor static func main() {
+        let app = NSApplication.shared
+        let delegate = Desktop()
+        app.setActivationPolicy(.regular)
+        app.delegate = delegate
+        withExtendedLifetime(delegate) { app.run() }
+    }
+}

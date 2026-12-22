@@ -5,6 +5,7 @@ import {
   remoteProviderSchema,
   primaryProviders,
   type Connections,
+  type KeyChange,
   type RemoteProvider,
 } from "../../packages/contracts";
 import { api } from "./api";
@@ -27,20 +28,20 @@ export function ApiKeys({
   const state = connections[id];
   const name = providers[id].label;
 
-  async function save(remove: boolean) {
+  const available = connections.keychain === "available" && id !== "custom";
+  const [remember, setRemember] = useState(true);
+  const [replacing, setReplacing] = useState(false);
+  const saved = state === "saved";
+  const active = saved || state === "temporary";
+  const persist = saved || (available && remember);
+
+  async function save(change: KeyChange) {
     if (pending) return;
-    const key = remove ? null : input.current?.value.trim();
-    if (!remove && !key) {
-      input.current?.focus();
-      return;
-    }
     setPending(true);
     setError("");
     try {
-      const result = await api<Connections>("models/connections", "PUT", {
-        provider: id,
-        key,
-      });
+      const result = await api<Connections>("models/connections", "PUT", change);
+      setReplacing(false);
       if (input.current) input.current.value = "";
       onChange(result);
     } catch (e) {
@@ -55,7 +56,9 @@ export function ApiKeys({
       autoComplete="off"
       onSubmit={(event: FormEvent) => {
         event.preventDefault();
-        void save(false);
+        const key = input.current?.value.trim();
+        if (!key) return;
+        void save(persist ? { provider: id, key, action: "save" } : { provider: id, key });
       }}
     >
       <div className="line">
@@ -64,10 +67,7 @@ export function ApiKeys({
           <X />
         </button>
       </div>
-      <p>
-        Une clé temporaire s’applique à tous les ateliers pour le fournisseur choisi. Elle disparaît au
-        redémarrage du serveur.
-      </p>
+      <p>Une seule clé par fournisseur suffit pour toutes les tâches et tous les ateliers.</p>
       <label htmlFor="key-provider">Fournisseur</label>
       <select
         id="key-provider"
@@ -75,6 +75,8 @@ export function ApiKeys({
         disabled={pending}
         onChange={(event) => {
           setId(event.target.value as RemoteProvider);
+          setReplacing(false);
+          setRemember(true);
           setError("");
         }}
       >
@@ -105,18 +107,54 @@ export function ApiKeys({
           La clé de {name} est déjà configurée sur le serveur. Seul l’administrateur du serveur peut la
           modifier.
         </p>
-      ) : state === "temporary" ? (
+      ) : active && !replacing ? (
         <>
           <p role="status">
-            Une clé temporaire est enregistrée pour {name}. Elle sera effacée au redémarrage du serveur.
+            {saved
+              ? `La clé de ${name} est enregistrée dans le Trousseau de ce Mac.`
+              : `La clé de ${name} est active pour cette session uniquement.`}
           </p>
-          <button type="button" className="remove-key" disabled={pending} onClick={() => save(true)}>
-            Retirer cette clé
-          </button>
+          <div className="key-actions">
+            {!saved && available && (
+              <button
+                className="primary"
+                type="button"
+                disabled={pending}
+                onClick={() => save({ provider: id, action: "remember" })}
+              >
+                <KeyRound /> Mémoriser sur ce Mac
+              </button>
+            )}
+            <button
+              type="button"
+              className="key-button"
+              disabled={pending}
+              onClick={() => setReplacing(true)}
+            >
+              Remplacer la clé
+            </button>
+            <button
+              type="button"
+              className="remove-key"
+              disabled={pending}
+              onClick={() => {
+                if (
+                  saved &&
+                  !confirm(`Supprimer la clé de ${name} du Trousseau de ce Mac pour tous les ateliers ?`)
+                )
+                  return;
+                void save(saved ? { provider: id, action: "forget" } : { provider: id, key: null });
+              }}
+            >
+              Retirer la clé
+            </button>
+          </div>
         </>
       ) : (
         <>
-          <label htmlFor="api-key">Clé d’API du fournisseur</label>
+          <label htmlFor="api-key">
+            {replacing ? "Nouvelle clé" : "Clé d’API"} · {name}
+          </label>
           <input
             ref={input}
             key={id}
@@ -129,13 +167,45 @@ export function ApiKeys({
             maxLength={2048}
             aria-describedby="key-info"
           />
+          {available && !saved && (
+            <label className="key-remember">
+              <input
+                type="checkbox"
+                checked={remember}
+                disabled={pending}
+                onChange={(e) => setRemember(e.target.checked)}
+              />
+              Mémoriser dans le Trousseau de ce Mac
+            </label>
+          )}
           <p id="key-info">
-            La clé reste en mémoire sur le serveur jusqu’à son redémarrage ou son retrait. Cet ajout ne
-            lance aucun appel.
+            {connections.keychain === "unavailable" && "Trousseau indisponible. "}
+            {persist
+              ? "La clé restera disponible après fermeture et ne figurera pas dans les sauvegardes d’Idéosphère."
+              : "La clé sera oubliée au redémarrage."}{" "}
+            Aucun appel API à l’enregistrement.
           </p>
-          <button className="primary" disabled={pending}>
-            <KeyRound /> Ajouter la clé temporaire
+          <button type="submit" className="primary" disabled={pending}>
+            <KeyRound />{" "}
+            {replacing
+              ? "Remplacer la clé"
+              : persist
+                ? "Enregistrer la clé"
+                : "Utiliser pour cette session"}
           </button>
+          {replacing && (
+            <button
+              type="button"
+              className="key-button"
+              disabled={pending}
+              onClick={() => {
+                setReplacing(false);
+                setError("");
+              }}
+            >
+              Annuler
+            </button>
+          )}
         </>
       )}
       {error && (

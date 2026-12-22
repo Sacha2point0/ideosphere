@@ -211,15 +211,20 @@ export function Models({
           return (
             <button key={id} disabled={!connections} onClick={() => openKeys(id)}>
               <span>{providers[id].label}</span>
-              <span className="key-state" data-ready={status === "server" || status === "temporary"}>
+              <span
+                className="key-state"
+                data-ready={status === "server" || status === "temporary" || status === "saved"}
+              >
                 <KeyRound />
                 {status === "server"
                   ? "Clé du serveur"
-                  : status === "temporary"
-                    ? "Clé temporaire"
-                    : status === "missing"
-                      ? "Ajouter la clé"
-                      : "…"}
+                  : status === "saved"
+                    ? "Trousseau du Mac"
+                    : status === "temporary"
+                      ? "Clé temporaire"
+                      : status === "missing"
+                        ? "Ajouter la clé"
+                        : "…"}
               </span>
             </button>
           );
@@ -241,8 +246,8 @@ export function Models({
           <div>
             <h3>API externe</h3>
             <p>
-              Seul le fournisseur choisi reçoit les données de la tâche. Ajouter une clé n’active aucun
-              appel.
+              Une seule clé par fournisseur suffit pour toutes les tâches et tous les ateliers. Seul le
+              fournisseur choisi reçoit les données de la tâche.
             </p>
           </div>
         </div>
@@ -267,7 +272,9 @@ export function Models({
         const keyStatus = row && !local ? connections?.[row.provider as RemoteProvider] : null;
         const ready =
           row &&
-          (local ? configured[row.provider] : keyStatus === "server" || keyStatus === "temporary");
+          (local
+            ? configured[row.provider]
+            : keyStatus === "server" || keyStatus === "temporary" || keyStatus === "saved");
         return (
           <section className="ai-task" key={task} aria-labelledby={"task-" + task}>
             <div className="ai-row">
@@ -380,12 +387,7 @@ export function Models({
                       </button>
                     )
                   ) : keyStatus === "missing" ? (
-                    <button
-                      className="key-button"
-                      onClick={() => openKeys(row.provider as RemoteProvider)}
-                    >
-                      <KeyRound /> Ajouter une clé
-                    </button>
+                    <span>Clé manquante</span>
                   ) : (
                     <span>
                       {whisper
@@ -409,11 +411,9 @@ export function Models({
                           : "Pour un autre logiciel, configurez son adresse dans LOCAL_AI_BASE_URL sur le serveur."
                         : keyStatus === "noEndpoint"
                           ? "Indiquez l’adresse HTTPS de ce fournisseur dans CUSTOM_AI_BASE_URL sur le serveur."
-                          : keyStatus === "temporary"
-                            ? "Clé temporaire active pour tous les ateliers."
-                            : keyStatus === "server"
-                              ? "Clé configurée sur le serveur."
-                              : "Une clé est nécessaire pour appeler ce fournisseur."}
+                          : keyStatus === "missing"
+                            ? "Renseignez ce fournisseur une seule fois dans « Clés d’API » en haut de page."
+                            : ""}
                   {!whisper &&
                     !!modelOptions(task, row.provider).length &&
                     " Vous pouvez modifier le modèle proposé."}

@@ -111,6 +111,11 @@ test("La console protège les écritures et teste le modèle enregistré avec un
     { ...temporary, provider: "openai" },
     { ...temporary, provider: "custom" },
     { ...temporary, key: "" },
+    { ...temporary, action: "save" },
+    { ...temporary, action: "read" },
+    { provider: "kimi", action: "remember" },
+    { provider: "kimi", action: "forget" },
+    { provider: "kimi", action: "save", key: null },
   ]) {
     assert.equal((await send(keys, invalid, "PUT")).status, 400);
   }
@@ -119,6 +124,29 @@ test("La console protège les écritures et teste le modèle enregistré avec un
     403,
   );
   assert.equal((await (await send(keys, { ...temporary, key: null }, "PUT")).json()).kimi, "missing");
+  await t.test("La console Mac renvoie seulement l’état de la clé mémorisée", async () => {
+    const { AIRouter } = require("../dist/packages/ai");
+    const operations = [];
+    await app.get(AIRouter).attachKeychain(async (op, provider, key) => {
+      operations.push([op, provider, key]);
+      return op === "list" ? "" : "ok";
+    });
+    const updated = await (await send(keys, { ...temporary, action: "save" }, "PUT")).json();
+    assert.equal(updated.keychain, "available");
+    assert.equal(updated.kimi, "saved");
+    assert.doesNotMatch(JSON.stringify(updated), /secret-synthetique/);
+    assert.doesNotMatch(await (await fetch(base + "/api/settings")).text(), /secret-synthetique/);
+    assert.equal((await send(keys, { provider: "kimi", action: "read" }, "PUT")).status, 400);
+    assert.equal((await send(keys, { provider: "kimi", key: null }, "PUT")).status, 400);
+    assert.equal((await send(keys, { provider: "openai", action: "forget" }, "PUT")).status, 400);
+    const removed = await (await send(keys, { provider: "kimi", action: "forget" }, "PUT")).json();
+    assert.equal(removed.kimi, "missing");
+    assert.deepEqual(operations, [
+      ["list", undefined, undefined],
+      ["save", "kimi", temporary.key],
+      ["forget", "kimi", undefined],
+    ]);
+  });
   models.ai.routes.suggest_keyword = { provider: "openai", model: "test" };
   assert.equal((await send(path, models, "PUT")).status, 400);
   models.ai.routes.suggest_keyword.provider = "ollama";

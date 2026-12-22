@@ -3,6 +3,8 @@ import { join } from "node:path";
 import { homedir } from "node:os";
 import { createServer } from "node:net";
 import { once } from "node:events";
+import { AIRouter } from "../../packages/ai";
+import { macKeys } from "./mac-keys";
 import { makeApp } from "./main";
 import { localIdentity } from "./local-tls";
 import { stopOwnOllama } from "./ollama-local";
@@ -49,6 +51,8 @@ async function launch() {
   await writeFile(lock, String(process.pid), { mode: 0o600, flag: "wx" });
   const { key, cert } = await localIdentity(home, address);
   const app = await makeApp({ key, cert });
+  const keys = macKeys();
+  if (keys) await app.get(AIRouter).attachKeychain(keys);
   await new Promise<void>((ok) => reserve.close(() => ok()));
   await app.listen(port, address);
   let stopping = false;
@@ -70,7 +74,8 @@ async function launch() {
   setInterval(() => {
     if (parent !== process.ppid) void close();
   }, 2000).unref();
-  console.log("IDEOSPHERE_READY");
+  if (process.env.IDEOSPHERE_KEYCHAIN === "1") console.error("IDEOSPHERE_READY");
+  else console.log("IDEOSPHERE_READY");
 }
 launch().catch((err) => {
   stopOwnOllama();

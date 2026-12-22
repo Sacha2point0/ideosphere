@@ -154,9 +154,11 @@ Ces identifiants sont modifiables selon les droits et modèles disponibles sur l
 
 ### Accès et vérification
 
-Pour un essai, utiliser **Ajouter la clé** en haut des réglages. Chaque clé temporaire sert à un seul fournisseur et s’applique à tous les ateliers. Elle reste en mémoire dans le processus serveur jusqu’à son retrait ou au redémarrage. Elle ne figure ni dans les réponses au navigateur ni dans la base. L’ajout et le retrait s’appliquent immédiatement, sans appel au fournisseur. Enregistrer les réglages, puis utiliser **Tester** pour vérifier la connexion. Seuls les services compatibles avec la tâche apparaissent.
+Sur Mac, choisir le fournisseur en haut de **Intelligence artificielle**, saisir la clé et laisser **Mémoriser dans le Trousseau de ce Mac** coché. Une seule clé couvre toutes les tâches de ce fournisseur dans tous les ateliers. Le Trousseau est consulté au moment de l’appel. La clé reste hors de la base et des sauvegardes. Rouvrir le fournisseur pour remplacer ou retirer la clé. Son retrait ne la révoque pas chez le fournisseur.
 
-Pour un accès permanent, définir une clé sur le serveur. Elle ne peut pas être remplacée depuis l’interface. Les adresses de destination sont définies uniquement côté serveur. Copier `.env.example` dans `.env` et compléter uniquement les valeurs utiles. Relancer le serveur après une modification. Ne jamais intégrer les clés aux chartes, aux noms de modèles ni au code du navigateur.
+Pour un essai, décocher la mémorisation. Chaque clé temporaire sert à un seul fournisseur et s’applique à tous les ateliers. Elle reste en mémoire dans le processus serveur jusqu’à son retrait ou au redémarrage. Elle ne figure ni dans les réponses au navigateur ni dans la base. L’ajout et le retrait s’appliquent immédiatement, sans appel au fournisseur. Enregistrer les réglages, puis utiliser **Tester** pour vérifier la connexion. Seuls les services compatibles avec la tâche apparaissent.
+
+Pour l’installation serveur hors application Mac, définir une clé permanente sur le serveur. Elle ne peut pas être remplacée depuis l’interface. Les adresses de destination sont définies uniquement côté serveur. Copier `.env.example` dans `.env` et compléter uniquement les valeurs utiles. Relancer le serveur après une modification. Ne jamais intégrer les clés aux chartes, aux noms de modèles ni au code du navigateur.
 
 | Fournisseur | Configuration serveur | Opérations proposées |
 | --- | --- | --- |

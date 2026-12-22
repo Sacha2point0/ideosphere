@@ -181,3 +181,62 @@ test("Une autre API suit l’adresse HTTPS du serveur, sans écraser ses clés",
   assert.equal(aiSchema.safeParse(setup("kimi", "texte", "transcribe", false)).success, false);
   assert.equal(aiSchema.safeParse(setup("kimi", "texte", "embed_pops", false)).success, false);
 });
+
+test("Le Trousseau partage une clé entre tâches, sans exposer sa valeur ni la lire à l’ouverture", async () => {
+  const values = new Map(),
+    calls = [];
+  let reads = 0,
+    locked = false;
+  const store = async (action, provider, key) => {
+    if (locked) throw Error("verrouillé");
+    if (action === "list") return [...values.keys()].join(",");
+    if (action === "read") {
+      reads++;
+      return values.get(provider);
+    }
+    if (action === "save") values.set(provider, key);
+    if (action === "forget") values.delete(provider);
+    return "ok";
+  };
+  const launch = async () => {
+    const router = new AIRouter({}, async (_, opts) => {
+      calls.push(opts.headers.Authorization);
+      return Response.json(success);
+    });
+    await router.attachKeychain(store);
+    return router;
+  };
+  const provider = "openai";
+  const first = await launch();
+  first.setTemporaryKey(provider, "synthetic-1");
+  locked = true;
+  await assert.rejects(first.changeKey({ provider, action: "remember" }));
+  assert.equal(first.connections().openai, "temporary");
+  locked = false;
+  const state = await first.changeKey({ provider, action: "remember" });
+  assert.equal(state.openai, "saved");
+  assert.doesNotMatch(JSON.stringify(state), /synthetic/);
+  const next = await launch();
+  assert.equal(next.connections().openai, "saved");
+  assert.equal(next.connections().gemini, "missing");
+  assert.equal(reads, 0);
+  assert.deepEqual(calls, []);
+  await assert.rejects(next.changeKey({ provider, key: null }));
+  for (const task of ["edit_content", "choose_illustration"]) {
+    await next.run(setup(provider, "test", task, false), task, mockChat);
+  }
+  await next.changeKey({ provider, action: "save", key: "synthetic-2" });
+  await next.run(setup(provider, "test", "edit_content", false), "edit_content", mockChat);
+  assert.deepEqual(calls, ["Bearer synthetic-1", "Bearer synthetic-1", "Bearer synthetic-2"]);
+  locked = true;
+  await assert.rejects(next.changeKey({ provider, action: "forget" }));
+  assert.equal(next.connections().openai, "saved");
+  await assert.rejects(
+    next.run(setup(provider, "test", "edit_content", false), "edit_content", mockChat),
+    { code: "unconfigured" },
+  );
+  assert.equal((await launch()).connections().keychain, "unavailable");
+  locked = false;
+  assert.equal((await next.changeKey({ provider, action: "forget" })).openai, "missing");
+  assert.equal((await launch()).connections().openai, "missing");
+});

@@ -157,13 +157,6 @@
 .ai-details :is(input, select) {
   font-size: 14px;
 }
-.ai-connect .key-button {
-  width: 100%;
-  background: #fff;
-}
-.ai-connect .key-button:hover:not(:disabled) {
-  background: #fefbff;
-}
 .ai-connect span {
   display: flex;
   align-items: center;
@@ -210,6 +203,29 @@
 }
 .prompt-actions .primary {
   width: auto;
+}
+.key-actions {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+dialog form label.key-remember {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 16px;
+  font-size: 14px;
+  cursor: pointer;
+}
+dialog form .key-remember input[type="checkbox"] {
+  appearance: auto;
+  width: 18px;
+  height: 18px;
+  min-height: 0;
+  padding: 0;
+  margin: 0;
+  flex: none;
+  accent-color: var(--plum);
 }
 .remove-key {
   color: var(--danger);
