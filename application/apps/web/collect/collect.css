@@ -1137,6 +1137,10 @@ details.guest-question {
   color: var(--paper);
   background: var(--board);
 }
+.host-footer .detail-toggle:not([aria-pressed="true"]):hover {
+  background: color-mix(in srgb, var(--board) 10%, var(--paper));
+  color: var(--board);
+}
 .host-footer .footer-end {
   margin-left: auto;
 }

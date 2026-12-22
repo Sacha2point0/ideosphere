@@ -34,6 +34,26 @@ function example(n = 8) {
   return { data, run, write, ids, state, change, group, undo };
 }
 
+test("Détail • un seul bouton pour une sélection simple, mixte, groupée ou complète", () => {
+  const { data, run, ids, group, state } = example(5);
+  group(ids[0], ids[1]);
+  const board = state();
+  const toggle = (...ids) => run({ type: "read", ids, detail: "toggle" });
+  const visible = () => data.pops.filter((p) => p.detail).map((p) => p.id);
+  toggle(ids[4]);
+  assert.deepEqual(visible(), [ids[4]]);
+  toggle(ids[0]);
+  toggle(...ids.slice(0, 3));
+  assert.deepEqual(visible(), [ids[0], ids[1], ids[2], ids[4]]);
+  toggle(...ids.slice(0, 3));
+  assert.deepEqual(visible(), [ids[4]]);
+  toggle(...ids);
+  assert.deepEqual(visible(), ids);
+  toggle(...ids);
+  assert.deepEqual(visible(), []);
+  assert.deepEqual(state(), board);
+});
+
 test("Un déplacement et un regroupement sont des actions distinctes, chacune réversible en un geste", () => {
   const { data, ids, state, change, group, undo, write, run } = example();
   const positions = ids.slice(0, 4).map((id, i) => ({ id, x: 0.12 * i, y: 0.25 }));

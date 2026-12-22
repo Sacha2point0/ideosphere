@@ -145,6 +145,9 @@ test(
     assert.equal(edited.source, message.text);
     assert.equal(edited.author, "Alex");
     assert(edited.detail);
+    const toggle = () => cmd({ type: "read", ids: [id], detail: "toggle" });
+    await Promise.all([toggle(), toggle()]);
+    assert.equal((await call(path)).pops.find((p) => p.id === id).detail, true);
     assert.deepEqual(edited.position, { x: 0.3, y: 0.6 });
     await cmd({ type: "remove", id, deleted: true });
     assert.equal((await call("workshops")).find((s) => s.id === host.id).count, 1);

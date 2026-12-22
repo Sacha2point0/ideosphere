@@ -165,7 +165,10 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
     }
     case "read": {
       const selected = new Set(cmd.ids);
-      for (const p of data.pops) if (!p.deleted && selected.has(p.id)) p.detail = cmd.detail;
+      const targets = data.pops.filter((p) => !p.deleted && selected.has(p.id));
+      // Resolve against the latest saved view, including when two clicks precede a refresh.
+      const show = cmd.detail === "toggle" ? targets.some((p) => !p.detail) : cmd.detail;
+      for (const p of targets) p.detail = show;
       return;
     }
     default: {

@@ -18,7 +18,6 @@ import {
   UsersRound,
   Volume2,
   VolumeX,
-  WholeWord,
   X,
   Undo2,
   LockKeyholeOpen,
@@ -27,11 +26,9 @@ import {
   Lasso,
   Group as GroupIcon,
   Link2,
-  Move,
   Eye,
   LayoutGrid,
   Layers,
-  SquareSplitHorizontal,
 } from "lucide-react";
 import { providers, type ModelSettings } from "../../../packages/contracts";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
@@ -335,7 +332,7 @@ export function Projection({ id }: { id: string }) {
   function close() {
     open();
   }
-  function level(value: boolean) {
+  function level(value: boolean | "toggle") {
     if (ids.length) void command({ type: "read", ids, detail: value });
   }
   function all() {
@@ -454,7 +451,9 @@ export function Projection({ id }: { id: string }) {
         ["m", "d"].includes(e.key.toLowerCase())
       ) {
         e.preventDefault();
-        level(e.key.toLowerCase() === "d");
+        if (e.repeat) return;
+        if (e.shiftKey && e.key.toLowerCase() === "d") open("move");
+        else level(e.key.toLowerCase() === "d");
       }
     }
     window.addEventListener("keydown", key);
@@ -729,21 +728,22 @@ export function Projection({ id }: { id: string }) {
                 Regrouper
               </button>
             )}
-            <button onClick={() => open("move")}>
-              <Move />
-              Déplacer
-            </button>
             {ids.length === 2 && !linked && (
               <button onClick={() => apply({ kind: "link", ids: [selection[0]!.id, selection[1]!.id] })}>
                 <Link2 />
                 Relier
               </button>
             )}
-            <button aria-pressed={!detail} onClick={() => level(false)}>
-              <WholeWord />
-              Mot-clé
-            </button>
-            <button aria-pressed={detail === ids.length} onClick={() => level(true)}>
+            <button
+              className="detail-toggle"
+              aria-pressed={detail === ids.length ? true : detail ? "mixed" : false}
+              title={
+                detail === ids.length
+                  ? "Replier les phrases sélectionnées"
+                  : "Afficher les phrases sélectionnées"
+              }
+              onClick={() => level("toggle")}
+            >
               <List />
               Détail
             </button>
@@ -751,12 +751,6 @@ export function Projection({ id }: { id: string }) {
               <button onClick={() => open("nearby")}>
                 <Orbit />
                 Idées proches
-              </button>
-            )}
-            {ids.length >= 2 && (
-              <button onClick={() => open("compare")}>
-                <SquareSplitHorizontal />
-                Comparer
               </button>
             )}
             {ids.length === 1 && first && (

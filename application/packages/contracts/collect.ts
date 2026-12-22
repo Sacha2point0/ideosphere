@@ -66,7 +66,11 @@ export const command = z.discriminatedUnion("type", [
     deleted: z.boolean(),
     archive: z.array(z.number().int().positive()).optional(),
   }),
-  z.strictObject({ type: z.literal("read"), ids: z.array(id).min(1).max(5000), detail: z.boolean() }),
+  z.strictObject({
+    type: z.literal("read"),
+    ids: z.array(id).min(1).max(5000),
+    detail: z.union([z.boolean(), z.literal("toggle")]),
+  }),
   z.strictObject({
     type: z.literal("position"),
     id,
