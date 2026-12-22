@@ -48,8 +48,8 @@ import { vectorProximity } from "../../packages/contracts/proximity";
 import { hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
 import { Rewrites } from "./rewrite";
-import { rewriteRequest, themeRequest } from "../../packages/contracts/themes";
-import { makeTheme, themeBasis } from "./themes";
+import { rewriteRequest, rewriteThemeRequest, themeRequest } from "../../packages/contracts/themes";
+import { availableSymbols, makeTheme, themeBasis } from "./themes";
 
 type Row = {
   id: string;
@@ -453,7 +453,10 @@ export class CollectController {
       code: workshop.code,
       workshopTitle: workshop.title,
       direct: await this.direct.status(id),
-      recordings: (await inbox(this.store, id)).map((r) => ({ ...r, paused: this.pool.isPaused(r.id) })),
+      recordings: (await inbox(this.store, id)).map((r) => ({
+        ...r,
+        paused: this.pool.isPaused(r.id),
+      })),
       created: row.data.created,
       participants: count?.n || 0,
       sharing: this.live.url(workshop.code),
@@ -636,11 +639,21 @@ export class CollectController {
       this.rewrites.basis((await this.find(id)).data, await this.store.getModels(), request),
     );
   }
+  @Post("workshops/:id/rewrite-theme")
+  async rewriteTheme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(rewriteThemeRequest, body);
+    return this.rewrites.proposeTheme(id, request, this.ai, async () =>
+      this.rewrites.basis((await this.find(id)).data, await this.store.getModels(), request),
+    );
+  }
   @Post("workshops/:id/themes")
   async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const request = check(themeRequest, body);
     const row = await this.find(id);
-    const models = request.method === "model" ? await this.store.getModels() : undefined;
+    const models =
+      request.method === "model" || request.method === "illustrate"
+        ? await this.store.getModels()
+        : undefined;
     // Inference runs outside the write queue. Recheck the relevant snapshot
     // under the lock without ever repeating a model call on a database retry.
     const result = await makeTheme(row.data, request, this.ai, models, async () => {
@@ -652,6 +665,13 @@ export class CollectController {
       if (models && (await this.store.getModels())?.revision !== models.revision)
         throw new ConflictException("Le modèle a changé pendant le calcul. Relancez la synthèse.");
       themeBasis(current.data, request);
+      if (
+        models &&
+        !availableSymbols(current.data, request.group, request.method === "illustrate").includes(
+          result.symbol,
+        )
+      )
+        throw new ConflictException("Un autre thème vient de prendre cette illustration. Réessayez.");
       if (request.method === "edit" && request.edits?.length)
         result.edits = this.rewrites.origins(id, current.data, request);
       const themes = (current.data.themes ??= {});

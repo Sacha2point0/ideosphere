@@ -50,7 +50,13 @@ test("Éditeur, contexte et restauration et archivage d’un thème", { timeout:
   const b = await write("Installer un abri.");
   const c = await write("Un autre sujet");
   await published(() => call(path), 3);
-  await command({ type: "edit", id: a, version: 1, text: "Installer des arceaux.", keyword: "Vélos" });
+  await command({
+    type: "edit",
+    id: a,
+    version: 1,
+    text: "Installer des arceaux.",
+    keyword: "Vélos",
+  });
   await command({ type: "structure", action: { kind: "group", ids: [a, b] }, version: 0 });
   const start = await call(path);
   const request = {
@@ -184,7 +190,7 @@ test("Éditeur, contexte et restauration et archivage d’un thème", { timeout:
       const v2 = await call(endpoint, edit);
       assert.equal(v2.edits[0].action, "expand");
       assert.equal(v2.edits[0].adjusted, true);
-      assert.equal(v2.edits[0].prompt, "edit_content/1");
+      assert.equal(v2.edits[0].prompt, "edit_content/2");
       assert.deepEqual(v2.edits[0].references, [b]);
       assert.equal(v2.edits[1].action, "dictation");
       const restore = { group: 1, version: 2, method: "restore", from: 1 };
@@ -229,4 +235,76 @@ test("Éditeur, contexte et restauration et archivage d’un thème", { timeout:
       await command(configure, 409);
     },
   );
+  await t.test(
+    "Une consigne globale reste un aperçu jusqu’à la validation et conserve les sources",
+    async () => {
+      during = async () => {};
+      const current = await call(path);
+      const before = current.themes[1].at(-1);
+      const body = {
+        group: 1,
+        version: before.version,
+        action: "instruct",
+        instruction: "Présente les idées sous forme d’actions.",
+        contextRevision: current.contextRevision,
+        modelRevision: (await store.getModels()).revision,
+        confirmRemote: false,
+      };
+      const global = endpointDraft + "-theme";
+      assert(!guestPath("POST", "/api/" + global, start.code));
+      const n = calls.length;
+      await call(global, body, 400);
+      assert.equal(calls.length, n);
+      body.confirmRemote = true;
+      await call(global, { ...body, instruction: "" }, 400);
+      await call(global, { ...body, version: 1 }, 409);
+      answer = { title: "Vélo", bullets: ["Abri"], prose: "Stationnement." };
+      const shorter = await call(global, { ...body, action: "shorten", instruction: undefined });
+      assert.deepEqual(shorter.content.bullets[0].ids, before.bullets[0].ids);
+      answer = {
+        title: "Équiper le parking",
+        bullets: [{ text: "Poser un abri", ids: [3] }],
+        prose: "Le groupe propose un abri.",
+      };
+      await call(global, body, 502);
+      answer.bullets[0].ids = [2];
+      const preview = await call(global, body);
+      assert.equal(calls.at(-1).data.consigne, body.instruction);
+      assert.equal(calls.at(-1).data.theme.title, before.title);
+      assert.equal(calls.at(-1).data.contributions.length, 2);
+      assert.deepEqual(preview.content.bullets[0].ids, [b]);
+      assert.equal(preview.content.symbol, before.symbol);
+      assert.equal((await call(path)).revision, current.revision);
+      const applied = await call(endpoint, {
+        group: 1,
+        version: before.version,
+        method: "edit",
+        ...preview,
+      });
+      assert.equal(applied.version, before.version + 1);
+      assert.equal(applied.title, answer.title);
+      assert.equal(applied.edits.length, 3);
+      assert(applied.edits.every((e) => e.prompt === "edit_theme/1" && !e.adjusted));
+      assert.deepEqual(applied.sources, before.sources);
+      await call(global, body, 409);
+    },
+  );
+  await t.test("Une retouche cosmétique ou une synthèse plus longue ne sont pas proposées", async () => {
+    const current = await call(path);
+    const body = {
+      ...req,
+      version: 4,
+      modelRevision: (await store.getModels()).revision,
+      contextRevision: current.contextRevision,
+      confirmRemote: true,
+      text: "Installer un abri.",
+    };
+    answer = { text: "Installer un abri pratique.", ids: [1] };
+    await draft(body, 422);
+    await draft({ ...body, action: "instruct", instruction: "Plus détaillé." }, 422);
+    await draft({ ...body, action: "shorten" }, 422);
+    answer.text = body.text;
+    await draft({ ...body, action: "rewrite" }, 422);
+    assert.equal((await call(path)).revision, current.revision);
+  });
 });

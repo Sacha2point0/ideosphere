@@ -12,7 +12,15 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 Dans **Modifier le thème**, cliquez sur le micro du titre ou d’une idée clé. Autorisez l’accès au microphone si macOS le demande. Parlez dès que le niveau sonore s’affiche. Cliquez sur **Terminer** ou attendez l’arrêt automatique après une minute. Whisper transcrit la prise sur le Mac, même si les collectes utilisent une API distante.
 
-Relisez et corrigez le texte proposé avant de choisir **Insérer au curseur**, **Remplacer la sélection** ou **Remplacer le texte**. Cliquez sur **Enregistrer** pour créer la nouvelle version. Si le niveau ne bouge pas, vérifiez l’entrée choisie dans **Réglages Système → Son** et l’autorisation d’Idéosphère dans **Confidentialité et sécurité → Microphone**.
+Dans **Modifier le thème**, le micro est la seule commande à côté de chaque champ. Après **Terminer**, corrigez si besoin le **Texte dicté**. **Annuler** laisse le champ intact. **Valider** remplace son contenu. **IA** utilise la dictée comme consigne pour le champ et ses sources. **Appliquer** reprend la proposition et **Écarter** revient au texte dicté. Cliquez sur **Enregistrer** pour conserver les modifications du thème.
+
+Si le niveau ne bouge pas, vérifiez l’entrée choisie dans **Réglages Système → Son** et l’autorisation d’Idéosphère dans **Confidentialité et sécurité → Microphone**.
+
+## Modifier une carte entière
+
+Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la version rédigée ensemble. Choisissez **Plus synthétique**, **Plus détaillé**, **Reformuler** ou saisissez une consigne. Le micro de la consigne permet de la dicter et de la relire avant l’envoi. Comparez **Version actuelle** et **Proposition**, puis choisissez **Écarter** ou **Appliquer et enregistrer**. L’historique conserve la version précédente. L’assistant utilise le modèle réglé pour **Reformuler un texte**. Un envoi externe nécessite une confirmation.
+
+L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles dans la collecte. Une fois le catalogue épuisé, elle choisit parmi les moins utilisés. **Varier les icônes** présélectionne les cartes qui partagent un dessin. Vous pouvez ajuster cette sélection. Chaque carte retenue reçoit une autre illustration dans une nouvelle version, avec le même texte et les mêmes sources. Seuls le titre et la synthèse rédigée sont transmis au modèle d’illustration.
 
 ## Préparer et enchaîner les collectes
 
@@ -79,7 +87,7 @@ Dans **Intelligence artificielle**, les lignes **Synthétiser un groupe** et **C
 
 Aucun redémarrage n’est nécessaire. Fermer puis rouvrir **Synthétiser** si la fenêtre était déjà ouverte. Le changement s’applique aux nouvelles synthèses et aux actualisations. Les cartes existantes restent intactes.
 
-La première tâche utilise les phrases du groupe avec le titre, la question et le contexte éventuel de l’atelier. La deuxième choisit l’un des onze dessins à partir du titre et du texte de la synthèse. Si les deux utilisent Sol, la confirmation déclenche deux appels payants par groupe. Aucun basculement automatique en cas d’erreur.
+La première tâche utilise les phrases du groupe avec le titre, la question et le contexte éventuel de l’atelier. La deuxième choisit l’un des dix-neuf dessins à partir du titre et du texte de la synthèse. Si les deux utilisent Sol, la confirmation déclenche deux appels payants par groupe. Aucun basculement automatique en cas d’erreur.
 
 ## QR code direct sans Internet
 

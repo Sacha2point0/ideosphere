@@ -7,7 +7,7 @@ import {
   type PointerEvent,
   type CSSProperties,
 } from "react";
-import { ArrowUpRight, ArrowLeft, ArrowRight, FlipHorizontal, LayoutGrid } from "lucide-react";
+import { Sparkles, ArrowUpRight, ArrowLeft, ArrowRight, FlipHorizontal, LayoutGrid } from "lucide-react";
 import { type Topic } from "./theme-dialogs";
 import { tileColor } from "./bento";
 import { emblems } from "./emblems";
@@ -21,6 +21,7 @@ type Props = {
   faces: Set<number>;
   swap: (from: number, to: number) => void;
   sources: (t: Topic, i?: number) => void;
+  assist: (t: Topic) => void;
   tools: (t: Topic) => ReactNode;
   blocked: boolean;
 };
@@ -30,6 +31,7 @@ function Paper({
   reader,
   interactive,
   open,
+  assist,
   flip,
   sources,
 }: {
@@ -38,6 +40,7 @@ function Paper({
   reader: boolean;
   interactive: boolean;
   open: () => void;
+  assist: Props["assist"];
   flip: () => void;
   sources: Props["sources"];
 }) {
@@ -99,6 +102,17 @@ function Paper({
       )}
       {interactive && (
         <button
+          className="paper-turn paper-assistant"
+          title="Assistant du thème"
+          aria-label={"Assistant du thème · " + t.title}
+          onClick={() => assist(t)}
+        >
+          <Sparkles />
+          <span>Assistant</span>
+        </button>
+      )}
+      {interactive && (
+        <button
           className="paper-turn"
           aria-label={(back ? "Retour au recto" : "Retourner la carte") + " · " + t.title}
           aria-pressed={back}
@@ -111,7 +125,18 @@ function Paper({
   );
 }
 
-export function Deck({ topics, active, focus, faces, flip, swap, sources, tools, blocked }: Props) {
+export function Deck({
+  topics,
+  active,
+  focus,
+  faces,
+  flip,
+  swap,
+  sources,
+  tools,
+  assist,
+  blocked,
+}: Props) {
   const n = topics.length,
     index = topics.findIndex((t) => t.group === active),
     current = topics[index];
@@ -232,6 +257,7 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
     <Paper
       t={t}
       reader={reader}
+      assist={assist}
       interactive={interactive}
       open={() => {
         if (!skip.current) open(t.group);

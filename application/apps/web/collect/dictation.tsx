@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useImperativeHandle, type Ref } from "react";
-import { Mic, Square, X } from "lucide-react";
+import { Check, Mic, Sparkles, Square, X } from "lucide-react";
 
 import { macMicrophone, recordOnMac } from "./mac-dictation";
 
@@ -30,7 +30,6 @@ const speech = scope.SpeechRecognition ?? scope.webkitSpeechRecognition;
 export function Dictation({
   ref,
   instruction = false,
-  hasSelection = false,
   dismiss,
   disabled,
   lock,
@@ -39,7 +38,6 @@ export function Dictation({
 }: {
   ref?: Ref<DictationControl>;
   instruction?: boolean;
-  hasSelection?: boolean;
   dismiss?: () => void;
   disabled: boolean;
   lock: (busy: boolean) => void;
@@ -198,24 +196,31 @@ export function Dictation({
         />
         <div className="writing-choices">
           <button className="subtle" onClick={cancel}>
-            Écarter
-          </button>
-          <button
-            className="subtle"
-            disabled={!text.trim()}
-            onClick={() => receive(text.trim(), "insert")}
-          >
-            {hasSelection ? "Remplacer la sélection" : "Insérer au curseur"}
+            Annuler
           </button>
           <button
             className="primary"
+            title="Remplacer le texte du champ"
             disabled={!text.trim()}
             onClick={() => receive(text.trim(), "replace")}
           >
-            Remplacer le texte
+            <Check />
+            Valider
+          </button>
+          <button
+            className="dictation-ai"
+            title="Utiliser la dictée comme consigne pour ce champ"
+            disabled={!text.trim()}
+            onClick={() => receive(text.trim(), "instruction")}
+          >
+            <Sparkles />
+            IA
           </button>
         </div>
-        <small>Le thème sera modifié quand vous cliquerez sur « Enregistrer ».</small>
+        <small>
+          Valider remplace le texte du champ. IA utilise la dictée comme consigne et propose une
+          modification.
+        </small>
       </div>
     );
   return (

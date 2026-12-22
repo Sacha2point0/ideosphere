@@ -108,7 +108,10 @@ class SettingsController {
           audio: new Blob([wav], { type: "audio/wav" }),
         });
         if (typeof text !== "string" || !text.trim()) throw Error();
-        return { text: text.trim() };
+        // Whisper sometimes inserts this caption credit on a separate line during silence.
+        const clean = text.replace(/^\s*Sous[- ]titrage\s+ST[’']?\s*501[. ]*\r?$/gim, "").trim();
+        if (!clean) throw Error();
+        return { text: clean };
       } catch {
         throw new ServiceUnavailableException(
           "Whisper n’a pas pu transcrire cette prise. Vérifiez le micro et réessayez.",

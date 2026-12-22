@@ -45,27 +45,50 @@ const when = (time: number) =>
 const origin = (t: ThemeVersion) =>
   t.method === "draft"
     ? "Brouillon sans IA"
-    : t.method === "model"
-      ? t.model
-      : t.method === "restore"
-        ? "Version " + t.restoredFrom + " rétablie"
-        : t.edits?.some((e) => e.model)
-          ? "Correction assistée par IA"
-          : t.edits?.length
-            ? "Correction avec dictée"
-            : "Correction manuelle";
+    : t.method === "illustrate"
+      ? "Nouvelle illustration"
+      : t.method === "model"
+        ? t.model
+        : t.method === "restore"
+          ? "Version " + t.restoredFrom + " rétablie"
+          : t.edits?.some((e) => e.model)
+            ? "Correction assistée par IA"
+            : t.edits?.length
+              ? "Correction avec dictée"
+              : "Correction manuelle";
 export function Generate({
   session,
   only,
+  icons = false,
   close,
   created,
   reload,
-}: Common & { only?: number; created: (ids: number[]) => void; reload: () => void }) {
+}: Common & {
+  icons?: boolean;
+  only?: number;
+  created: (ids: number[]) => void;
+  reload: () => void;
+}) {
   const [base] = useState(session);
   const byId = new Map(base.pops.map((p) => [p.id, p]));
-  const groups = base.board.groups.filter((g) => !only || g.number === only);
+  const groups = base.board.groups.filter((g) =>
+    icons ? !!base.themes?.[g.number]?.length : !only || g.number === only,
+  );
   const [selected, select] = useState(
-    () => new Set(groups.filter((g) => only || !base.themes?.[g.number]?.length).map((g) => g.number)),
+    () =>
+      new Set(
+        groups
+          .filter((g) =>
+            icons
+              ? groups.some(
+                  (o) =>
+                    o !== g &&
+                    base.themes?.[o.number]?.at(-1)?.symbol === base.themes?.[g.number]?.at(-1)?.symbol,
+                )
+              : only || !base.themes?.[g.number]?.length,
+          )
+          .map((g) => g.number),
+      ),
   );
   const [models, setModels] = useState<ModelSettings>();
   const [error, setError] = useState("");
@@ -91,7 +114,7 @@ export function Generate({
   const provider = route && providers[route.provider];
   const art = models?.ai.routes.choose_illustration;
   const artist = art && providers[art.provider];
-  const local = provider?.local && artist?.local;
+  const local = (icons || provider?.local) && artist?.local;
   const chosen = groups.filter((g) => selected.has(g.number));
   const remaining = groups.filter((g) => !completed.current.includes(g.number));
   const allChosen = remaining.length === selected.size;
@@ -103,7 +126,7 @@ export function Generate({
     else close();
   };
   async function run() {
-    if (busy || !chosen.length || !models || !route || !art) return;
+    if (busy || !chosen.length || !models || (!icons && !route) || !art) return;
     stop.current = false;
     finish(false);
     setError("");
@@ -119,12 +142,23 @@ export function Generate({
           question: base.question,
           contextRevision: base.contextRevision,
         };
-        await save(base, {
-          ...common,
-          method: "model",
-          modelRevision: models.revision,
-          confirmRemote: !local,
-        });
+        await save(
+          base,
+          icons
+            ? {
+                group: g.number,
+                version: common.version,
+                method: "illustrate",
+                modelRevision: models.revision,
+                confirmRemote: !local,
+              }
+            : {
+                ...common,
+                method: "model",
+                modelRevision: models.revision,
+                confirmRemote: !local,
+              },
+        );
         completed.current.push(g.number);
         select((prev) => {
           const next = new Set(prev);
@@ -145,12 +179,19 @@ export function Generate({
   return (
     <Dialog
       wide
-      title={only && base.themes?.[only] ? "Actualiser la synthèse" : "Synthétiser"}
+      title={
+        icons
+          ? "Varier les icônes"
+          : only && base.themes?.[only]
+            ? "Actualiser la synthèse"
+            : "Synthétiser"
+      }
       close={leave}
     >
       <p>
-        Choisissez les groupes à traiter. Chaque synthèse crée une nouvelle version. Les précédentes
-        restent consultables.
+        {icons
+          ? "Les cartes qui partagent une icône sont présélectionnées. Chaque nouvelle icône crée une version sans modifier le texte ni les sources."
+          : "Choisissez les groupes à traiter. Chaque synthèse crée une nouvelle version. Les précédentes restent consultables."}
       </p>
       {!only && (
         <button
@@ -178,6 +219,7 @@ export function Generate({
                   select(s);
                 }}
               />
+              {icons && latest && <span className="theme-mini">{emblems[latest.symbol]}</span>}
               <span>
                 <b>
                   {groupName(g.number)} · {g.ids.length} pops
@@ -196,7 +238,11 @@ export function Generate({
       </div>
       {busy ? (
         <>
-          <p role="status">{finished ? "Fin du groupe en cours…" : "Synthèse en cours · " + busy}</p>
+          <p role="status">
+            {finished
+              ? "Fin du groupe en cours…"
+              : (icons ? "Illustration en cours · " : "Synthèse en cours · ") + busy}
+          </p>
           <button className="subtle" disabled={finished} onClick={leave}>
             Arrêter après ce groupe
           </button>
@@ -204,7 +250,19 @@ export function Generate({
       ) : (
         <>
           {error && <p role="alert">{error}</p>}
-          {route && provider && art && artist ? (
+          {icons && art && artist ? (
+            <>
+              <p>
+                Pour chaque carte sélectionnée, <strong>{art.model}</strong> ({artist.label}) reçoit le
+                titre et la synthèse rédigée. {!local && "Chaque appel externe peut être facturé."}
+              </p>
+              <button className="primary" disabled={!selected.size} onClick={run}>
+                <Sparkles />
+                {local ? "Varier les icônes" : "Confirmer l’envoi et varier les icônes"} ·{" "}
+                {selected.size}
+              </button>
+            </>
+          ) : route && provider && art && artist ? (
             <>
               <p>
                 <strong>{route.model}</strong> ({provider.label}) synthétise les phrases de chaque groupe
@@ -584,7 +642,7 @@ export function Editor({
       close={() => {
         if (busy) return;
         if (edited && !discard) {
-          if (open?.panel === "voice") {
+          if (open) {
             show(undefined);
             lock(false);
           }

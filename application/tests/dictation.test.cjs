@@ -92,7 +92,11 @@ test("Dictée • ignorer les résultats tardifs après annulation", async (t) =
 });
 test("Dictée du thème • Whisper exclusivement, même si la collecte utilise une API", async (t) => {
   delete process.env.DATABASE_URL;
-  Object.assign(process.env, { PGLITE_DIR: "memory://", IDEOSPHERE_PRESET: "mac", NODE_ENV: "test" });
+  Object.assign(process.env, {
+    PGLITE_DIR: "memory://",
+    IDEOSPHERE_PRESET: "mac",
+    NODE_ENV: "test",
+  });
   const app = await makeApp();
   t.after(() => app.close());
   await app.listen(0, "127.0.0.1");
@@ -106,7 +110,7 @@ test("Dictée du thème • Whisper exclusivement, même si la collecte utilise 
     assert.equal(settings.routes.transcribe.provider, "whisper");
     assert.equal(task, "transcribe");
     assert.equal(input.audio.type, "audio/wav");
-    return "Titre dicté";
+    return "Sous-titrage ST’ 501\nTitre dicté";
   };
   const send = (data, Origin = host) =>
     fetch(host + "/api/dictation", {

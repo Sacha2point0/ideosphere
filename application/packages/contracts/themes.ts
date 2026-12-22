@@ -14,6 +14,14 @@ export const symbols = [
   "Budget",
   "Règles",
   "Bureautique",
+  "Animation",
+  "Planification",
+  "Objectifs",
+  "Coopération",
+  "Créativité",
+  "Supports visuels",
+  "Décision",
+  "Progression",
 ] as const;
 export const themeContent = z.strictObject({
   title: z.string().trim().min(1).max(120),
@@ -61,7 +69,7 @@ export type ThemeVersion = Content & {
   group: number;
   version: number;
   at: number;
-  method: "draft" | "model" | "edit" | "restore";
+  method: "draft" | "model" | "edit" | "restore" | "illustrate";
   restoredFrom?: number;
   edits?: EditOrigin[];
   contextRevision?: number;
@@ -114,6 +122,19 @@ export const rewriteRequest = z
   );
 export type RewriteRequest = z.infer<typeof rewriteRequest>;
 export type Proposal = { text: string; origin: string; references: string[] };
+export const rewriteThemeRequest = z
+  .strictObject({
+    ...base,
+    version: z.number().int().positive(),
+    action,
+    contextRevision,
+    modelRevision: z.number().int().positive(),
+    confirmRemote: z.boolean(),
+    instruction: z.string().trim().min(1).max(600).optional(),
+  })
+  .refine((r) => (r.action === "instruct") === (r.instruction !== undefined));
+export type RewriteThemeRequest = z.infer<typeof rewriteThemeRequest>;
+export type ThemeProposal = { content: Content; edits: AppliedEdit[] };
 export const themeRequest = z.discriminatedUnion("method", [
   z.strictObject({
     ...basis,
@@ -126,6 +147,12 @@ export const themeRequest = z.discriminatedUnion("method", [
     method: z.literal("edit"),
     content: themeContent,
     edits: z.array(edit).max(5002).optional(),
+  }),
+  z.strictObject({
+    ...base,
+    method: z.literal("illustrate"),
+    modelRevision: z.number().int().positive(),
+    confirmRemote: z.boolean(),
   }),
   z.strictObject({ ...base, method: z.literal("restore"), from: z.number().int().positive() }),
 ]);

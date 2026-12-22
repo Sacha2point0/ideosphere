@@ -66,7 +66,13 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
   const b = await write("Installer un abri.");
   const c = await write("Un autre sujet");
   await published(() => call(path), 3);
-  await command({ type: "edit", id: a, version: 1, text: "Installer des arceaux.", keyword: "Vélos" });
+  await command({
+    type: "edit",
+    id: a,
+    version: 1,
+    text: "Installer des arceaux.",
+    keyword: "Vélos",
+  });
   await command({ type: "structure", action: { kind: "group", ids: [a, b] }, version: 0 });
   const start = await call(path);
   const request = {
@@ -90,7 +96,12 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
     await during();
     return JSON.stringify(result);
   };
-  const model = { ...request, method: "model", modelRevision: initial.revision, confirmRemote: false };
+  const model = {
+    ...request,
+    method: "model",
+    modelRevision: initial.revision,
+    confirmRemote: false,
+  };
   let first, second, third;
   await t.test("Une création requiert deux appels IA et exclut le brouillon", async () => {
     assert.deepEqual(start.themes, {});
@@ -318,4 +329,64 @@ test("Mac : Sol et Qwen peuvent être choisis indépendamment pour les deux éta
     assert.deepEqual(row.bullets[0].ids, ["p"]);
     assert.deepEqual(calls.splice(0), [models.ai.routes[a].model, models.ai.routes[b].model]);
   }
+});
+
+test("Le choix des icônes écarte les doublons, préserve le texte et exige un accord pour l’API", async () => {
+  const { availableSymbols, makeTheme } = require("../dist/apps/api/themes");
+  const { symbols } = require("../dist/packages/contracts/themes");
+  const { localCollect } = require("../dist/packages/contracts");
+  const models = { revision: 1, ai: localCollect() };
+  models.ai.localOnly = false;
+  models.ai.routes.choose_illustration = { provider: "openai", model: "gpt-6.2-sol" };
+  const previous = {
+    title: "Une idée",
+    prose: "Une synthèse",
+    bullets: [{ text: "Exemple", ids: ["p"] }],
+    symbol: 6,
+    group: 1,
+    version: 1,
+    sources: [{ id: "p", text: "Exemple" }],
+    sourceVersions: { p: 1 },
+    contextRevision: 1,
+  };
+  const data = {
+    board: { groups: [1, 2, 3, 4].map((number) => ({ number, ids: ["p"] })) },
+    pops: [{ id: "p", text: "Exemple", version: 1 }],
+    themes: Object.fromEntries([1, 2, 3, 4].map((group) => [group, [{ ...previous, group }]])),
+  };
+  const req = {
+    method: "illustrate",
+    group: 1,
+    version: 1,
+    modelRevision: 1,
+    confirmRemote: false,
+  };
+  let calls = 0;
+  const ai = {
+    run: async (_, task, input) => {
+      assert.equal(task, "choose_illustration");
+      assert.deepEqual(JSON.parse(input.text), { title: previous.title, prose: previous.prose });
+      calls++;
+      return JSON.stringify({ numero: 1 });
+    },
+  };
+  const run = (body) => makeTheme(data, body, ai, models, async () => {});
+  await assert.rejects(run(req), /Confirmez/);
+  assert.equal(calls, 0);
+  req.confirmRemote = true;
+  for (const g of data.board.groups) {
+    const row = await run({ ...req, group: g.number });
+    assert.notEqual(row.symbol, 6);
+    for (const key of ["title", "prose", "sources", "bullets", "sourceVersions", "contextRevision"])
+      assert.deepEqual(row[key], previous[key]);
+    data.themes[g.number].push(row);
+  }
+  assert.equal(calls, 4);
+  assert.equal(new Set(Object.values(data.themes).map((a) => a.at(-1).symbol)).size, 4);
+  await assert.rejects(run(req), /changé/);
+  data.board.groups = symbols.map((_, i) => ({ number: i + 1 }));
+  data.themes = Object.fromEntries(symbols.map((_, i) => [i + 1, [{ symbol: i }]]));
+  assert.deepEqual(availableSymbols(data, 1), [0]);
+  assert.equal(availableSymbols(data, 1, true).length, symbols.length - 1);
+  assert.equal(availableSymbols(data, 100).length, symbols.length);
 });

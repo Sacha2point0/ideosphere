@@ -1,6 +1,7 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   Archive,
+  Images,
   ArrowLeft,
   BookOpen,
   ChevronDown,
@@ -23,12 +24,13 @@ import { Brand, Connection, Dialog } from "./shared";
 import { groupPaints, tileColor } from "./bento";
 import { emblems } from "./emblems";
 import { Generate, Editor, Past, Sources, type Topic } from "./theme-dialogs";
+import { ThemeAssistant } from "./theme-assistant";
 import { Deck } from "./theme-deck";
 import "./themes.css";
 
 type Modal =
-  | { kind: "generate" | "history"; number?: number }
-  | { kind: "edit" | "read"; topic: Topic }
+  | { kind: "generate" | "history" | "icons"; number?: number }
+  | { kind: "edit" | "read" | "assistant"; topic: Topic }
   | { kind: "sources"; version: ThemeVersion; bullet?: number; history?: { number?: number } };
 type Props = {
   session: HostSession;
@@ -204,6 +206,17 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
         </button>
         <Brand title={session.title} />
         <div className="host-tools">
+          {topics.length > 0 && (
+            <button
+              className="live-btn vary-icons"
+              title="Varier les icônes"
+              aria-label="Varier les icônes"
+              onClick={() => open({ kind: "icons" })}
+            >
+              <Images />
+              <span>Varier les icônes</span>
+            </button>
+          )}
           {archives.length > 0 && (
             <button
               className="host-icon"
@@ -303,6 +316,7 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
       ) : view === "Cartes" ? (
         <Deck
           topics={ordered}
+          assist={(topic) => open({ kind: "assistant", topic })}
           active={active}
           focus={focus}
           swap={swap}
@@ -372,15 +386,20 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
           )}
         </div>
       )}
-      {modal?.kind === "generate" && (
+      {modal?.kind === "assistant" && (
+        <ThemeAssistant session={session} topic={modal.topic} close={close} reload={reload} />
+      )}
+      {(modal?.kind === "generate" || modal?.kind === "icons") && (
         <Generate
           session={session}
           only={modal.number}
+          icons={modal.kind === "icons"}
           reload={reload}
           close={close}
           created={(ids) => {
             close();
             reload();
+            if (modal.kind === "icons") return;
             setView("Cartes");
             focus(ids.length === 1 ? ids[0] : undefined);
             turn(new Set());

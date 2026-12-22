@@ -18,7 +18,7 @@ export async function structured<T>(
   if (
     route.provider === "openai" &&
     route.model === "gpt-6.2-sol" &&
-    (task === "summarize_group" || task === "choose_illustration")
+    (task === "summarize_group" || task === "choose_illustration" || task === "edit_content")
   ) {
     const { $schema, ...shape } = z.toJSONSchema(schema);
     outputSchema = shape;

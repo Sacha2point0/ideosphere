@@ -1,4 +1,4 @@
-// The eleven original Collect engravings, kept as SVG for large projections.
+// Preserve the original eleven indices in saved workshops. New drawings follow in catalog order.
 export const emblems = [
   <svg
     className="theme-emblem"
@@ -371,4 +371,102 @@ export const emblems = [
       d="M0 -21 Q2 -3 19 0 Q2 3 0 21 Q-2 3 -19 0 Q-2 -3 0 -21Z"
     />
   </svg>,
+  ...[
+    <g transform="rotate(-13 120 102)">
+      <rect x="41" y="23" width="158" height="158" rx="35" className="ink" />
+      {[
+        [78, 60],
+        [162, 60],
+        [78, 144],
+        [162, 144],
+      ].map(([x, y]) => (
+        <circle key={x + "-" + y} cx={x} cy={y} r="14" className="cut" />
+      ))}
+      <path className="paper" d="M120 71Q124 98 151 102Q124 106 120 133Q116 106 89 102Q116 98 120 71" />
+    </g>,
+    <g>
+      <rect className="ink" x="30" y="31" width="180" height="155" rx="22" />
+      <path className="cut" d="M44 76H196V158Q196 172 182 172H58Q44 172 44 158Z" />
+      <path className="stroke" d="M74 16V52M166 16V52" strokeWidth="17" />
+      <path
+        className="cut-line"
+        d="M61 43V51a13 13 0 0 0 26 0V43M153 43V51a13 13 0 0 0 26 0V43"
+        strokeWidth="5"
+      />
+      <path className="stroke" d="M84 120l26 24 48-47" strokeWidth="16" />
+    </g>,
+    <g>
+      <circle className="ink" cx="106" cy="111" r="85" />
+      <circle className="cut" cx="106" cy="111" r="65" />
+      <circle className="ink" cx="106" cy="111" r="48" />
+      <circle className="paper" cx="106" cy="111" r="27" />
+      <path className="ink" d="M106 111L177 39l1-15 33-17-2 22 22 3-32 31-19-2Z" />
+      <path className="stroke" d="M106 111L185 42" strokeWidth="11" />
+    </g>,
+    <g>
+      <circle className="ink" cx="51" cy="82" r="26" />
+      <circle className="ink" cx="189" cy="82" r="26" />
+      <path className="ink" d="M5 156a46 46 0 0 1 92 0v12H5ZM143 156a46 46 0 0 1 92 0v12H143Z" />
+      <path
+        className="ink"
+        stroke="var(--tile-fill)"
+        strokeWidth="9"
+        d="M55 186v-19a65 65 0 0 1 130 0v19Z"
+      />
+      <circle cx="120" cy="56" r="37" className="ink" stroke="var(--tile-fill)" strokeWidth="7" />
+      <path
+        className="paper"
+        d="M120 119Q123 140 144 143Q123 146 120 167Q117 146 96 143Q117 140 120 119"
+      />
+    </g>,
+    <g>
+      <path className="ink" d="M91 145C89 121 58 112 58 78a62 62 0 1 1 124 0c0 34-31 43-33 67Z" />
+      <path
+        className="stroke"
+        d="M95 161h50m-40 19h30M32 25l12 15M14 79h18m176 0h18m-30-39 12-15"
+        strokeWidth="11"
+      />
+      <path className="paper" d="M120 32Q125 70 159 76Q125 82 120 120Q115 82 81 76Q115 70 120 32Z" />
+    </g>,
+    <g>
+      <path className="stroke" d="M120 135v37m-41 17 41-17 41 17M21 27h198" strokeWidth="12" />
+      <rect x="27" y="23" width="186" height="122" rx="10" className="ink" />
+      <path className="cut" d="M43 128V40H197V128Z" />
+      <circle cx="157" cy="65" r="16" className="paper" />
+      <path className="ink" d="M51 120 94 61 131 103 151 88 189 120Z" />
+    </g>,
+    <g>
+      <path className="ink" d="M38 102H202L220 130V186H20V130Z" />
+      <path className="cut-line" d="M66 118H174" strokeWidth="9" />
+      <g transform="rotate(-16 120 62)">
+        <rect
+          x="71"
+          y="14"
+          width="98"
+          height="93"
+          rx="8"
+          className="ink"
+          stroke="var(--tile-fill)"
+          strokeWidth="6"
+        />
+        <path className="paper" d="m88 60 12-12 15 15 28-30 12 12-40 42Z" />
+      </g>
+    </g>,
+    <g>
+      <path className="ink" d="M29 181V135H70V181ZM98 181V99H139V181ZM167 181V64H208V181Z" />
+      <path className="stroke" d="M25 101 78 54 113 68 184 18m-39 0h39v35" strokeWidth="14" />
+    </g>,
+  ].map((shape, i) => (
+    <svg
+      key={i + 11}
+      className="theme-emblem"
+      viewBox="0 0 240 204"
+      aria-hidden="true"
+      focusable="false"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {shape}
+    </svg>
+  )),
 ];

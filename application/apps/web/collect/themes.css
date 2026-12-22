@@ -1086,3 +1086,110 @@
     transition: none;
   }
 }
+.paper-turn.paper-assistant {
+  left: 4.7cqw;
+  right: auto;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+}
+@container (max-width: 290px) {
+  .paper-assistant span {
+    display: none;
+  }
+  .paper-turn.paper-assistant {
+    min-width: 32px;
+  }
+}
+@media (max-width: 800px) {
+  .themes-view .vary-icons span {
+    display: none;
+  }
+}
+.summaries-choices .theme-mini {
+  width: 44px;
+  padding: 4px;
+}
+.theme-assistant {
+  padding-top: 12px;
+  overflow-wrap: anywhere;
+}
+.theme-assistant .writing-actions {
+  margin: 14px 0;
+  gap: 6px;
+}
+.theme-assistant .writing-actions button {
+  background: var(--faint);
+  padding: 6px 10px;
+}
+.theme-assistant .writing-actions button:disabled {
+  opacity: 0.5;
+}
+.theme-assistant small {
+  display: block;
+  color: var(--muted);
+  margin-top: 8px;
+}
+.theme-assistant [role="alert"] {
+  color: var(--danger);
+  line-height: 1.45;
+}
+.theme-assistant .theme-prompt-tools,
+.theme-compare {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.theme-prompt-tools .primary {
+  width: auto;
+}
+.theme-compare {
+  background: var(--faint);
+  padding: 4px;
+  border-radius: 10px;
+  gap: 4px;
+}
+.theme-compare button {
+  flex: 1;
+  min-height: 38px;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.theme-compare button[aria-pressed="true"] {
+  color: white;
+  background: var(--purple);
+}
+.theme-proposal {
+  max-height: 45dvh;
+  overflow: auto;
+  overscroll-behavior: contain;
+  margin: 12px 0 18px;
+  line-height: 1.5;
+}
+.theme-proposal h3 {
+  margin: 0 0 10px;
+  font-size: 21px;
+}
+.theme-proposal ul {
+  padding-left: 22px;
+}
+.theme-proposal li {
+  margin-bottom: 10px;
+}
+.theme-proposal summary {
+  color: var(--purple);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 650;
+}
+.theme-proposal blockquote {
+  margin: 6px 0;
+  padding-left: 12px;
+  border-left: 3px solid var(--tile-fill);
+  font-size: 14px;
+}
+.theme-proposal p {
+  white-space: pre-wrap;
+}

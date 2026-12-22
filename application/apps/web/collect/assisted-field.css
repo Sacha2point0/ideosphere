@@ -111,52 +111,21 @@
   background: #eddef4;
 }
 .writing-actions button svg,
-.writing-prompt svg,
 .writing-wait svg {
   width: 16px;
   height: 16px;
 }
-.writing-prompt {
-  display: flex;
-  gap: 5px;
-  align-items: center;
-  background: var(--surface);
-  border: 1px solid #dfd6e5;
-  border-radius: 9px;
-  padding: 3px 5px 3px 0;
-  flex-wrap: wrap;
-}
-.writing-prompt:focus-within {
-  box-shadow: 0 0 0 2px #a254c3;
-}
-.writing-prompt input {
-  flex: 1 1 152px;
-  min-height: 36px;
-  border: none;
-}
-.writing-prompt input:focus-visible {
-  outline: none;
-}
-.writing-prompt .dictation:has(span) {
-  padding: 6px 12px;
-  order: 3;
-  flex: 1 0 100%;
-}
-.writing-prompt button,
-.writing-prompt .prompt-submit {
-  min-height: 34px;
-  min-width: 34px;
-  border-radius: 7px;
-}
-.writing-prompt .prompt-submit {
-  background: var(--plum);
-  color: white;
-}
-.writing-prompt .prompt-submit:disabled {
+.writing-choices .dictation-ai {
+  color: var(--purple);
   background: var(--faint);
-  color: var(--muted);
+  border: 1px solid currentColor;
+  border-radius: 10px;
+  min-height: 42px;
+  gap: 6px;
+  padding: 0 16px;
+  font-weight: 700;
 }
-.collect-dialog .writing-prompt .prompt-submit:not(:disabled):hover {
+.writing-choices .dictation-ai:hover:not(:disabled) {
   background: var(--purple);
   color: white;
 }
@@ -284,11 +253,6 @@
   }
   .edit-footer .writing-choices .primary {
     padding: 0 11px;
-  }
-  .writing-prompt input {
-    flex-basis: 100px;
-    padding-inline: 8px;
-    font-size: 16px;
   }
   .theme-past button.restore-version {
     margin-left: 0;
