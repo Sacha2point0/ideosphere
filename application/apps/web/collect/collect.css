@@ -202,14 +202,6 @@
 .example-top .collect-brand span {
   font-size: max(12px, 1.8cqw);
 }
-.example-question {
-  padding: 1.3cqw 5cqw 0;
-  text-align: center;
-  font-size: clamp(13px, 2cqw, 19px);
-  text-overflow: ellipsis;
-  overflow: hidden;
-  white-space: nowrap;
-}
 .example-words {
   font:
     var(--weight) 4.65cqw/1.26 var(--display),

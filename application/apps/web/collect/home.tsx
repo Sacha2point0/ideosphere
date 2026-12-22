@@ -185,7 +185,6 @@ export function Workshops({
                 {fields.minutes > 0 ? String(fields.minutes).padStart(2, "0") + ":00" : "Constellation"}
               </span>
             </div>
-            {fields.question.trim() && <p className="example-question">{fields.question}</p>}
             <div className="example-words" data-condensed={charter.theme.heading === "anton"}>
               <div>
                 Écoute <em>Entraide</em> Tempo

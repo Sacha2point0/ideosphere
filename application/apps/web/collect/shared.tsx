@@ -210,9 +210,11 @@ export function Dialog({
 export function SetupFields({
   fields,
   onChange,
+  showQuestion = false,
 }: {
   fields: Fields;
   onChange: (value: Fields) => void;
+  showQuestion?: boolean;
 }) {
   const set = (v: Partial<Fields>) => onChange({ ...fields, ...v });
   return (
@@ -226,16 +228,20 @@ export function SetupFields({
         value={fields.title}
         onChange={(e) => set({ title: e.target.value })}
       />
-      <label htmlFor="question">
-        Question aux participants <span>Facultatif</span>
-      </label>
-      <textarea
-        id="question"
-        maxLength={500}
-        placeholder="Qu’aimerions-nous changer dans nos réunions ?"
-        value={fields.question}
-        onChange={(e) => set({ question: e.target.value })}
-      />
+      {showQuestion && (
+        <>
+          <label htmlFor="question">
+            Question aux participants <span>Facultatif</span>
+          </label>
+          <textarea
+            id="question"
+            maxLength={500}
+            placeholder="Qu’aimerions-nous changer dans nos réunions ?"
+            value={fields.question}
+            onChange={(e) => set({ question: e.target.value })}
+          />
+        </>
+      )}
       <details className="workshop-context">
         <summary>
           Contexte pour l’IA <span>{fields.context?.trim() ? "Renseigné" : "Facultatif"}</span>
