@@ -103,6 +103,14 @@ export class Store {
     await store.query(`CREATE TABLE IF NOT EXISTS collect_participants (
       id uuid PRIMARY KEY, session_id uuid NOT NULL REFERENCES collect_sessions(id), alias text NOT NULL, token text NOT NULL UNIQUE)`);
     await store.query("CREATE INDEX IF NOT EXISTS collect_members ON collect_participants(session_id)");
+    await store.query(`CREATE TABLE IF NOT EXISTS mobile_recordings(
+      id text PRIMARY KEY, session uuid NOT NULL REFERENCES collect_sessions(id) ON DELETE CASCADE,
+      participant uuid NOT NULL REFERENCES collect_participants(id) ON DELETE CASCADE,
+      format text NOT NULL, size integer NOT NULL, seconds integer NOT NULL, written integer NOT NULL DEFAULT 0,
+      state text NOT NULL DEFAULT 'uploading', received timestamptz NOT NULL DEFAULT now())`);
+    await store.query(`CREATE TABLE IF NOT EXISTS mobile_parts(
+      recording text NOT NULL REFERENCES mobile_recordings(id) ON DELETE CASCADE,
+      start_byte integer NOT NULL, bytes bytea NOT NULL, PRIMARY KEY(recording,start_byte))`);
     return store;
   }
   async query<T extends Record<string, any> = Row>(

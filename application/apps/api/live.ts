@@ -34,7 +34,7 @@ export function privateAddresses() {
     .map((a) => a.address);
 }
 
-// Only the selected participant URL, its assets and the three participant routes
+// Only the selected participant URL, its assets and the participant routes
 // reach the LAN listener. Never forward a facilitator or settings endpoint.
 export function guestPath(method: string, url: string, code: string) {
   const path = url.split("?")[0];
@@ -46,7 +46,10 @@ export function guestPath(method: string, url: string, code: string) {
       path === "/atom.svg" ||
       /^\/assets\/[a-zA-Z0-9._-]+\.(?:js|css|woff2?)$/.test(path || "")
     );
-  return method === "POST" && (path === base + "/identity" || path === base + "/ideas");
+  return (
+    method === "POST" &&
+    (path === base + "/identity" || path === base + "/ideas" || path === base + "/audio")
+  );
 }
 export function participantHost(value = process.env.PARTICIPANT_HOST) {
   if (!value) return undefined;

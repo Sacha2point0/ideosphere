@@ -18,7 +18,19 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
-**Simuler l’atelier** permet aussi de vérifier le choix entre écrit et audio sur téléphone, la transcription en direct ou après validation, le vote, l’approfondissement et l’icebreaker. Ces parcours restent simulés en 0.4.31. Pour exploiter un enregistrement en séance, utiliser l’import sur le Mac.
+**Simuler l’atelier** permet de préparer le direct, le vote, l’approfondissement et l’icebreaker. Ces quatre parcours restent simulés en 0.4.33.
+
+## Collecter un enregistrement sur téléphone
+
+1. Dans **Déroulé**, sélectionner une collecte. Activer **Audio**, choisir **En différé** et laisser **Texte** actif pour une collecte mixte. Ouvrir ou reprendre la collecte pour appliquer les réglages.
+2. Partager le QR code de l’atelier. Sur le téléphone, indiquer son prénom ou le nom du groupe. En mode mixte, choisir **Enregistrer**. Avec l’audio seul, la page d’enregistrement s’affiche directement.
+3. Vérifier l’accord des personnes présentes et les informer d’un éventuel traitement par une IA externe. Toucher **Démarrer l’enregistrement**, autoriser le micro et parler. Vérifier le niveau sonore. Garder la page visible et le téléphone déverrouillé.
+4. Appuyer sur **Arrêter** et réécouter la prise. **Télécharger** permet de garder une copie indépendante. Appuyer sur **Valider et envoyer** puis attendre **Audio reçu par le facilitateur**. Si la connexion tombe, revenir au même réseau et choisir **Reprendre l’envoi**. Attendre la réception avant de changer de collecte ou d’arrêter le partage.
+5. Sur le Mac, dans la collecte ouverte, cliquer sur **Audios reçus**. Choisir la prise à partir du pseudo et de l’heure de réception. Vérifier le modèle et la destination puis lancer **Transcrire**. Relire le texte, cliquer sur **Extraire les pops**, vérifier les citations et publier les idées retenues. Une prise publiée est retirée de la liste. Une collecte fermée doit être rouverte pour traiter ses prises.
+
+Le téléphone tente de sauvegarder la prise toutes les cinq secondes. En cas de rechargement, rouvrir **Enregistrer** sur le même navigateur avec le même lien et la même identité. Une interruption brutale peut rendre le dernier fragment illisible. La récupération dépend du stockage du navigateur. Les fragments locaux de plus de 24 h sont nettoyés à l’ouverture du module. L’application demande le maintien de l’écran éveillé quand le navigateur le permet.
+
+La limite par prise est de 25 Mo. L’approche de cette limite déclenche l’arrêt de la prise. Gemini accepte 14 Mo pour la transcription. Une prise reçue est conservée sur le Mac jusqu’à publication, suppression ou expiration au bout de 24 h. L’audio brut est exclu des sauvegardes d’atelier. Les pops publiés conservent leurs extraits et le nom du groupe ou du participant qui a enregistré.
 
 ## Importer un enregistrement
 

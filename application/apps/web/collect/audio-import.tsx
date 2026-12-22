@@ -11,6 +11,7 @@ import {
   audioTypes,
   type Transcript,
   type AudioPreview,
+  type MobileRecording,
 } from "../../../packages/contracts/audio";
 import { ApiKeys } from "../api-key";
 import { api } from "../api";
@@ -24,10 +25,12 @@ function destination(route: Route) {
 }
 export function AudioImport({
   id,
+  recordings,
   close,
   refresh,
 }: {
   id: string;
+  recordings: MobileRecording[];
   close: () => void;
   refresh: () => void;
 }) {
@@ -40,6 +43,8 @@ export function AudioImport({
     if (addingKey) keyDialog.current?.showModal();
     else keyDialog.current?.close();
   }, [addingKey]);
+  const [selected, choose] = useState(recordings[0]?.id ?? "");
+  const recording = recordings.find((r) => r.id === selected);
   const [file, setFile] = useState<File>();
   const [result, setResult] = useState<Transcript>();
   const [preview, setPreview] = useState<AudioPreview>();
@@ -66,8 +71,10 @@ export function AudioImport({
     route && !providers[route.provider].local ? (route.provider as RemoteProvider) : undefined;
   const missing = provider && connections?.[provider] === "missing";
   const limit = voice?.provider === "gemini" ? 14_000_000 : audioLimit;
-  const format = file?.name.split(".").pop()?.toLowerCase() ?? "";
-  const validFile = file && Object.hasOwn(audioTypes, format) && file.size > 0 && file.size <= limit;
+  const format = recording?.format ?? file?.name.split(".").pop()?.toLowerCase() ?? "";
+  const validFile = recording
+    ? recording.size <= limit
+    : !selected && file && Object.hasOwn(audioTypes, format) && file.size > 0 && file.size <= limit;
   const eligible = preview?.pops.flatMap((p, i) => (p.verified ? [i] : [])) ?? [];
   async function run(label: string, task: () => Promise<void>) {
     if (lock.current) return;
@@ -87,9 +94,9 @@ export function AudioImport({
     if (!models || !voice || !validFile) return;
     const response = await fetch("/api/" + path + "transcribe", {
       method: "POST",
-      body: file,
+      body: recording ? JSON.stringify({ recording: recording.id }) : file,
       headers: {
-        "Content-Type": "application/octet-stream",
+        "Content-Type": recording ? "application/json" : "application/octet-stream",
         "X-Audio-Format": format,
         "X-Model-Revision": String(models.revision),
         "X-Confirm-Remote": String(!providers[voice.provider].local),
@@ -132,7 +139,15 @@ export function AudioImport({
   return (
     <Dialog
       wide
-      title={preview ? "Relire les pops" : result ? "Transcription" : "Importer un audio"}
+      title={
+        preview
+          ? "Relire les pops"
+          : result
+            ? "Transcription"
+            : recordings.length
+              ? "Audios reçus"
+              : "Importer un audio"
+      }
       close={() => {
         if (lock.current) {
           warn("Traitement en cours. Attendez la fin avant de fermer.");
@@ -167,31 +182,97 @@ export function AudioImport({
             </dialog>
           </>
         )}
+        {!result && (recordings.length > 0 || selected) && (
+          <>
+            <label htmlFor="mobile-recording">Enregistrement à traiter</label>
+            <select
+              id="mobile-recording"
+              value={selected}
+              disabled={!!busy}
+              onChange={(e) => {
+                choose(e.target.value);
+                setFile(undefined);
+                warn("");
+              }}
+            >
+              {recordings.map((r) => (
+                <option key={r.id} value={r.id}>
+                  {r.author} · {Math.floor(r.seconds / 60)} min {r.seconds % 60} s ·{" "}
+                  {new Date(r.received).toLocaleTimeString("fr-FR")}
+                </option>
+              ))}
+              {selected && !recording && (
+                <option value={selected} disabled>
+                  Prise indisponible
+                </option>
+              )}
+              <option value="">Importer un fichier du Mac…</option>
+            </select>
+            {recording && (
+              <>
+                <small>
+                  Reçu du téléphone de {recording.author}. L’audio sera effacé après publication ou
+                  suppression, sinon après 24 h. Il est exclu des sauvegardes.
+                </small>
+                <button
+                  className="subtle"
+                  disabled={!!busy}
+                  onClick={() => {
+                    if (
+                      confirm(
+                        "Supprimer définitivement la prise de " +
+                          recording.author +
+                          " sans publier de pop ?",
+                      )
+                    )
+                      void run("Suppression…", async () => {
+                        await api(path + "remove", "POST", { recording: recording.id });
+                        choose(recordings.find((r) => r.id !== recording.id)?.id ?? "");
+                        refresh();
+                      });
+                  }}
+                >
+                  Supprimer la prise
+                </button>
+                {recording.size > limit && (
+                  <p className="row-error">
+                    Cette prise dépasse la limite du modèle ({limit / 1000000} Mo). Choisissez un autre
+                    modèle de transcription.
+                  </p>
+                )}
+              </>
+            )}
+          </>
+        )}
         {models && !voice && <p>Activez « Transcrire l’audio » dans les réglages IA.</p>}
         {voice && !result && (
           <>
-            <label htmlFor="recording">Enregistrement en français</label>
-            <input
-              id="recording"
-              type="file"
-              disabled={!!busy}
-              accept={Object.keys(audioTypes)
-                .map((s) => "." + s)
-                .join(",")}
-              onChange={(e) => {
-                setFile(e.target.files?.[0]);
-                warn("");
-              }}
-            />
-            <small>M4A, MP3, MP4, WAV, FLAC, OGG ou WebM · {limit / 1000000} Mo maximum</small>
-            {file && !validFile && (
-              <p role="alert" className="row-error">
-                Choisissez un fichier non vide respectant ces formats et cette taille.
-              </p>
+            {!selected && (
+              <>
+                <label htmlFor="recording">Enregistrement en français</label>
+                <input
+                  id="recording"
+                  type="file"
+                  disabled={!!busy}
+                  accept={Object.keys(audioTypes)
+                    .map((s) => "." + s)
+                    .join(",")}
+                  onChange={(e) => {
+                    setFile(e.target.files?.[0]);
+                    warn("");
+                  }}
+                />
+                <small>M4A, MP3, MP4, WAV, FLAC, OGG ou WebM · {limit / 1000000} Mo maximum</small>
+                {file && !validFile && (
+                  <p role="alert" className="row-error">
+                    Choisissez un fichier non vide respectant ces formats et cette taille.
+                  </p>
+                )}
+              </>
             )}
             <p>
               Le fichier sera transcrit {destination(voice)} avec <strong>{voice.model}</strong>.
-              Idéosphère ne conserve pas le fichier audio.
+              {!selected && " Idéosphère ne conserve pas le fichier importé."}
             </p>
             {extract && (
               <p>

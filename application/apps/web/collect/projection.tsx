@@ -647,7 +647,11 @@ export function Projection({ id }: { id: string }) {
             {isOpen && (
               <button onClick={() => open("audio")}>
                 <FileAudio />
-                Importer un audio
+                {session.recordings?.length
+                  ? "Audios reçus · " + session.recordings.length
+                  : session.mobileAudio
+                    ? "Audios reçus · 0"
+                    : "Importer un audio"}
               </button>
             )}
             {lassoButton}
@@ -735,7 +739,15 @@ export function Projection({ id }: { id: string }) {
         />
       )}
       {panel === "invite" && <Invite session={session} close={close} share={share} error={error} />}
-      {panel === "audio" && <AudioImport key={id} id={id} close={close} refresh={reload} />}
+      {panel === "audio" && (
+        <AudioImport
+          key={id}
+          id={id}
+          recordings={session.recordings ?? []}
+          close={close}
+          refresh={reload}
+        />
+      )}
       {panel === "settings" && <Settings {...props} />}
       {panel === "effects" && <Effects {...effects} close={close} />}
       {(panel === "write" || typeof panel === "object") && (

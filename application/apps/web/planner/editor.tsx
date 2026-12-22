@@ -964,7 +964,7 @@ export function Planner({ session }: { session?: Session }) {
               <>
                 {session && (
                   <div className="launch">
-                    {current.kind === "collect" && current.text ? (
+                    {current.kind === "collect" && (current.text || current.audio === "later") ? (
                       <>
                         <div className="flex">
                           <span>
@@ -978,13 +978,19 @@ export function Planner({ session }: { session?: Session }) {
                           >
                             <Play />
                             {bound?.status === "open" ? "Reprendre" : "Ouvrir"} la collecte
-                            {current.audio !== "off" ? " écrite" : ""}
+                            {current.audio === "live" ? " écrite" : ""}
                           </button>
                         </div>
-                        {current.audio !== "off" && (
+                        {current.audio === "live" && (
                           <p className="hint">
-                            L’audio sur téléphone est simulé. L’import de fichiers reste disponible sur
-                            le Mac.
+                            Le direct reste en simulation. Pour enregistrer sur téléphone, sélectionnez «
+                            En différé ».
+                          </p>
+                        )}
+                        {current.audio === "later" && (
+                          <p className="hint">
+                            Les enregistrements arrivent sur le Mac. Dans « Audios reçus », choisissez
+                            ceux à transcrire et les pops à publier.
                           </p>
                         )}
                         {bound?.status === "open" && (
@@ -995,7 +1001,9 @@ export function Planner({ session }: { session?: Session }) {
                       </>
                     ) : (
                       <p>
-                        Activité en préparation · Disponible en simulation uniquement.
+                        {current.kind === "collect"
+                          ? "La transcription en direct est disponible en simulation. Sélectionnez « En différé » pour enregistrer sur téléphone."
+                          : "Activité en préparation · Disponible en simulation uniquement."}
                         {bound && (
                           <a
                             className="existing"

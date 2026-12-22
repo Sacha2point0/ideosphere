@@ -41,7 +41,9 @@ export function verifyPops(raw: string, transcript: string): AudioPop[] {
     return { ...p, verified };
   });
 }
+type MobileSource = { id: string; author: string; participant: string };
 type Draft = {
+  source?: MobileSource;
   workshop: string;
   transcript: string;
   transcriber: string;
@@ -84,29 +86,40 @@ export class Recordings {
   discard(workshop: string, ticket: string) {
     if (this.drafts.get(ticket)?.workshop === workshop) this.drafts.delete(ticket);
   }
-  async transcribe(router: AIRouter, models: ModelSettings, workshop: string, req: Request) {
+  source(workshop: string, ticket: string) {
+    const draft = this.drafts.get(ticket);
+    return draft?.workshop === workshop ? draft.source : undefined;
+  }
+  async transcribe(
+    router: AIRouter,
+    models: ModelSettings,
+    workshop: string,
+    req: Request,
+    mobile?: MobileSource & { bytes: Buffer; format: "mp4" | "webm" },
+  ) {
     const route = routeFor(
       models,
       "transcribe",
       Number(req.get("x-model-revision")),
       req.get("x-confirm-remote") === "true",
     );
-    const ext = req.get("x-audio-format") ?? "";
-    if (!req.is("application/octet-stream") || !Object.hasOwn(audioTypes, ext))
+    const ext = mobile?.format ?? req.get("x-audio-format") ?? "";
+    if ((!mobile && !req.is("application/octet-stream")) || !Object.hasOwn(audioTypes, ext))
       throw new BadRequestException("Format audio non pris en charge.");
-    const length = Number(req.get("content-length"));
+    const length = mobile?.bytes.length ?? Number(req.get("content-length"));
     const limit = route.provider === "gemini" ? 14_000_000 : audioLimit;
     if (length > limit) throw new PayloadTooLargeException("Fichier audio trop volumineux.");
     if (this.pending.has(workshop)) throw new ConflictException("Une transcription est déjà en cours.");
     this.pending.add(workshop);
     try {
-      let n = 0;
-      const chunks: Buffer[] = [];
-      for await (const chunk of req) {
-        n += chunk.length;
-        if (n > limit) throw new PayloadTooLargeException("Fichier audio trop volumineux.");
-        chunks.push(chunk);
-      }
+      let n = mobile?.bytes.length ?? 0;
+      const chunks: Buffer[] = mobile ? [mobile.bytes] : [];
+      if (!mobile)
+        for await (const chunk of req) {
+          n += chunk.length;
+          if (n > limit) throw new PayloadTooLargeException("Fichier audio trop volumineux.");
+          chunks.push(chunk);
+        }
       if (!n) throw new BadRequestException("Le fichier est vide.");
       const audio = new Blob([Buffer.concat(chunks)], {
         type: audioTypes[ext as keyof typeof audioTypes],
@@ -124,7 +137,10 @@ export class Recordings {
         failed(e, "Transcription");
       }
       const ticket = randomUUID();
-      this.drafts.set(ticket, { workshop, transcript, transcriber: route.model });
+      const source = mobile
+        ? { id: mobile.id, author: mobile.author, participant: mobile.participant }
+        : undefined;
+      this.drafts.set(ticket, { workshop, transcript, transcriber: route.model, source });
       setTimeout(() => this.drafts.delete(ticket), 3600_000).unref();
       return { ticket, transcript };
     } finally {
@@ -160,7 +176,7 @@ export class Recordings {
     }
   }
   publish(workshop: string, data: SessionData, ticket: string, indices: number[]) {
-    const previous = data.pops.find((p) => p.requestId === ticket && p.authorId === "audio");
+    const previous = data.pops.find((p) => p.requestId === ticket && !!p.recording);
     if (previous) return { id: previous.id, duplicate: true };
     if (data.status !== "open") throw new ConflictException("Rouvrez la collecte pour publier.");
     const draft = this.get(workshop, ticket);
@@ -176,14 +192,14 @@ export class Recordings {
       data.pops.push({
         id: randomUUID(),
         requestId: ticket,
-        authorId: "audio",
-        author: "Enregistrement",
+        authorId: draft.source?.participant ?? "audio",
+        author: draft.source?.author ?? "Enregistrement",
         at,
         text: p.text,
         keyword: p.keyword,
         source: p.sources.join(" […] "),
         recording: {
-          id: ticket,
+          id: draft.source?.id ?? ticket,
           transcriber: draft.transcriber,
           extractor: draft.extractor!,
           quotes: p.sources,

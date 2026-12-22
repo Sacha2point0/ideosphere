@@ -1,7 +1,8 @@
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { followKeyboard } from "./writing-viewport";
 import { tactileFlick } from "./tactile-flick";
-import { ArrowRight, ArrowUp, Check, UserRound, RefreshCw } from "lucide-react";
+import { PhoneAudio } from "./phone-audio";
+import { Mic, Pencil, ArrowRight, ArrowUp, Check, UserRound, RefreshCw } from "lucide-react";
 import type { PublicSession } from "../../../packages/contracts/collect";
 import { api } from "../api";
 import { variables } from "../preview";
@@ -59,6 +60,11 @@ function CollectionForm({
   reload: () => void;
   drafts: Map<string, Draft>;
 }) {
+  const [voice, chooseVoice] = useState(false);
+  const [voiceBusy, lockVoice] = useState(false);
+  const audio = !!session.mobileAudio;
+  const text = session.mobileText !== false;
+  const recording = audio && (!text || voice);
   const [alias, setAlias] = useState("");
   const draftKey = prefix + "draft" + (session.channel === "initial" ? "" : "." + session.channel);
   const [draft, setDraft] = useState<Draft>(() => drafts.get(draftKey) ?? read(draftKey, fresh()));
@@ -78,12 +84,12 @@ function CollectionForm({
       motion.dispose();
       flick.current = null;
     };
-  }, [identity, session.status]);
+  }, [identity, session.status, recording]);
   useLayoutEffect(() => {
     if (page.current && writing.current && session.status === "open")
       return followKeyboard(page.current, writing.current);
-  }, [identity, session.status]);
-  useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session.status]);
+  }, [identity, session.status, recording]);
+  useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session.status, recording]);
   useEffect(() => {
     document.title = (session.title || "Participer") + " · Idéosphère";
   }, [session.title]);
@@ -152,7 +158,8 @@ function CollectionForm({
     <main
       ref={page}
       className="guest-page live-theme"
-      data-writing={identity && open ? "" : undefined}
+      data-writing={identity && open && !recording ? "" : undefined}
+      data-voice={identity && recording ? "" : undefined}
       style={variables(session.theme)}
     >
       <div className="guest-inner">
@@ -199,7 +206,36 @@ function CollectionForm({
             </button>
           </form>
         )}
-        {identity && (
+        {identity && open && text && audio && (
+          <div role="group" aria-label="Mode de contribution" className="guest-modes">
+            <button
+              aria-pressed={!recording}
+              disabled={voiceBusy || busy}
+              onClick={() => chooseVoice(false)}
+            >
+              {recording ? <Pencil /> : <Check />}Écrire
+            </button>
+            <button
+              aria-pressed={recording}
+              disabled={voiceBusy || busy}
+              onClick={() => chooseVoice(true)}
+            >
+              {recording ? <Check /> : <Mic />}Enregistrer
+            </button>
+          </div>
+        )}
+        {identity && audio && (
+          <PhoneAudio
+            base={base}
+            token={identity.token}
+            alias={identity.alias}
+            channel={session.channel}
+            visible={recording}
+            open={open}
+            lock={lockVoice}
+          />
+        )}
+        {identity && !recording && text && (
           <form
             className="guest-form guest-compose"
             hidden={!open}

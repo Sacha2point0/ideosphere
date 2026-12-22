@@ -170,7 +170,7 @@ export async function makeApp(tls?: { key: Buffer; cert: Buffer }) {
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader(
       "Content-Security-Policy",
-      "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
+      "default-src 'self'; media-src 'self' blob:; script-src 'self'; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'self'",
     );
     res.setHeader("Referrer-Policy", "no-referrer");
     if (req.path.startsWith("/api/")) res.setHeader("Cache-Control", "no-store");
@@ -179,9 +179,9 @@ export async function makeApp(tls?: { key: Buffer; cert: Buffer }) {
     // Requests on the second listener have already passed its exact host, origin and route checks.
     const guest = live.guestRequests.has(req);
     const recording =
-      !guest &&
       req.method === "POST" &&
-      /^\/api\/workshops\/[a-f0-9-]+\/audio\/transcribe$/i.test(req.path) &&
+      ((!guest && /^\/api\/workshops\/[a-f0-9-]+\/audio\/transcribe$/i.test(req.path)) ||
+        /^\/api\/participate\/[a-zA-Z0-9_-]{16}\/audio$/.test(req.path)) &&
       req.is("application/octet-stream");
     if (
       (!guest && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||

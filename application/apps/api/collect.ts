@@ -13,6 +13,7 @@ import {
   BadGatewayException,
 } from "@nestjs/common";
 import type { Request } from "express";
+import { finishRecording, inbox, loadRecording, readPart, receive } from "./mobile-audio";
 import { Recordings } from "./audio";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
@@ -67,6 +68,8 @@ function participantView(row: Collection): PublicSession {
   const { theme, title, question, minutes, timer, status } = row.data;
   return {
     channel: channel(row),
+    mobileText: row.data.mobileText ?? true,
+    mobileAudio: row.data.mobileAudio ?? false,
     theme,
     title,
     question,
@@ -121,13 +124,23 @@ export class CollectController {
   private jobs = new Map<string, ReturnType<typeof setTimeout>>();
   private running = new Set<string>();
   private closing = false;
+  private cleanup?: ReturnType<typeof setInterval>;
   async onApplicationBootstrap() {
+    const expire = () =>
+      this.store.query("DELETE FROM mobile_recordings WHERE received<=now()-interval '24 hours'");
+    await expire();
+    this.cleanup = setInterval(
+      () => void expire().catch(() => console.error("Nettoyage des audios différé.")),
+      15 * 60000,
+    );
+    this.cleanup.unref();
     const rows = await this.store.query<{ id: string }>(
       "SELECT id FROM collect_sessions WHERE jsonb_array_length(data->'inbox')>0",
     );
     for (const { id } of rows) this.schedule(id);
   }
   onModuleDestroy() {
+    clearInterval(this.cleanup);
     this.closing = true;
     for (const timer of this.jobs.values()) clearTimeout(timer);
     this.jobs.clear();
@@ -240,6 +253,8 @@ export class CollectController {
       ["timer", "status", "configure"].includes(cmd.type),
       async (row) => {
         const { data } = row;
+        if (cmd.type === "write" && actor.id !== "host" && data.mobileText === false)
+          throw new ConflictException("Cette collecte accepte uniquement les enregistrements.");
         if (cmd.type === "status" && cmd.open && data.inactive)
           throw new ConflictException("Passez par le déroulé pour rouvrir cette collecte.");
         if (
@@ -405,6 +420,7 @@ export class CollectController {
       charterName: row.data.charterName,
       code: workshop.code,
       workshopTitle: workshop.title,
+      recordings: await inbox(this.store, id),
       created: row.data.created,
       participants: count?.n || 0,
       sharing: this.live.url(workshop.code),
@@ -415,10 +431,26 @@ export class CollectController {
     };
   }
   private recordings = new Recordings();
+  @Post("workshops/:id/audio/remove")
+  async removeRecording(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { recording } = check(z.strictObject({ recording: z.string().regex(/^[a-f0-9]{32}$/) }), body);
+    await this.store.transaction((q) => finishRecording(q, id, recording, "removed"));
+    this.live.notify(id, "", false);
+    return { ok: true };
+  }
   @Post("workshops/:id/audio/transcribe")
   async transcribe(@Param("id", ParseUUIDPipe) id: string, @Req() req: Request) {
     if ((await this.find(id)).data.status !== "open") throw new ConflictException("Ouvrez la collecte.");
-    return this.recordings.transcribe(this.ai, await this.store.getModels(), id, req);
+    const mobile = req.is("application/json")
+      ? check(z.strictObject({ recording: z.string().regex(/^[a-f0-9]{32}$/) }), req.body)
+      : undefined;
+    return this.recordings.transcribe(
+      this.ai,
+      await this.store.getModels(),
+      id,
+      req,
+      mobile ? await loadRecording(this.store, id, mobile.recording) : undefined,
+    );
   }
   @Post("workshops/:id/audio/extract")
   async extract(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
@@ -447,9 +479,20 @@ export class CollectController {
       }),
       body,
     );
-    const result = await this.persist(id, false, (row) =>
-      this.recordings.publish(id, row.data, ticket, indices),
-    );
+    const source = this.recordings.source(id, ticket);
+    const result = await this.store.transaction(async (q) => {
+      const [row] = await q<Row>("SELECT * FROM collect_sessions WHERE id=$1 FOR UPDATE", [id]);
+      if (!row) throw new NotFoundException("Collecte introuvable.");
+      const receipt = this.recordings.publish(id, row.data, ticket, indices);
+      if (receipt?.duplicate) return receipt;
+      if (source) await finishRecording(q, id, source.id, "published");
+      await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+        id,
+        JSON.stringify(row.data),
+      ]);
+      return { ok: true };
+    });
+    this.live.notify(id, "", false);
     this.recordings.discard(id, ticket);
     return result;
   }
@@ -584,9 +627,7 @@ export class CollectController {
     this.live.notify(row.id, code, false);
     return { alias, token };
   }
-  @Post("participate/:code/ideas")
-  async contribute(@Param("code") code: string, @Body() body: unknown) {
-    const { token, text, requestId, channel: expected } = check(submission, body);
+  private async sender(code: string, token: string, expected: string) {
     const [actor] = await this.store.query<Actor & { session: string }>(
       `SELECT p.id, p.alias AS name, p.session_id AS session
       FROM collect_participants p JOIN collect_sessions s ON p.session_id=s.id WHERE s.code=$1 AND p.token=$2`,
@@ -596,8 +637,24 @@ export class CollectController {
     const row = await this.participating(code);
     if (row.workshop !== actor.session || expected !== channel(row))
       throw new ConflictException(
-        "La collecte a changé. Votre texte reste dans la collecte précédente.",
+        "La collecte a changé. Revenez à la collecte d’origine pour envoyer votre contribution.",
       );
+    return { actor, row };
+  }
+  @Post("participate/:code/audio")
+  async mobileAudio(@Param("code") code: string, @Req() req: Request) {
+    const token = check(z.string().regex(/^[a-f0-9]{48}$/), req.get("x-participant-token"));
+    const { actor, row } = await this.sender(code, token, req.get("x-collection") ?? "");
+    if (!row.data.mobileAudio || row.data.status !== "open")
+      throw new ConflictException("L’audio est fermé pour cette collecte.");
+    const receipt = await receive(this.store, row.id, actor.id, await readPart(req));
+    if (receipt.complete) this.live.notify(row.id, code, false);
+    return receipt;
+  }
+  @Post("participate/:code/ideas")
+  async contribute(@Param("code") code: string, @Body() body: unknown) {
+    const { token, text, requestId, channel: expected } = check(submission, body);
+    const { actor, row } = await this.sender(code, token, expected);
     // change() checks open status again on every optimistic write retry.
     return this.change(row.id, { type: "write", text, requestId }, actor);
   }

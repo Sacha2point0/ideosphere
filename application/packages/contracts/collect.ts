@@ -78,6 +78,8 @@ export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Omit<Fields, "context"> & {
   channel: string;
+  mobileAudio?: boolean;
+  mobileText?: boolean;
   theme: Theme;
   status: "ready" | "open" | "closed";
   timer: Timer;
@@ -99,6 +101,7 @@ export type Pop = {
 };
 export type HostSession = PublicSession & {
   workshopTitle: string;
+  recordings: import("./audio").MobileRecording[];
   agendaId?: string;
   activityId?: string;
   context: string;

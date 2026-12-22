@@ -11,3 +11,14 @@ export const audioLimit = 25_000_000;
 export type AudioPop = { keyword: string; text: string; sources: string[]; verified: boolean };
 export type AudioPreview = { pops: AudioPop[] };
 export type Transcript = { ticket: string; transcript: string };
+
+// A transport chunk is not an independently playable media segment.
+export const audioPartSize = 512 * 1024;
+export type MobileRecording = {
+  id: string;
+  author: string;
+  received: number;
+  seconds: number;
+  size: number;
+  format: "webm" | "mp4";
+};

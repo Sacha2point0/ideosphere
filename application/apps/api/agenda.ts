@@ -57,7 +57,14 @@ const update = z.strictObject({
     .refine((p) => new Set(p.items.map((a) => a.id)).size === p.items.length),
 });
 const launch = z.strictObject({ revision: version, activity: key, replace: z.uuid().optional() });
-type Row = { id: string; code: string; charter_id: string; data: SessionData; revision: number };
+type Row = {
+  recordings?: boolean;
+  id: string;
+  code: string;
+  charter_id: string;
+  data: SessionData;
+  revision: number;
+};
 function protectedData(data: SessionData) {
   return !!(
     data.pops.length ||
@@ -99,14 +106,15 @@ function state(root: Row, rows: Row[], shared?: string): AgendaState {
       activity: r.data.activityId ?? r.id,
       shared: isShared(r),
       status: r.data.status,
-      protected: protectedData(r.data) || isShared(r),
+      protected: protectedData(r.data) || !!r.recordings || isShared(r),
       count: r.data.pops.filter((p) => !p.deleted).length + (r.data.inbox?.length ?? 0),
     })),
   };
 }
 async function group(query: Store["query"], id: string, lock = false) {
   const rows = await query<Row>(
-    `SELECT id,code,charter_id,data,revision FROM collect_sessions
+    `SELECT id,code,charter_id,data,revision,
+ EXISTS(SELECT 1 FROM mobile_recordings m WHERE m.session=collect_sessions.id AND m.state IN ('ready','uploading') AND m.received>now()-interval '24 hours') AS recordings FROM collect_sessions
  WHERE id=$1::uuid OR data->>'parentId'=($1::uuid)::text ORDER BY id${lock ? " FOR UPDATE" : ""}`,
     [id],
   );
@@ -188,8 +196,10 @@ export class AgendaController {
       const previous = root.data.agenda;
       const plan = previous?.plan ?? original(root);
       const a = plan.items.find((x) => x.id === request.activity);
-      if (!a || a.kind !== "collect" || !a.text || !a.title.trim())
-        throw new BadRequestException("Choisissez une collecte avec un titre et le mode texte actif.");
+      if (!a || a.kind !== "collect" || (!a.text && a.audio !== "later") || !a.title.trim())
+        throw new BadRequestException(
+          "Choisissez une collecte avec un titre et activez le texte ou l’audio différé.",
+        );
       const context = [plan.context.trim(), a.context.trim()].filter(Boolean).join("\n\n");
       const fields = {
         title: a.title.trim(),
@@ -220,13 +230,14 @@ export class AgendaController {
           changed.add(row);
         }
       }
+      const modes = { mobileText: a.text, mobileAudio: a.audio === "later" };
       if (!target) {
         target = {
           id: randomUUID(),
           code: randomBytes(12).toString("base64url"),
           charter_id: root.charter_id,
           revision: 1,
-          data: { ...initialSession(charter, fields, true), parentId: id, activityId: a.id },
+          data: { ...initialSession(charter, fields, true), ...modes, parentId: id, activityId: a.id },
         };
         await query("INSERT INTO collect_sessions(id,code,charter_id,data) VALUES ($1,$2,$3,$4)", [
           target.id,
@@ -241,6 +252,7 @@ export class AgendaController {
           operator,
         );
         apply(target.data, { type: "status", open: true }, operator);
+        Object.assign(target.data, modes);
         target.data.inactive = false;
         changed.add(target);
       }

@@ -1,0 +1,93 @@
+.guest-modes {
+  display: flex;
+  flex: none;
+  gap: 4px;
+  padding: 4px;
+  margin-top: 20px;
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--paper) 10%, transparent);
+}
+.guest-modes button {
+  flex: 1;
+  min-height: 44px;
+  border-radius: 10px;
+}
+.guest-modes button[aria-pressed="true"],
+.guest-modes button[aria-pressed="true"]:not(:disabled):hover {
+  background: var(--hi);
+  color: var(--board);
+  opacity: 1;
+}
+[data-keyboard] .guest-modes {
+  display: none;
+}
+.guest-page[data-voice] .guest-question {
+  margin: 20px 0 0;
+  font-size: clamp(24px, 6.6vw, 36px);
+}
+.guest-page[data-voice] .guest-top {
+  min-height: 70px;
+}
+.guest-form.phone-audio {
+  margin-top: 20px;
+}
+.voice-panel {
+  background: var(--hi);
+  color: var(--board);
+  padding: 24px 16px;
+  border-radius: 20px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 10px;
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.voice-time {
+  font:
+    var(--weight) clamp(58px, 15vw, 86px)/1.15 var(--display),
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+.voice-panel audio {
+  width: 100%;
+  margin-top: 6px;
+}
+.voice-meter {
+  height: 14px;
+  width: 80%;
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--board) 15%, transparent);
+  overflow: hidden;
+}
+.voice-meter i {
+  display: block;
+  height: 100%;
+  background: var(--board);
+  transform-origin: left;
+  transform: scaleX(var(--volume, 0));
+}
+.phone-audio p {
+  text-wrap: pretty;
+  line-height: 1.45;
+  margin: 16px 0;
+}
+.phone-audio [role="alert"] {
+  border-left: 3px solid var(--word);
+  padding-left: 12px;
+}
+.voice-actions {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 12px;
+}
+.voice-actions a,
+.voice-actions button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 640;
+  color: var(--paper);
+  min-height: 44px;
+}

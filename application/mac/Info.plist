@@ -7,12 +7,12 @@
 <key>CFBundleDisplayName</key><string>Idéosphère</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
 <key>CFBundleIconFile</key><string>Ideosphere.icns</string>
-<key>CFBundleVersion</key><string>32</string>
-<key>CFBundleShortVersionString</key><string>0.4.32</string>
+<key>CFBundleVersion</key><string>33</string>
+<key>CFBundleShortVersionString</key><string>0.4.33</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSLocalNetworkUsageDescription</key><string>Les téléphones du même réseau envoient leurs idées au Mac par le QR code HTTPS de l’atelier.</string>
-<key>NSMicrophoneUsageDescription</key><string>La dictée de l’éditeur utilise le micro lorsque vous le demandez.</string>
+<key>NSMicrophoneUsageDescription</key><string>Idéosphère utilise le micro à votre demande pour la dictée ou l’enregistrement d’une contribution.</string>
 <key>NSSpeechRecognitionUsageDescription</key><string>Insérer le texte dicté dans la thématique sélectionnée.</string>
 </dict></plist>
