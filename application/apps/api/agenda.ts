@@ -86,18 +86,20 @@ function original(root: Row): Plan {
 }
 function state(root: Row, rows: Row[], shared?: string): AgendaState {
   const agenda = root.data.agenda;
+  const active = agenda ? agenda.active : root.id;
+  const isShared = (r: Row) => shared === root.id && active === (r.data.activityId ?? r.id);
   const { background, ink, highlight } = root.data.theme;
   return {
     revision: agenda?.revision ?? 0,
     colors: { background, ink, highlight },
     plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
-    active: agenda ? agenda.active : root.id,
+    active,
     sessions: rows.map((r) => ({
       id: r.id,
       activity: r.data.activityId ?? r.id,
-      shared: shared === r.id,
+      shared: isShared(r),
       status: r.data.status,
-      protected: protectedData(r.data) || shared === r.id,
+      protected: protectedData(r.data) || isShared(r),
       count: r.data.pops.filter((p) => !p.deleted).length + (r.data.inbox?.length ?? 0),
     })),
   };
@@ -248,9 +250,9 @@ export class AgendaController {
           row.id,
           JSON.stringify(row.data),
         ]);
-      return { id: target.id, changed: [...changed].map((r) => ({ id: r.id, code: r.code })) };
+      return { id: target.id, code: root.code, changed: [...changed].map((r) => r.id) };
     });
-    for (const row of result.changed) this.live.notify(row.id, row.code, true);
+    for (const changedId of result.changed) this.live.notify(changedId, result.code, changedId === id);
     return { id: result.id };
   }
 }

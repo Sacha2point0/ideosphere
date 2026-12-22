@@ -55,7 +55,11 @@ export function useSession<T extends PublicSession>(path: string, room: string) 
       try {
         const data = await api<T>(path);
         if (!active) return;
-        set((current) => (current && current.revision > data.revision ? current : data));
+        set((current) =>
+          current && current.channel === data.channel && current.revision > data.revision
+            ? current
+            : data,
+        );
         setOffset(data.now - Date.now());
         setFailure("");
         setOffline(false);

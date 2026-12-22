@@ -12,11 +12,13 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Déroulé**.
 2. Préparer deux collectes, par exemple « Les irritants » et « Les solutions ». Activer **Texte** sur chacune, régler leurs questions et leurs durées. Le déroulé s’enregistre automatiquement.
-3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Recueillir quelques idées.
-4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Afficher le nouveau QR code avec **Inviter**. Les téléphones doivent le scanner pour participer à cette collecte.
-5. Revenir à la première collecte depuis **Déroulé** pour retrouver son nuage, ses groupes et ses thèmes.
+3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Les participants scannent le QR code de l’atelier et saisissent leur prénom ou pseudo une seule fois. Recueillir quelques idées.
+4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Les téléphones affichent la nouvelle question automatiquement. Pour les retardataires, afficher le même **QR code** depuis la projection.
+5. Revenir à la première collecte depuis **Déroulé** pour retrouver son nuage, ses groupes et ses thèmes. Sur le téléphone, chaque brouillon réapparaît avec sa question.
 
-**Simuler l’atelier** permet aussi de vérifier le choix entre écrit et audio sur téléphone, la transcription en direct ou après validation, le vote, l’approfondissement et l’icebreaker. Ces parcours restent simulés en 0.4.30. Pour exploiter un enregistrement en séance, utiliser l’import sur le Mac.
+Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
+
+**Simuler l’atelier** permet aussi de vérifier le choix entre écrit et audio sur téléphone, la transcription en direct ou après validation, le vote, l’approfondissement et l’icebreaker. Ces parcours restent simulés en 0.4.31. Pour exploiter un enregistrement en séance, utiliser l’import sur le Mac.
 
 ## Importer un enregistrement
 

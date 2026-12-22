@@ -14,7 +14,7 @@ import {
 } from "@nestjs/common";
 import type { Request } from "express";
 import { Recordings } from "./audio";
-import { randomUUID, randomBytes } from "node:crypto";
+import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
   createSession,
@@ -58,9 +58,15 @@ function check<T>(schema: z.ZodType<T>, body: unknown) {
   if (!result.success) throw new BadRequestException("Vérifiez les champs et la longueur du texte.");
   return result.data;
 }
-function participantView(row: Row): PublicSession {
+type Collection = Pick<Row, "id" | "data" | "revision">;
+function channel(row: Collection) {
+  // A non-secret draft key, never the invitation code or a host URL.
+  return row.data.parentId ? createHash("sha256").update(row.id).digest("hex").slice(0, 32) : "initial";
+}
+function participantView(row: Collection): PublicSession {
   const { theme, title, question, minutes, timer, status } = row.data;
   return {
+    channel: channel(row),
     theme,
     title,
     question,
@@ -78,10 +84,34 @@ export class CollectController {
     private live: LiveHub,
     private ai: AIRouter,
   ) {}
-  private async find(value: string, column: "code" | "id" = "id") {
-    const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE " + column + "=$1", [
-      value,
-    ]);
+  private async find(value: string) {
+    const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE id=$1", [value]);
+    if (!row) throw new NotFoundException("Atelier introuvable. Vérifiez le lien.");
+    return row;
+  }
+
+  private async invitation(row: Row) {
+    if (!row.data.parentId)
+      return { id: row.id, code: row.code, title: row.data.agenda?.plan.title ?? row.data.title };
+    const [root] = await this.store.query<{ id: string; code: string; title: string }>(
+      `SELECT id,code,coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title
+       FROM collect_sessions WHERE id=$1`,
+      [row.data.parentId],
+    );
+    if (!root) throw new NotFoundException("Atelier introuvable.");
+    return root;
+  }
+  // Resolve the invitation and its current activity in one database snapshot.
+  // Never accept a collection ID from the phone as a destination for a write.
+  private async participating(code: string) {
+    const [row] = await this.store.query<Collection & { workshop: string }>(
+      `SELECT w.id AS workshop, coalesce(c.id,w.id) AS id,
+              coalesce(c.data,w.data) AS data, coalesce(c.revision,w.revision) AS revision
+       FROM collect_sessions w LEFT JOIN collect_sessions c
+         ON c.data->>'parentId'=w.id::text AND c.data->>'activityId'=w.data#>>'{agenda,active}'
+       WHERE w.code=$1 AND w.data->>'parentId' IS NULL`,
+      [code],
+    );
     if (!row) throw new NotFoundException("Atelier introuvable. Vérifiez le lien.");
     return row;
   }
@@ -277,7 +307,7 @@ export class CollectController {
           [JSON.stringify(row.data), id, row.revision, row.charter_id],
         );
         if (saved.length) {
-          this.live.notify(id, row.code, everyone);
+          this.live.notify(id, everyone ? (await this.invitation(row)).code : row.code, everyone);
           return receipt ?? { ok: true };
         }
       }
@@ -317,7 +347,6 @@ export class CollectController {
       const root = roots.get(child.parent);
       if (!root) continue;
       root.count += child.count;
-      root.shared ||= child.id === shared;
       if (child.activity === selected.get(child.parent)) root.status = child.status;
     }
     return [...roots.values()];
@@ -340,16 +369,17 @@ export class CollectController {
   @Get("workshops/:id")
   async host(@Param("id", ParseUUIDPipe) id: string): Promise<HostSession> {
     const row = await this.find(id);
+    const workshop = await this.invitation(row);
     const [count] = await this.store.query<{ n: number }>(
       "SELECT count(*)::int AS n FROM collect_participants WHERE session_id=$1",
-      [id],
+      [workshop.id],
     );
     const pops = row.data.pops.map(({ requestId, history, authorId, ...pop }) => pop);
     const active = this.live.sharedWorkshop;
     let otherShare = null;
-    if (active && active.id !== id) {
+    if (active && active.id !== workshop.id) {
       const [other] = await this.store.query<{ title: string }>(
-        "SELECT data->>'title' AS title FROM collect_sessions WHERE id=$1",
+        "SELECT coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title FROM collect_sessions WHERE id=$1",
         [active.id],
       );
       if (other) otherShare = { title: other.title, version: active.version };
@@ -373,10 +403,11 @@ export class CollectController {
       charterId: row.charter_id,
       charterRevision: row.data.charterRevision,
       charterName: row.data.charterName,
-      code: row.code,
+      code: workshop.code,
+      workshopTitle: workshop.title,
       created: row.data.created,
       participants: count?.n || 0,
-      sharing: this.live.url(row.code),
+      sharing: this.live.url(workshop.code),
       lan: this.live.lan,
       otherShare,
       hasNetwork: !!this.live.address(),
@@ -532,35 +563,42 @@ export class CollectController {
     const row = await this.find(id);
     if (enabled && row.data.status !== "open")
       throw new ConflictException("Ouvrez d’abord la collecte.");
-    await this.live.share(id, row.code, enabled, replace, { address });
-    return { url: this.live.url(row.code) };
+    const workshop = await this.invitation(row);
+    await this.live.share(workshop.id, workshop.code, enabled, replace, { address });
+    return { url: this.live.url(workshop.code) };
   }
   @Get("participate/:code")
   async participant(@Param("code") code: string) {
-    return participantView(await this.find(code, "code"));
+    return participantView(await this.participating(code));
   }
   @Post("participate/:code/identity")
   async register(@Param("code") code: string, @Body() body: unknown) {
     const { alias } = check(identify, body);
-    const row = await this.find(code, "code");
+    const row = await this.participating(code);
     if (row.data.status !== "open") throw new ConflictException("La collecte n’est pas ouverte.");
     const token = randomBytes(24).toString("hex");
     await this.store.query(
       "INSERT INTO collect_participants(id,session_id,alias,token) VALUES ($1,$2,$3,$4)",
-      [randomUUID(), row.id, alias, token],
+      [randomUUID(), row.workshop, alias, token],
     );
     this.live.notify(row.id, code, false);
     return { alias, token };
   }
   @Post("participate/:code/ideas")
   async contribute(@Param("code") code: string, @Body() body: unknown) {
-    const { token, text, requestId } = check(submission, body);
+    const { token, text, requestId, channel: expected } = check(submission, body);
     const [actor] = await this.store.query<Actor & { session: string }>(
       `SELECT p.id, p.alias AS name, p.session_id AS session
       FROM collect_participants p JOIN collect_sessions s ON p.session_id=s.id WHERE s.code=$1 AND p.token=$2`,
       [code, token],
     );
     if (!actor) throw new ForbiddenException("Identifiez-vous à nouveau pour cet atelier.");
-    return this.change(actor.session, { type: "write", text, requestId }, actor);
+    const row = await this.participating(code);
+    if (row.workshop !== actor.session || expected !== channel(row))
+      throw new ConflictException(
+        "La collecte a changé. Votre texte reste dans la collecte précédente.",
+      );
+    // change() checks open status again on every optimistic write retry.
+    return this.change(row.id, { type: "write", text, requestId }, actor);
   }
 }

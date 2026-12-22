@@ -82,7 +82,9 @@ export function useAgenda(session: Session | undefined, plan: Plan) {
               " » et ouvrir « " +
               activity.title +
               " » ? Les contributions sont conservées." +
-              (other.shared ? " Il faudra partager le nouveau QR code." : ""),
+              (other.shared
+                ? " Les téléphones connectés passeront automatiquement à la nouvelle collecte."
+                : ""),
           )
         )
           return;

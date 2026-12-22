@@ -41,9 +41,9 @@ Si la variante texte installée porte un autre nom, renseigner son identifiant e
 
 Dans **Ateliers**, choisir **Préparer le déroulé** pour un nouvel atelier ou **Déroulé** sur un atelier existant. Les ateliers antérieurs gardent leur collecte d’origine. Ajouter, déplacer et régler les activités, puis utiliser **Simuler l’atelier** pour vérifier les consignes et le parcours sur téléphone. Le déroulé s’enregistre dans la base de l’atelier. Un modèle enregistré à la demande reste propre au navigateur.
 
-Pour animer, choisir une collecte avec **Texte** activé et cliquer sur **Ouvrir la collecte**. Revenir au **Déroulé** depuis la projection pour passer à la suivante. Confirmer la clôture de la collecte en cours puis utiliser **Inviter** pour présenter le QR code de la nouvelle collecte. Chaque collecte conserve ses pops, groupes, thèmes et son historique. Les réglages de la projection sont appliqués à l’ouverture ou à la reprise de la collecte.
+Pour animer, choisir une collecte avec **Texte** activé et cliquer sur **Ouvrir la collecte**. Revenir au **Déroulé** depuis la projection pour passer à la suivante. Confirmer la clôture de la collecte en cours. Les participants déjà connectés passent automatiquement à la nouvelle question. Chaque collecte conserve ses pops, groupes, thèmes et son historique. Les réglages de la projection sont appliqués à l’ouverture ou à la reprise de la collecte.
 
-En version 0.4.30, l’écrit et l’import de fichiers audio sur Mac sont opérationnels. Le choix écrit ou audio sur téléphone, les transcriptions depuis le micro, la priorisation, l’approfondissement et les icebreakers se testent en simulation. Une collecte mixte peut être ouverte en séance pour l’écrit.
+En version 0.4.31, l’écrit et l’import de fichiers audio sur Mac sont opérationnels. Le choix écrit ou audio sur téléphone, les transcriptions depuis le micro, la priorisation, l’approfondissement et les icebreakers se testent en simulation. Une collecte mixte peut être ouverte en séance pour l’écrit.
 
 ## Essayer la collecte écrite
 
@@ -113,7 +113,7 @@ Avec **Regrouper**, les mots sélectionnés prennent la couleur de leur bloc, se
 
 Utiliser l’application Mac pour le partage en HTTPS. Le serveur de développement conserve l’essai sur la boucle locale. Le partage sur le Wi-Fi exige un certificat public et une résolution DNS vers l’adresse privée du Mac. Les appareils doivent pouvoir communiquer entre eux. La console de gestion reste sur la boucle locale.
 
-- Dans une collecte ouverte, choisir **Inviter** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le QR code est généré dans le navigateur.
+- Dans une collecte ouverte, choisir **Inviter** puis **Activer le QR code sur ce réseau**. Scanner le code ou copier le lien. Le navigateur génère un QR code pour tout l’atelier. Pendant le partage, les participants gardent le même lien et le même pseudo. Une personne qui arrive en cours de route rejoint la collecte active. Les brouillons restent associés à leur collecte sur le téléphone. Si la question change pendant l’envoi, le serveur refuse de placer l’idée dans la collecte suivante.
 - Un seul atelier à la fois peut ouvrir ce second accès. Le serveur utilise une adresse IPv4 privée du poste et le port 4318 par défaut, configurable par `PARTICIPANT_PORT`. Le serveur participant autorise uniquement la page et les ressources nécessaires, les notifications de cette séance, sa consigne, l’identification et l’envoi. Il ne distribue ni sources ni réglages d’administration.
 - Dans **Reprendre un atelier**, **Partage actif** indique l’atelier partagé. Pour en changer, ouvrir l’atelier souhaité, choisir **Inviter**, puis **Transférer le partage Wi-Fi**. Vérifier les deux titres avant de confirmer. L’ancien lien réseau cesse de fonctionner, ses téléphones sont déconnectés et les pops sont conservés. Une confirmation périmée ne peut pas remplacer un autre partage.
 - Pour essayer sur cet ordinateur sans déconnecter les autres téléphones, choisir **Tester dans un autre onglet**.

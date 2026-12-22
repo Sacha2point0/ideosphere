@@ -188,6 +188,7 @@ export function Invite({
               ? "Scannez ce code pour rejoindre l’atelier depuis une connexion Internet."
               : "Sur le même réseau Wi-Fi, scannez ce code pour rejoindre l’atelier en HTTPS."}
           </p>
+          <p>Un seul scan suffit. Gardez cette page ouverte pour suivre les activités de l’atelier.</p>
           <QR value={url} />
           <div className="copy-link">
             <input
@@ -227,7 +228,7 @@ export function Invite({
               </p>
               <p>
                 {confirming ? "Le nouveau QR code ouvrira " : "Vous pouvez transférer le partage à "}
-                <strong>« {session.title} »</strong>.
+                <strong>« {session.workshopTitle} »</strong>.
               </p>
             </div>
           ) : session.online ? (

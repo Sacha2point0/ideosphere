@@ -28,6 +28,11 @@ const writing = z
   .refine((value) => value.trim().length > 0 && !value.includes("\0"));
 const requestId = z.string().regex(/^[a-f0-9]{32}$/);
 export const submission = z.strictObject({
+  // Older phones can submit only to the original collection.
+  channel: z
+    .string()
+    .regex(/^(initial|[a-f0-9]{32})$/)
+    .default("initial"),
   token: z.string().regex(/^[a-f0-9]{48}$/),
   requestId,
   text: writing,
@@ -72,6 +77,7 @@ export const command = z.discriminatedUnion("type", [
 export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Omit<Fields, "context"> & {
+  channel: string;
   theme: Theme;
   status: "ready" | "open" | "closed";
   timer: Timer;
@@ -92,6 +98,7 @@ export type Pop = {
   position?: { x: number; y: number };
 };
 export type HostSession = PublicSession & {
+  workshopTitle: string;
   agendaId?: string;
   activityId?: string;
   context: string;

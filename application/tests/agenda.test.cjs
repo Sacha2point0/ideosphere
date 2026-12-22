@@ -107,7 +107,7 @@ test("Déroulé • collections indépendantes, reprise d’un ancien atelier, s
   assert.equal(active.minutes, 15);
   assert.equal(active.pops.length, 0);
   assert.equal(active.agendaId, id);
-  assert.notEqual(active.code, first.code);
+  assert.equal(active.code, first.code);
   assert.equal((await call(path)).status, "closed");
   await call(path + "/commands", { type: "status", open: true }, 409);
   await call(child + "/agenda", undefined, 404);
@@ -142,3 +142,130 @@ test("Déroulé • collections indépendantes, reprise d’un ancien atelier, s
   assert.equal((await call(child)).pops[0].id, after.pops[0].id);
   assert.equal((await call(path)).pops[0].id, first.pops[0].id);
 });
+
+test(
+  "QR d’atelier • suivre les collectes avec le même téléphone et refuser les envois périmés",
+  { timeout: 30000 },
+  async (t) => {
+    const { once } = require("node:events");
+    const { createServer } = require("node:net");
+    const { io } = require("socket.io-client");
+    const { LiveHub } = require("../dist/apps/api/live");
+    delete process.env.DATABASE_URL;
+    process.env.PGLITE_DIR = "memory://";
+    process.env.NODE_ENV = "test";
+    const probe = createServer().listen(0, "127.0.0.1");
+    await once(probe, "listening");
+    process.env.PARTICIPANT_PORT = String(probe.address().port);
+    await new Promise((resolve) => probe.close(resolve));
+    const app = await makeApp();
+    mockKeywords(app);
+    app.get(LiveHub).address = () => "127.0.0.1";
+    let socket;
+    t.after(async () => {
+      socket?.disconnect();
+      await app.close();
+    });
+    await app.listen(0, "127.0.0.1");
+    const host = await app.getUrl();
+    async function call(origin, path, body, status = body ? 201 : 200, method = body ? "POST" : "GET") {
+      const response = await fetch(origin + "/api/" + path, {
+        method,
+        headers: { "Content-Type": "application/json", Origin: origin },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+      assert.equal(response.status, status, path);
+      if (status !== 403) return response.json();
+    }
+    const admin = (...args) => call(host, ...args);
+    const charterId = (await admin("settings")).charters[0].id;
+    const { id } = await admin("workshops", {
+      charterId,
+      title: "Freins",
+      question: "Quel frein ?",
+      minutes: 3,
+      open: true,
+    });
+    const first = "workshops/" + id;
+    const { url } = await admin(first + "/share", { enabled: true });
+    const guest = new URL(url).origin;
+    const code = new URL(url).searchParams.get("participer");
+    const phone = (suffix = "", ...args) => call(guest, "participate/" + code + suffix, ...args);
+    const start = await phone();
+    const { token } = await phone("/identity", { alias: "Lou" });
+    const idea = (text, channel) => ({
+      text,
+      channel,
+      token,
+      requestId: randomBytes(16).toString("hex"),
+    });
+    await phone("/ideas", idea("Pas de temps", start.channel));
+    await published(() => admin(first), 1);
+    const agenda = first + "/agenda";
+    const { plan } = await admin(agenda);
+    const next = {
+      ...activity("collect", randomUUID()),
+      title: "Solutions",
+      prompt: "Quelle solution ?",
+    };
+    plan.items.push(next);
+    await admin(agenda, { plan, revision: 0 }, 200, "PUT");
+    socket = io(guest, {
+      transports: ["websocket"],
+      auth: { room: "join:" + code },
+      extraHeaders: { Origin: guest },
+      autoConnect: false,
+    });
+    const ready = once(socket, "refresh");
+    socket.connect();
+    await ready;
+    const connection = socket.id;
+    const previous = await phone();
+  const transition = once(socket, "refresh");
+    const child = await admin(agenda + "/open", { revision: 1, activity: next.id, replace: id });
+    await transition;
+    const second = "workshops/" + child.id;
+    const target = await admin(second);
+    assert.equal(target.sharing, url);
+    assert.equal(target.otherShare, null);
+    assert.equal(target.participants, 1);
+    assert.equal((await admin(second + "/share", { enabled: true })).url, url);
+    assert.equal((await admin(agenda)).sessions.find((s) => s.shared).id, child.id);
+    const current = await phone();
+    assert.equal(current.question, next.prompt);
+    assert.notEqual(current.channel, start.channel);
+    assert.ok(current.revision < previous.revision);
+    assert.equal(socket.id, connection);
+    await phone("/ideas", idea("Trop tard", start.channel), 409);
+    await phone("/ideas", idea("Ancien téléphone", undefined), 409);
+    const message = idea("Réserver une heure", current.channel);
+    await phone("/ideas", message);
+    assert.equal((await phone("/ideas", message)).duplicate, true);
+    const result = await published(() => admin(second), 1);
+    assert.equal(result.pops[0].author, "Lou");
+    assert.equal(result.pops[0].source, message.text);
+    const clock = once(socket, "refresh");
+    await admin(second + "/commands", { type: "status", open: false });
+    await clock;
+    assert.equal((await phone()).status, "closed");
+    await phone("/ideas", idea("Après la fin", current.channel), 409);
+    await admin(agenda + "/open", { revision: 2, activity: id });
+    assert.equal((await phone()).channel, start.channel);
+    assert.equal((await admin(first)).sharing, url);
+    assert.equal(socket.id, connection);
+    await phone("/ideas", idea("Trop tard aussi", current.channel), 409);
+    assert.equal((await admin(first)).pops.length, 1);
+    await admin(first + "/share", { enabled: false });
+    assert.equal((await admin(second)).sharing, null);
+    assert.equal(
+      (await admin(second + "/commands", { type: "status", open: true }, 409)).statusCode,
+      409,
+    );
+    await admin(agenda + "/open", { revision: 3, activity: next.id, replace: id });
+    const again = await admin(second + "/share", { enabled: true });
+    assert.equal(new URL(again.url).searchParams.get("participer"), code);
+    assert.equal((await phone()).question, next.prompt);
+    await admin(second + "/share", { enabled: false });
+    assert.equal((await admin(first)).sharing, null);
+  },
+);

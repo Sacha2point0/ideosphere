@@ -27,8 +27,41 @@ export function Participant({ code }: { code: string }) {
   const { session, offline, failure, offset, reload } = useSession<PublicSession>(base, "join:" + code);
   const prefix = "collect." + code + ".";
   const [identity, setIdentity] = useState<Identity | null>(() => read(prefix + "user", null));
+  const drafts = useRef(new Map<string, Draft>());
+  if (!session) return <Waiting error={failure} retry={reload} />;
+  return (
+    <CollectionForm
+      key={session.channel}
+      {...{ base, prefix, identity, setIdentity, session, offline, offset, reload }}
+      drafts={drafts.current}
+    />
+  );
+}
+
+function CollectionForm({
+  base,
+  prefix,
+  identity,
+  setIdentity,
+  session,
+  offline,
+  offset,
+  reload,
+  drafts,
+}: {
+  base: string;
+  prefix: string;
+  identity: Identity | null;
+  setIdentity: (value: Identity | null) => void;
+  session: PublicSession;
+  offline: boolean;
+  offset: number;
+  reload: () => void;
+  drafts: Map<string, Draft>;
+}) {
   const [alias, setAlias] = useState("");
-  const [draft, setDraft] = useState<Draft>(() => read(prefix + "draft", fresh()));
+  const draftKey = prefix + "draft" + (session.channel === "initial" ? "" : "." + session.channel);
+  const [draft, setDraft] = useState<Draft>(() => drafts.get(draftKey) ?? read(draftKey, fresh()));
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [confirmed, confirm] = useState(false);
@@ -38,25 +71,27 @@ export function Participant({ code }: { code: string }) {
   const page = useRef<HTMLElement>(null);
   const flick = useRef<ReturnType<typeof tactileFlick> | null>(null);
   useLayoutEffect(() => {
-    if (!card.current || session?.status !== "open") return;
+    if (!card.current || session.status !== "open") return;
     const motion = tactileFlick(card.current);
     flick.current = motion;
     return () => {
       motion.dispose();
       flick.current = null;
     };
-  }, [identity, session?.status]);
+  }, [identity, session.status]);
   useLayoutEffect(() => {
-    if (page.current && writing.current && session?.status === "open")
+    if (page.current && writing.current && session.status === "open")
       return followKeyboard(page.current, writing.current);
-  }, [identity, session?.status]);
-  useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session?.status]);
+  }, [identity, session.status]);
+  useLayoutEffect(() => flick.current?.syncScroll(), [draft.text, identity, session.status]);
   useEffect(() => {
-    document.title = (session?.title || "Participer") + " · Idéosphère";
-  }, [session?.title]);
+    document.title = (session.title || "Participer") + " · Idéosphère";
+  }, [session.title]);
   function store(d: Draft) {
     setDraft(d);
-    remember(prefix + "draft", d.text ? d : null);
+    if (d.text) drafts.set(draftKey, d);
+    else drafts.delete(draftKey);
+    remember(draftKey, d.text ? d : null);
   }
   async function join(e: FormEvent) {
     e.preventDefault();
@@ -76,7 +111,7 @@ export function Participant({ code }: { code: string }) {
     }
   }
   async function send(gesture = false) {
-    if (!identity || locked.current || !draft.text.trim() || session?.status !== "open") return;
+    if (!identity || locked.current || !draft.text.trim() || session.status !== "open") return;
     locked.current = true;
     setBusy(true);
     setError("");
@@ -89,6 +124,7 @@ export function Participant({ code }: { code: string }) {
           text: draft.text,
           requestId: draft.requestId,
           token: identity.token,
+          channel: session.channel,
         }),
         motion?.launch(gesture),
       ]);
@@ -109,7 +145,6 @@ export function Participant({ code }: { code: string }) {
       setBusy(false);
     }
   }
-  if (!session) return <Waiting error={failure} retry={reload} />;
   const open = session.status === "open",
     long = session.question.length > 130;
   const canSend = open && !busy && !!draft.text.trim();
@@ -140,7 +175,7 @@ export function Participant({ code }: { code: string }) {
             <h2>{session.status === "closed" ? "Collecte terminée" : "La collecte va commencer"}</h2>
             <p>
               {session.status === "closed"
-                ? "Merci pour votre participation."
+                ? "Merci ! Gardez cet écran ouvert pour la suite de l’atelier."
                 : "Gardez cet écran ouvert."}
             </p>
             {draft.text && <p>Votre texte reste sur cet appareil.</p>}
