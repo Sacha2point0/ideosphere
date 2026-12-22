@@ -274,18 +274,20 @@ export class AIRouter {
   private store?: KeyStore;
   private saved = new Set<RemoteProvider>();
   private updating = new Set<RemoteProvider>();
-  private keychain?: Connections["keychain"];
+  private keyStorage?: Connections["keyStorage"];
 
-  async attachKeychain(store: KeyStore) {
+  private legacy?: KeyStore;
+  async attachKeyStore(store: KeyStore, legacy?: KeyStore) {
+    this.legacy = legacy;
     try {
       const accounts = (await store("list")).split(",");
       this.saved = new Set(
         remoteProviderSchema.options.filter((id) => id !== "custom" && accounts.includes(id)),
       );
       this.store = store;
-      this.keychain = "available";
+      this.keyStorage = "available";
     } catch {
-      this.keychain = "unavailable";
+      this.keyStorage = "unavailable";
     }
   }
 
@@ -303,7 +305,14 @@ export class AIRouter {
         await this.store("forget", id);
         this.saved.delete(id);
       } else {
-        const key = change.action === "save" ? change.key : this.temporaryKeys.get(id);
+        if (change.action === "import" && (status !== "missing" || !this.legacy))
+          throw new ModelError("incompatible");
+        const key =
+          change.action === "save"
+            ? change.key
+            : change.action === "import"
+              ? await this.legacy!("read", id)
+              : this.temporaryKeys.get(id);
         if (!key) throw new ModelError("incompatible");
         await this.store("save", id, key);
         this.saved.add(id);
@@ -346,7 +355,8 @@ export class AIRouter {
       else if (this.temporaryKeys.has(id)) states[id] = "temporary";
       else states[id] = "missing";
     }
-    if (this.keychain) states.keychain = this.keychain;
+    if (this.keyStorage) states.keyStorage = this.keyStorage;
+    if (this.legacy) states.canImport = true;
     return states;
   }
   setTemporaryKey(id: RemoteProvider, key: string | null) {

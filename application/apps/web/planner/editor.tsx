@@ -402,7 +402,9 @@ function Editor({
                   ? "Seul l’enregistrement est proposé."
                   : "Seule la saisie écrite est proposée."}
               {audio &&
-                (a.audio === "later" ? " Transcription après validation." : " Transcription en direct.")}
+                (a.audio === "later"
+                  ? " Transcription et publication automatiques après l’envoi."
+                  : " Transcription en direct.")}
             </p>
           </div>
         )}
@@ -1039,8 +1041,8 @@ export function Planner({ session }: { session?: Session }) {
                         )}
                         {current.audio === "later" && (
                           <p className="hint">
-                            Les enregistrements arrivent sur le Mac. Dans « Audios reçus », choisissez
-                            ceux à transcrire et les pops à publier.
+                            Après chaque envoi, l’IA transcrit l’audio et publie automatiquement les
+                            pops. Selon vos réglages, ces traitements peuvent utiliser des API payantes.
                           </p>
                         )}
                         {bound?.status === "open" && (

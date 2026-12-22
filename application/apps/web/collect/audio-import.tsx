@@ -26,11 +26,13 @@ function destination(route: Route) {
 export function AudioImport({
   id,
   recordings,
+  pending,
   close,
   refresh,
 }: {
   id: string;
   recordings: MobileRecording[];
+  pending: number;
   close: () => void;
   refresh: () => void;
 }) {
@@ -144,7 +146,7 @@ export function AudioImport({
           ? "Relire les pops"
           : result
             ? "Transcription"
-            : recordings.length
+            : recordings.length || pending
               ? "Audios reçus"
               : "Importer un audio"
       }
@@ -161,6 +163,12 @@ export function AudioImport({
       }}
     >
       <div className="audio-import">
+        {pending > 0 && !result && (
+          <p role="status">
+            {pending} audio{pending > 1 ? "s" : ""} en cours de traitement. Les pops apparaîtront
+            automatiquement sur la projection.
+          </p>
+        )}
         {!models && !error && <p role="status">Lecture des réglages IA…</p>}
         {!preview && missing && provider && connections && (
           <>
@@ -280,9 +288,30 @@ export function AudioImport({
                 <strong>{extract.model}</strong>.
               </p>
             )}
+            {recording && extract && !busy && (
+              <>
+                <p>
+                  Pour publier directement, le texte sera analysé {destination(extract)}. Les idées
+                  accompagnées de leurs sources apparaîtront sur la projection.
+                </p>
+                <button
+                  className="primary"
+                  disabled={!validFile || !!missing}
+                  onClick={() =>
+                    void run("Mise en file…", async () => {
+                      await api(path + "retry", "POST", { recording: recording.id });
+                      refresh();
+                      close();
+                    })
+                  }
+                >
+                  Créer et publier les pops
+                </button>
+              </>
+            )}
             {!busy && (
               <button
-                className="primary"
+                className={recording && extract ? "subtle" : "primary"}
                 disabled={!validFile || !!missing}
                 onClick={() => run("Transcription en cours…", transcribe)}
               >

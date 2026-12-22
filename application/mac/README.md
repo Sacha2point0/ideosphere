@@ -10,7 +10,7 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 ## Préparer et enchaîner les collectes
 
-1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Déroulé**.
+1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Modifier le déroulé**.
 2. Préparer deux collectes, par exemple « Les irritants » et « Les solutions ». Activer **Texte** sur chacune, régler leurs questions et leurs durées. Le déroulé s’enregistre automatiquement.
 3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Les participants scannent le QR code de l’atelier et saisissent leur prénom ou pseudo une seule fois. Recueillir quelques idées.
 4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Les téléphones affichent la nouvelle question automatiquement. Pour les retardataires, afficher le même **QR code** depuis la projection.
@@ -18,15 +18,17 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
-**Simuler l’atelier** permet de préparer le direct, le vote, l’approfondissement et l’icebreaker. Ces quatre parcours restent simulés en 0.4.33.
+**Simuler l’atelier** permet de préparer le direct, le vote, l’approfondissement et l’icebreaker. Pour ces quatre parcours, la participation sur téléphone reste simulée.
+
+Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
 
 ## Collecter un enregistrement sur téléphone
 
 1. Dans **Déroulé**, sélectionner une collecte. Activer **Audio**, choisir **En différé** et laisser **Texte** actif pour une collecte mixte. Ouvrir ou reprendre la collecte pour appliquer les réglages.
 2. Partager le QR code de l’atelier. Sur le téléphone, indiquer son prénom ou le nom du groupe. En mode mixte, choisir **Enregistrer**. Avec l’audio seul, la page d’enregistrement s’affiche directement.
 3. Vérifier l’accord des personnes présentes et les informer d’un éventuel traitement par une IA externe. Toucher **Démarrer l’enregistrement**, autoriser le micro et parler. Vérifier le niveau sonore. Garder la page visible et le téléphone déverrouillé.
-4. Appuyer sur **Arrêter** et réécouter la prise. **Télécharger** permet de garder une copie indépendante. Appuyer sur **Valider et envoyer** puis attendre **Audio reçu par le facilitateur**. Si la connexion tombe, revenir au même réseau et choisir **Reprendre l’envoi**. Attendre la réception avant de changer de collecte ou d’arrêter le partage.
-5. Sur le Mac, dans la collecte ouverte, cliquer sur **Audios reçus**. Choisir la prise à partir du pseudo et de l’heure de réception. Vérifier le modèle et la destination puis lancer **Transcrire**. Relire le texte, cliquer sur **Extraire les pops**, vérifier les citations et publier les idées retenues. Une prise publiée est retirée de la liste. Une collecte fermée doit être rouverte pour traiter ses prises.
+4. Appuyer sur **Arrêter** et réécouter la prise. **Télécharger** permet de garder une copie indépendante. Appuyer sur **Valider et envoyer** puis attendre **Audio bien envoyé !**. Si la connexion tombe, revenir au même réseau et choisir **Reprendre l’envoi**. Attendre la réception avant de changer de collecte ou d’arrêter le partage.
+5. Le téléphone affiche **Audio bien envoyé !** après confirmation de la réception complète. Sur la projection, une vignette par prise indique sa durée et les étapes **Transcription** puis **Création des pops**. Les nouveaux envois sont traités automatiquement dans l’ordre de réception selon les réglages IA, avec deux appels potentiellement payants. La publication ne demande aucune validation. Chaque pop conserve les citations exactes et le pseudo du participant. Si la collecte est fermée, si le traitement échoue, si aucune idée n’est identifiée ou si une citation manque, la prise reste disponible jusqu’à 24 h. Utiliser **Relancer** pour recommencer le traitement ou **Consulter** pour reprendre la main. Un nouvel essai peut engendrer de nouveaux frais. Les anciennes prises en attente ne sont pas envoyées automatiquement. Dans **Audios reçus**, choisir **Créer et publier les pops** pour les traiter. L’import de fichiers du Mac garde sa relecture manuelle.
 
 Le téléphone tente de sauvegarder la prise toutes les cinq secondes. En cas de rechargement, rouvrir **Enregistrer** sur le même navigateur avec le même lien et la même identité. Une interruption brutale peut rendre le dernier fragment illisible. La récupération dépend du stockage du navigateur. Les fragments locaux de plus de 24 h sont nettoyés à l’ouverture du module. L’application demande le maintien de l’écran éveillé quand le navigateur le permet.
 
@@ -36,9 +38,9 @@ La limite par prise est de 25 Mo. L’approche de cette limite déclenche l’ar
 
 Dans **Intelligence artificielle → Transcrire l’audio**, choisir **GPT-Transcribe** ou **Whisper local** puis **Enregistrer**. Sur un nouveau Mac, GPT-Transcribe est sélectionné. Les réglages précédents sont conservés lors d’une mise à jour. La transcription locale nécessite FFmpeg dans `/opt/homebrew/bin/ffmpeg` ainsi que `whisper-cli` et `ggml-large-v3-turbo-q5_0.bin` dans `~/Library/Application Support/Ideosphere/Whisper`.
 
-**Extraire les pops** utilise par défaut `gpt-6.2-sol` chez OpenAI, indépendamment de la transcription. Les mots-clés des saisies écrites, les proximités et la reformulation restent sur Qwen. La transcription et l’extraction par OpenAI sont deux appels payants distincts. Aucune requête OpenAI n’est lancée au démarrage. Dans **Intelligence artificielle → OpenAI**, saisir une seule fois la clé et laisser la mémorisation dans le Trousseau cochée. La transcription, l’extraction, la synthèse et les illustrations partagent cette clé. Revenir au même endroit pour la remplacer ou la retirer. Pour une utilisation temporaire, décocher la case. Une clé temporaire saisie depuis cette version peut aussi être mémorisée avant fermeture sans nouvelle saisie.
+**Extraire les pops** utilise par défaut `gpt-6.2-sol` chez OpenAI, indépendamment de la transcription. La transcription et l’extraction par OpenAI sont deux appels payants distincts. Un traitement mobile interrompu peut reprendre au lancement.
 
-Le lanceur Mac communique avec le serveur intégré par deux canaux privés. Seuls les noms des fournisseurs configurés sont recherchés au démarrage. La clé est lue à la demande. Les sauvegardes d’Idéosphère ne la contiennent pas. Après une mise à jour, macOS peut demander de confirmer l’accès au Trousseau. Le test `bash mac/test-keychain.sh` après compilation utilise une entrée fictive isolée et la supprime.
+Dans **Intelligence artificielle**, ouvrir le fournisseur et choisir **Importer depuis le Trousseau** pour copier une ancienne clé ou la saisir une fois en laissant **Mémoriser sur ce Mac** coché. Seul l’import peut demander une autorisation macOS. L’original reste dans le Trousseau. Les appels suivants utilisent un fichier par fournisseur, non chiffré, dans le dossier privé `~/Library/Application Support/Ideosphere/Cles-API` (dossier 0700, fichiers 0600). Un logiciel exécuté sous le même compte peut lire ces fichiers. Ils sont exclus des sauvegardes d’Idéosphère. La clé est commune aux tâches et ateliers. La retirer dans l’application ne la révoque pas chez le fournisseur.
 
 1. Dans une collecte ouverte, choisir **Importer un audio**, puis un fichier en français de 25 Mo maximum (M4A, MP3, MP4, WAV, FLAC, OGG ou WebM).
 2. Vérifier la destination et lancer la transcription. Whisper garde le fichier sur le Mac. GPT-Transcribe reçoit l’audio.

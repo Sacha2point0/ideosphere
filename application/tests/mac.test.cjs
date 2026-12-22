@@ -111,3 +111,40 @@ test(
     ]);
   },
 );
+test("Clés locales • import explicite unique, isolation, redémarrage, retrait", async (t) => {
+  const dir = await temporary(t);
+  const { localKeys } = require("../dist/apps/api/local-keys");
+  const { AIRouter } = require("../dist/packages/ai");
+  const store = localKeys(dir);
+  const router = new AIRouter({});
+  const accesses = [];
+  const old = async (op, id) => {
+    accesses.push([op, id]);
+    return "fictive-uniquement";
+  };
+  await router.attachKeyStore(store, old);
+  assert.deepEqual(accesses, []);
+  const provider = "openai";
+  const state = await router.changeKey({ provider, action: "import" });
+  assert.doesNotMatch(JSON.stringify(state), /fictive/);
+  assert.equal(state.openai, "saved");
+  await assert.rejects(router.changeKey({ provider, action: "import" }));
+  const folder = join(dir, "Cles-API"),
+    path = join(folder, "openai.key");
+  assert.equal((await fs.stat(folder)).mode & 0o777, 0o700);
+  assert.equal((await fs.stat(path)).mode & 0o777, 0o600);
+  const next = new AIRouter({});
+  await next.attachKeyStore(localKeys(dir), old);
+  assert.equal(next.connections().openai, "saved");
+  assert.equal(await store("read", provider), "fictive-uniquement");
+  assert.deepEqual(accesses, [["read", provider]]);
+  await next.changeKey({ provider, action: "save", key: "remplacement-fictif" });
+  assert.equal(await store("read", provider), "remplacement-fictif");
+  await fs.chmod(path, 0o644);
+  await assert.rejects(store("read", provider));
+  await next.changeKey({ provider, action: "forget" });
+  assert.equal(await store("list"), "");
+  await assert.rejects(store("read", "../secret"));
+  await fs.symlink(join(dir, "autre"), path);
+  await assert.rejects(store("read", provider));
+});

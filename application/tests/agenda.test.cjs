@@ -141,6 +141,25 @@ test("Déroulé • collections indépendantes, reprise d’un ancien atelier, s
   assert.equal(restored.sessions.length, 2);
   assert.equal((await call(child)).pops[0].id, after.pops[0].id);
   assert.equal((await call(path)).pops[0].id, first.pops[0].id);
+  const leftover = await call("workshops", {
+    charterId,
+    title: plan.title,
+    question: "",
+    minutes: 0,
+    open: false,
+  });
+  const confirm = { confirm: true, title: plan.title, shared: false };
+  await call(agenda + "/remove", {}, 400);
+  await call(agenda + "/remove", { ...confirm, title: "Autre" }, 409);
+  await call(child + "/agenda/remove", confirm, 404);
+  assert.equal((await call("workshops")).length, 2);
+  await call(agenda + "/remove", confirm);
+  await call(path, undefined, 404);
+  await call(child, undefined, 404);
+  assert.deepEqual(
+    (await call("workshops")).map((w) => w.id),
+    [leftover.id],
+  );
 });
 
 test(
@@ -221,7 +240,7 @@ test(
     await ready;
     const connection = socket.id;
     const previous = await phone();
-  const transition = once(socket, "refresh");
+    const transition = once(socket, "refresh");
     const child = await admin(agenda + "/open", { revision: 1, activity: next.id, replace: id });
     await transition;
     const second = "workshops/" + child.id;
@@ -265,7 +284,13 @@ test(
     const again = await admin(second + "/share", { enabled: true });
     assert.equal(new URL(again.url).searchParams.get("participer"), code);
     assert.equal((await phone()).question, next.prompt);
-    await admin(second + "/share", { enabled: false });
-    assert.equal((await admin(first)).sharing, null);
+    const deletion = { confirm: true, title: plan.title, shared: true };
+    await call(guest, agenda + "/remove", deletion, 403);
+    await admin(agenda + "/remove", { ...deletion, shared: false }, 409);
+    assert.ok(app.get(LiveHub).sharedWorkshop);
+    await admin(agenda + "/remove", deletion);
+    assert.equal(app.get(LiveHub).sharedWorkshop, null);
+    assert.equal((await admin("workshops")).length, 0);
+    assert.equal((await app.get(Store).query("SELECT id FROM collect_participants")).length, 0);
   },
 );

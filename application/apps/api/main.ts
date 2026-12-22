@@ -113,7 +113,9 @@ class SettingsController {
       return await this.ai.changeKey(result.data);
     } catch {
       throw new BadRequestException(
-        "Modification impossible. Vérifiez le Trousseau du Mac et actualisez les réglages.",
+        "action" in result.data && result.data.action === "import"
+          ? "Import impossible. Vérifiez l’accès au Trousseau ou saisissez la clé une fois."
+          : "Impossible de modifier la clé. Vérifiez les permissions du dossier privé sur ce Mac.",
       );
     }
   }

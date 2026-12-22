@@ -91,3 +91,21 @@
   color: var(--paper);
   min-height: 44px;
 }
+.voice-success {
+  display: grid;
+  place-items: center;
+  width: 60px;
+  height: 60px;
+  border-radius: 50%;
+  color: var(--hi);
+  background: var(--board);
+}
+.voice-success svg {
+  width: 36px;
+  height: 36px;
+  stroke-width: 3;
+}
+.voice-confirm {
+  font-size: clamp(24px, 7vw, 36px);
+  letter-spacing: -0.035em;
+}

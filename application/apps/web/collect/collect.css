@@ -247,7 +247,7 @@
   margin-bottom: 15px;
 }
 .recent-list {
-  max-height: 240px;
+  max-height: min(45vh, 390px);
   overflow: auto;
 }
 .recent-list a {
@@ -1730,4 +1730,202 @@ details.guest-question {
     padding: 0;
     border: 0;
   }
+}
+.audio-progress {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  overflow-x: auto;
+  flex: none;
+  padding: 6px var(--edge);
+}
+.audio-chip {
+  display: flex;
+  align-items: center;
+  border-radius: 18px;
+  gap: 10px;
+  padding: 4px 16px;
+  min-height: 48px;
+  white-space: nowrap;
+  font-weight: 650;
+  font-size: clamp(15px, 1.3vw, 22px);
+  background: var(--paper);
+  color: var(--board);
+}
+.audio-chip[data-active="true"] {
+  background: var(--hi);
+}
+.audio-chip svg {
+  width: 1.35em;
+  height: 1.35em;
+}
+.audio-chip button {
+  min-height: 40px;
+  color: inherit;
+  font-size: 0.9em;
+  text-decoration: underline;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .audio-chip[data-active="true"] svg {
+    animation: voicePulse 0.85s ease-in-out infinite alternate;
+  }
+  @keyframes voicePulse {
+    from {
+      transform: scaleY(0.5);
+    }
+    to {
+      transform: scaleY(1.1);
+    }
+  }
+}
+.workshop-row .work-play,
+.workshop-row .work-remove,
+.recent-list .workshop-row > a.plan-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding-inline: 13px;
+  border-radius: 10px;
+  white-space: nowrap;
+  font-weight: 650;
+  font-size: 14px;
+}
+.workshop-row .work-play {
+  background: var(--plum);
+  color: white;
+}
+.workshop-row .work-play:not(:disabled):hover {
+  background: #582169;
+  color: white;
+}
+.workshop-row .work-remove {
+  color: #96364a;
+}
+.workshop-row .work-remove:not(:disabled):hover {
+  color: #842038;
+  background: #fff0f2;
+}
+.workshop-row button svg,
+.recent-list .workshop-row > a.plan-link svg {
+  display: block;
+  width: 17px;
+  height: 17px;
+}
+.work-confirm {
+  margin-top: 22px;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+.work-confirm .primary {
+  background: #a32c42;
+}
+.work-confirm .primary:not(:disabled):hover {
+  background: #822339;
+}
+@media (max-width: 1080px) {
+  .workshop-row {
+    gap: 5px;
+  }
+  .workshop-row .work-remove span {
+    display: none;
+  }
+  .workshop-row .work-remove {
+    min-width: 44px;
+    justify-content: center;
+  }
+}
+@media (max-width: 830px) {
+  .workshop-row {
+    flex-wrap: wrap;
+    padding-bottom: 10px;
+    gap: 6px;
+  }
+  .recent-list .workshop-row > a:first-child {
+    flex: 1 0 100%;
+    padding-bottom: 6px;
+  }
+  .workshop-row .work-remove {
+    margin-left: auto;
+  }
+  .recent-list .workshop-row > a.plan-link,
+  .workshop-row .work-play {
+    padding-inline: 10px;
+    font-size: 13px;
+  }
+}
+.sequence-screen {
+  min-height: 100dvh;
+  padding: 3vw;
+  display: flex;
+  flex-direction: column;
+}
+.sequence-screen header,
+.sequence-screen a,
+.sequence-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.sequence-screen header {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+.sequence-screen a {
+  color: inherit;
+  text-decoration: none;
+  font-weight: 650;
+}
+.sequence-screen section {
+  margin: auto;
+  text-align: center;
+  padding: 5vh 0;
+  max-width: 65rem;
+}
+.sequence-screen h1 {
+  font-size: clamp(36px, 6vw, 92px);
+  line-height: 1.04;
+  margin: 24px auto;
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sequence-screen section p,
+.sequence-screen li {
+  font-size: clamp(22px, 2.7vw, 46px);
+  text-wrap: balance;
+  overflow-wrap: anywhere;
+}
+.sequence-screen ul {
+  list-style: none;
+  padding: 0;
+}
+.sequence-screen small {
+  display: block;
+  margin-top: 8vh;
+  font-size: 15px;
+}
+.sequence-nav {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  gap: 4px;
+}
+.sequence-nav button {
+  display: grid;
+  place-items: center;
+  min-height: 44px;
+  min-width: 44px;
+  color: inherit;
+  border-radius: 12px;
+}
+.sequence-nav button:disabled {
+  opacity: 0.35;
+}
+.sequence-nav button:not(:disabled):hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+  color: inherit;
+}
+.sequence-nav [role="alert"] {
+  white-space: normal;
+  max-width: 32ch;
+  font-size: 14px;
 }

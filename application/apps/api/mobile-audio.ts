@@ -68,6 +68,7 @@ export async function receive(
   session: string,
   participant: string,
   part: Part & { bytes: Buffer },
+  modelRevision?: number,
 ) {
   return store.transaction(async (q) => {
     const [active] = await q(
@@ -119,17 +120,18 @@ export async function receive(
       hex,
     ]);
     const next = written + part.bytes.length;
-    await q("UPDATE mobile_recordings SET written=$1,state=$2,received=now() WHERE id=$3", [
-      next,
-      next === part.size ? "ready" : "uploading",
-      part.id,
-    ]);
+    const ready = next === part.size;
+    await q(
+      `UPDATE mobile_recordings SET written=$1,state=$2,received=now(),
+      processing=CASE WHEN $4::integer>0 THEN 'queued' END,model_revision=nullif($4,0) WHERE id=$3`,
+      [next, ready ? "ready" : "uploading", part.id, ready ? (modelRevision ?? 0) : 0],
+    );
     return { written: next, complete: next === part.size };
   });
 }
 export async function inbox(store: Store, session: string) {
   return store.query<MobileRecording>(
-    `SELECT r.id,p.alias AS author, r.seconds,r.size,r.format,
+    `SELECT r.id,r.processing,p.alias AS author, r.seconds,r.size,r.format,
     floor(extract(epoch from r.received)*1000)::float8 AS received
     FROM mobile_recordings r JOIN collect_participants p ON p.id=r.participant
     WHERE r.session=$1 AND state='ready' AND received>now()-interval '24 hours' ORDER BY received`,
@@ -167,7 +169,7 @@ export async function finishRecording(
   state: "removed" | "published",
 ) {
   const [changed] = await query(
-    "UPDATE mobile_recordings SET state=$3 WHERE id=$1 AND session=$2 AND state='ready' RETURNING id",
+    "UPDATE mobile_recordings SET state=$3,processing=NULL WHERE id=$1 AND session=$2 AND state='ready' RETURNING id",
     [id, session, state],
   );
   if (!changed) throw new ConflictException("Cet enregistrement a déjà été traité ou a expiré.");

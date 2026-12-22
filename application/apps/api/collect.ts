@@ -15,6 +15,7 @@ import {
 import type { Request } from "express";
 import { finishRecording, inbox, loadRecording, readPart, receive } from "./mobile-audio";
 import { Recordings } from "./audio";
+import { AutomaticAudio } from "./automatic-audio";
 import { createHash, randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -86,7 +87,15 @@ export class CollectController {
     private store: Store,
     private live: LiveHub,
     private ai: AIRouter,
-  ) {}
+  ) {
+    this.automatic = new AutomaticAudio(
+      store,
+      ai,
+      (id) => live.notify(id, "", false),
+      (id, ticket, indices, drafts) => this.publishDraft(id, ticket, indices, drafts),
+    );
+  }
+  private automatic: AutomaticAudio;
   private async find(value: string) {
     const [row] = await this.store.query<Row>("SELECT * FROM collect_sessions WHERE id=$1", [value]);
     if (!row) throw new NotFoundException("Atelier introuvable. Vérifiez le lien.");
@@ -129,6 +138,7 @@ export class CollectController {
     const expire = () =>
       this.store.query("DELETE FROM mobile_recordings WHERE received<=now()-interval '24 hours'");
     await expire();
+    await this.automatic.start();
     this.cleanup = setInterval(
       () => void expire().catch(() => console.error("Nettoyage des audios différé.")),
       15 * 60000,
@@ -140,6 +150,7 @@ export class CollectController {
     for (const { id } of rows) this.schedule(id);
   }
   onModuleDestroy() {
+    this.automatic.stop();
     clearInterval(this.cleanup);
     this.closing = true;
     for (const timer of this.jobs.values()) clearTimeout(timer);
@@ -438,12 +449,37 @@ export class CollectController {
     this.live.notify(id, "", false);
     return { ok: true };
   }
+  @Post("workshops/:id/audio/retry")
+  async retryRecording(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { recording } = check(z.strictObject({ recording: z.string().regex(/^[a-f0-9]{32}$/) }), body);
+    const [queued] = await this.store.query(
+      `UPDATE mobile_recordings SET processing='queued',
+      model_revision=(SELECT revision FROM model_settings WHERE singleton)
+      WHERE id=$1 AND session=$2 AND state='ready' AND received>now()-interval '24 hours'
+      AND (processing IS NULL OR processing IN ('failed','empty','unverified','settings'))
+      AND EXISTS(SELECT 1 FROM collect_sessions WHERE id=$2 AND data->>'status'='open')
+      RETURNING id`,
+      [recording, id],
+    );
+    if (!queued) throw new ConflictException("Cette prise ne peut plus être relancée.");
+    this.live.notify(id, "", false);
+    this.automatic.schedule();
+    return { ok: true };
+  }
   @Post("workshops/:id/audio/transcribe")
   async transcribe(@Param("id", ParseUUIDPipe) id: string, @Req() req: Request) {
     if ((await this.find(id)).data.status !== "open") throw new ConflictException("Ouvrez la collecte.");
     const mobile = req.is("application/json")
       ? check(z.strictObject({ recording: z.string().regex(/^[a-f0-9]{32}$/) }), req.body)
       : undefined;
+    if (mobile) {
+      const [busy] = await this.store.query(
+        `SELECT 1 FROM mobile_recordings WHERE id=$1 AND session=$2
+        AND processing IN ('queued','transcribing','extracting')`,
+        [mobile.recording, id],
+      );
+      if (busy) throw new ConflictException("Traitement automatique en cours.");
+    }
     return this.recordings.transcribe(
       this.ai,
       await this.store.getModels(),
@@ -479,11 +515,15 @@ export class CollectController {
       }),
       body,
     );
-    const source = this.recordings.source(id, ticket);
+    return this.publishDraft(id, ticket, indices, this.recordings);
+  }
+  private async publishDraft(id: string, ticket: string, indices: number[], drafts: Recordings) {
+    const source = drafts.source(id, ticket);
     const result = await this.store.transaction(async (q) => {
       const [row] = await q<Row>("SELECT * FROM collect_sessions WHERE id=$1 FOR UPDATE", [id]);
       if (!row) throw new NotFoundException("Collecte introuvable.");
-      const receipt = this.recordings.publish(id, row.data, ticket, indices);
+      if (row.data.inactive) throw new ConflictException("Cette collecte n’est plus active.");
+      const receipt = drafts.publish(id, row.data, ticket, indices);
       if (receipt?.duplicate) return receipt;
       if (source) await finishRecording(q, id, source.id, "published");
       await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
@@ -493,7 +533,7 @@ export class CollectController {
       return { ok: true };
     });
     this.live.notify(id, "", false);
-    this.recordings.discard(id, ticket);
+    drafts.discard(id, ticket);
     return result;
   }
 
@@ -647,8 +687,14 @@ export class CollectController {
     const { actor, row } = await this.sender(code, token, req.get("x-collection") ?? "");
     if (!row.data.mobileAudio || row.data.status !== "open")
       throw new ConflictException("L’audio est fermé pour cette collecte.");
-    const receipt = await receive(this.store, row.id, actor.id, await readPart(req));
-    if (receipt.complete) this.live.notify(row.id, code, false);
+    const part = await readPart(req);
+    const final = part.offset + part.bytes.length === part.size;
+    const revision = final ? (await this.store.getModels()).revision : undefined;
+    const receipt = await receive(this.store, row.id, actor.id, part, revision);
+    if (receipt.complete) {
+      this.live.notify(row.id, code, false);
+      this.automatic.schedule();
+    }
     return receipt;
   }
   @Post("participate/:code/ideas")

@@ -57,6 +57,10 @@ export function PhoneAudio({
   const [note, warn] = useState("");
   const [retry, setRetry] = useState(false);
   const player = useRef<HTMLAudioElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (visible && phase === "sent") panel.current?.scrollIntoView({ block: "nearest" });
+  }, [visible, phase]);
   const meter = useRef<HTMLDivElement>(null);
   const stop = useRef<((reason?: string) => void) | undefined>(undefined);
   const generation = useRef(0);
@@ -264,11 +268,11 @@ export function PhoneAudio({
     setProgress(0);
     try {
       await sendClip(base, token, channel, clip, setProgress);
+      setClip(undefined);
+      setPhase("sent");
       await erase(scope).catch(() =>
         warn("Audio reçu. Le navigateur n’a pas pu retirer sa copie locale."),
       );
-      setClip(undefined);
-      setPhase("sent");
     } catch (e) {
       setPhase("review");
       setRetry(true);
@@ -290,13 +294,19 @@ export function PhoneAudio({
   }
   return (
     <section className="guest-form phone-audio" hidden={!visible} aria-label="Enregistrement audio">
-      <div className="voice-panel">
+      <div className="voice-panel" ref={panel}>
         <strong>{alias}</strong>
-        <span className="voice-time">{duration(clip?.seconds ?? (phase === "sent" ? 0 : elapsed))}</span>
+        {phase === "sent" ? (
+          <span className="voice-success">
+            <Check aria-hidden="true" />
+          </span>
+        ) : (
+          <span className="voice-time">{duration(clip?.seconds ?? elapsed)}</span>
+        )}
         <div className="voice-meter" ref={meter} hidden={!active} aria-label="Niveau du microphone">
           <i />
         </div>
-        <span role="status">
+        <span role="status" className={phase === "sent" ? "voice-confirm" : undefined}>
           {phase === "loading"
             ? "Ouverture…"
             : phase === "prompt"
@@ -308,7 +318,7 @@ export function PhoneAudio({
                   : sending
                     ? "Envoi · " + progress + " %"
                     : phase === "sent"
-                      ? "Audio reçu par le facilitateur"
+                      ? "Audio bien envoyé !"
                       : clip
                         ? "À réécouter avant l’envoi"
                         : "Micro éteint"}
@@ -317,21 +327,26 @@ export function PhoneAudio({
           <audio ref={player} controls preload="metadata" src={url} aria-label="Réécouter la prise" />
         )}
       </div>
-      {!clip && !active && open && (
+      {!clip && !active && open && phase !== "sent" && (
         <p>
-          Demandez l’accord du groupe avant chaque prise. Après votre envoi, le facilitateur pourra
-          utiliser une IA locale ou externe pour transcrire les échanges et en extraire les idées.
+          Demandez l’accord du groupe. Après l’envoi, l’IA transcrit automatiquement l’audio et publie
+          les idées sur l’écran de l’atelier. L’audio et le texte peuvent être transmis à un fournisseur
+          externe.
         </p>
       )}
       {active && <p>Gardez cet écran ouvert. Ne verrouillez pas le téléphone.</p>}
       {clip && (
         <p>
-          Après réception, le téléphone retire sa copie. Sur le Mac, la prise expire après 24 h ou dès sa
-          publication ou sa suppression.
+          L’IA peut traiter cet audio à distance. Les idées seront affichées automatiquement. Après
+          réception, le téléphone retire sa copie. Sur le Mac, la prise est effacée après publication ou
+          au bout de 24 h.
         </p>
       )}
       {phase === "sent" && (
-        <p>Le facilitateur peut maintenant transcrire votre prise et publier les idées.</p>
+        <p>
+          L’atelier a reçu votre enregistrement. Vous pouvez faire une nouvelle prise pendant la création
+          des pops.
+        </p>
       )}
       {note && <p role="alert">{note}</p>}
       {clip && !open && <p>Téléchargez une copie ou attendez la réouverture de la collecte.</p>}
@@ -384,7 +399,7 @@ export function PhoneAudio({
           <button className="send-btn" disabled={busy || phase === "loading"} onClick={begin}>
             {phase === "sent" ? (
               <>
-                <Check />
+                <Mic />
                 Nouvelle prise
               </>
             ) : (

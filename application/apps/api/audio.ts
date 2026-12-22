@@ -94,19 +94,19 @@ export class Recordings {
     router: AIRouter,
     models: ModelSettings,
     workshop: string,
-    req: Request,
+    req: Request | undefined,
     mobile?: MobileSource & { bytes: Buffer; format: "mp4" | "webm" },
   ) {
     const route = routeFor(
       models,
       "transcribe",
-      Number(req.get("x-model-revision")),
-      req.get("x-confirm-remote") === "true",
+      req ? Number(req.get("x-model-revision")) : models.revision,
+      req ? req.get("x-confirm-remote") === "true" : !!mobile,
     );
-    const ext = mobile?.format ?? req.get("x-audio-format") ?? "";
-    if ((!mobile && !req.is("application/octet-stream")) || !Object.hasOwn(audioTypes, ext))
+    const ext = mobile?.format ?? req?.get("x-audio-format") ?? "";
+    if ((!mobile && !req?.is("application/octet-stream")) || !Object.hasOwn(audioTypes, ext))
       throw new BadRequestException("Format audio non pris en charge.");
-    const length = mobile?.bytes.length ?? Number(req.get("content-length"));
+    const length = mobile?.bytes.length ?? Number(req?.get("content-length"));
     const limit = route.provider === "gemini" ? 14_000_000 : audioLimit;
     if (length > limit) throw new PayloadTooLargeException("Fichier audio trop volumineux.");
     if (this.pending.has(workshop)) throw new ConflictException("Une transcription est déjà en cours.");
@@ -114,7 +114,7 @@ export class Recordings {
     try {
       let n = mobile?.bytes.length ?? 0;
       const chunks: Buffer[] = mobile ? [mobile.bytes] : [];
-      if (!mobile)
+      if (!mobile && req)
         for await (const chunk of req) {
           n += chunk.length;
           if (n > limit) throw new PayloadTooLargeException("Fichier audio trop volumineux.");

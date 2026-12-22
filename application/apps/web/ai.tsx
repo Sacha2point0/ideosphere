@@ -219,7 +219,7 @@ export function Models({
                 {status === "server"
                   ? "Clé du serveur"
                   : status === "saved"
-                    ? "Trousseau du Mac"
+                    ? "Sur ce Mac"
                     : status === "temporary"
                       ? "Clé temporaire"
                       : status === "missing"

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
   FileAudio,
+  AudioLines,
   CheckCheck,
   ChevronDown,
   Expand,
@@ -37,6 +38,8 @@ import type { Command, HostSession, Pop } from "../../../packages/contracts/coll
 import { variables, Atom } from "../preview";
 import { api } from "../api";
 import { useSession, Waiting, Brand, Connection, message } from "./shared";
+import { inProgress, type AudioStage } from "../../../packages/contracts/audio";
+import { Player } from "./player";
 import { AudioImport } from "./audio-import";
 import { Effects, Invite, Settings, TimerControls, PopEditor } from "./controls";
 import { Arrival, useEffects } from "./arrival";
@@ -52,6 +55,57 @@ import {
 } from "../../../packages/contracts/groups";
 import { GroupDetail, MoveDialog, groupPaints } from "./bento";
 import { Themes } from "./themes";
+
+const audioLabels: Record<AudioStage, string> = {
+  queued: "Audio reçu",
+  transcribing: "Transcription…",
+  extracting: "Création des pops…",
+  settings: "Réglages IA à vérifier",
+  failed: "Traitement interrompu",
+  empty: "Aucune idée détectée",
+  unverified: "Sources à vérifier",
+};
+function AudioProgress({ session, review }: { session: HostSession; review: (id: string) => void }) {
+  const [error, warn] = useState("");
+  const [busy, work] = useState(false);
+  const receipts = session.recordings?.filter((r) => r.processing);
+  if (!receipts?.length) return null;
+  return (
+    <div className="audio-progress" role="region" aria-label="Traitement des audios">
+      {receipts.map((r) => (
+        <div className="audio-chip" key={r.id} data-active={inProgress(r.processing)}>
+          <AudioLines aria-hidden="true" />
+          <span role="status">
+            Audio · {Math.floor(r.seconds / 60)}:{String(r.seconds % 60).padStart(2, "0")} ·{" "}
+            {audioLabels[r.processing!]}
+          </span>
+          {!inProgress(r.processing) && session.status === "open" && (
+            <>
+              <button onClick={() => review(r.id)}>Consulter</button>
+              <button
+                disabled={busy}
+                onClick={async () => {
+                  work(true);
+                  warn("");
+                  try {
+                    await api("workshops/" + session.id + "/audio/retry", "POST", { recording: r.id });
+                  } catch (e) {
+                    warn(message(e));
+                  } finally {
+                    work(false);
+                  }
+                }}
+              >
+                Relancer
+              </button>
+            </>
+          )}
+        </div>
+      ))}
+      {error && <span role="alert">{error}</span>}
+    </div>
+  );
+}
 
 function KeywordStatus({ session }: { session: HostSession }) {
   const [busy, working] = useState(false),
@@ -125,6 +179,7 @@ export function Projection({ id }: { id: string }) {
   const [selected, select] = useState(new Set<string>());
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>();
+  const [reviewId, review] = useState("");
   const [themes, setThemes] = useState<{ group?: number }>();
   const [fullscreen, expand] = useState(!!document.fullscreenElement);
   const [showAll, setShowAll] = useState(false);
@@ -336,6 +391,7 @@ export function Projection({ id }: { id: string }) {
     );
   const isOpen = session.status === "open",
     removed = session.pops.filter((p) => p.deleted);
+  const pendingAudio = session.recordings?.filter((r) => inProgress(r.processing)).length ?? 0;
   const restorable = removed.find((p) => p.id === undo) ?? removed.at(-1);
   const first = active.find((p) => p.id === ids[0]);
   const props = { session, command, close, error };
@@ -448,6 +504,7 @@ export function Projection({ id }: { id: string }) {
         </div>
       </header>
       <div className="host-meta">
+        <Player compact />
         <h1>
           {groups.length
             ? groups.length + " groupe" + (groups.length > 1 ? "s" : "")
@@ -492,6 +549,13 @@ export function Projection({ id }: { id: string }) {
       </div>
       <Connection offline={offline} />
       <KeywordStatus session={session} />
+      <AudioProgress
+        session={session}
+        review={(rid) => {
+          review(rid);
+          open("audio");
+        }}
+      />
       <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
         {active.length ? (
           <Constellation
@@ -645,13 +709,21 @@ export function Projection({ id }: { id: string }) {
               </button>
             )}
             {isOpen && (
-              <button onClick={() => open("audio")}>
+              <button
+                onClick={() => {
+                  review("");
+                  open("audio");
+                }}
+              >
                 <FileAudio />
-                {session.recordings?.length
-                  ? "Audios reçus · " + session.recordings.length
-                  : session.mobileAudio
-                    ? "Audios reçus · 0"
-                    : "Importer un audio"}
+                {session.recordings?.some((r) => !inProgress(r.processing))
+                  ? "Audios reçus · " +
+                    session.recordings.filter((r) => !inProgress(r.processing)).length
+                  : pendingAudio
+                    ? "Audios en cours · " + pendingAudio
+                    : session.mobileAudio
+                      ? "Audios reçus · 0"
+                      : "Importer un audio"}
               </button>
             )}
             {lassoButton}
@@ -743,7 +815,10 @@ export function Projection({ id }: { id: string }) {
         <AudioImport
           key={id}
           id={id}
-          recordings={session.recordings ?? []}
+          pending={pendingAudio}
+          recordings={(session.recordings ?? [])
+            .filter((r) => !inProgress(r.processing))
+            .sort((a, b) => Number(b.id === reviewId) - Number(a.id === reviewId))}
           close={close}
           refresh={reload}
         />

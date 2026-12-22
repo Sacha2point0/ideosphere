@@ -1,11 +1,22 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowRight, ChevronRight, Monitor, UsersRound, Plus, ChevronDown } from "lucide-react";
+import {
+  ArrowRight,
+  ChevronRight,
+  Monitor,
+  UsersRound,
+  Plus,
+  ChevronDown,
+  Pencil,
+  Play,
+  Trash2,
+} from "lucide-react";
 import type { Charter } from "../../../packages/contracts";
 import type { Fields, SessionItem } from "../../../packages/contracts/collect";
 import { api } from "../api";
 import { variables } from "../preview";
 import { MacStatus } from "./mac-status";
-import { SetupFields, Brand, message } from "./shared";
+import { playWorkshop } from "./play";
+import { SetupFields, Brand, message, Dialog } from "./shared";
 
 export function Workshops({
   desktop,
@@ -24,6 +35,28 @@ export function Workshops({
   const [list, setList] = useState<SessionItem[]>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [removing, remove] = useState<SessionItem>();
+  const [actionError, report] = useState("");
+  const [acting, setActing] = useState("");
+  async function action(w: SessionItem, kind: "remove" | "play") {
+    if (acting) return;
+    report("");
+    setActing(w.id);
+    try {
+      if (kind === "play") return await playWorkshop(w.id);
+      await api("workshops/" + w.id + "/agenda/remove", "POST", {
+        confirm: true,
+        title: w.title,
+        shared: w.shared,
+      });
+      setList((old) => old?.filter((item) => item.id !== w.id));
+      remove(undefined);
+    } catch (e) {
+      report(message(e));
+    } finally {
+      setActing("");
+    }
+  }
   useEffect(() => {
     let active = true;
     const refresh = () => {
@@ -104,14 +137,85 @@ export function Workshops({
                 <a
                   className="plan-link"
                   href={"/deroule.html?id=" + w.id}
-                  aria-label={"Préparer le déroulé de " + w.title}
+                  aria-label={"Modifier le déroulé de " + w.title}
                 >
-                  Déroulé
+                  <Pencil /> Modifier le déroulé
                 </a>
+                <button
+                  className="work-play"
+                  disabled={!!acting}
+                  aria-label={"Jouer l’atelier " + w.title}
+                  onClick={() => void action(w, "play")}
+                >
+                  <Play /> Jouer
+                </button>
+                <button
+                  className="work-remove"
+                  disabled={!!acting}
+                  aria-label={"Supprimer l’atelier " + w.title}
+                  title="Supprimer l’atelier"
+                  onClick={() => {
+                    report("");
+                    remove(w);
+                  }}
+                >
+                  <Trash2 />
+                  <span>Supprimer</span>
+                </button>
               </div>
             ))}
           </div>
         </div>
+      )}
+      {actionError && !removing && (
+        <p className="row-error" role="alert">
+          {actionError}
+        </p>
+      )}
+      {removing && (
+        <Dialog
+          title="Supprimer cet atelier ?"
+          close={() => {
+            if (!acting) {
+              remove(undefined);
+              report("");
+            }
+          }}
+        >
+          <p>
+            <strong>{removing.title}</strong> · {new Date(removing.created).toLocaleDateString("fr-FR")}{" "}
+            · {removing.count} pop{removing.count === 1 ? "" : "s"}
+          </p>
+          <p>
+            Le déroulé, toutes les contributions et les audios en attente seront supprimés de
+            l’application. Les sauvegardes antérieures restent disponibles.
+          </p>
+          {removing.shared && <p>Le partage sera coupé pour les téléphones connectés.</p>}
+          {actionError && (
+            <p role="alert" className="row-error">
+              {actionError}
+            </p>
+          )}
+          <div className="line work-confirm">
+            <button
+              className="subtle"
+              disabled={!!acting}
+              onClick={() => {
+                remove(undefined);
+                report("");
+              }}
+            >
+              Annuler
+            </button>
+            <button
+              className="primary"
+              disabled={!!acting}
+              onClick={() => void action(removing, "remove")}
+            >
+              <Trash2 /> Supprimer l’atelier
+            </button>
+          </div>
+        </Dialog>
       )}
       <div className="create-grid">
         <form className="create-live" onSubmit={create}>

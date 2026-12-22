@@ -182,7 +182,7 @@ test("Une autre API suit l’adresse HTTPS du serveur, sans écraser ses clés",
   assert.equal(aiSchema.safeParse(setup("kimi", "texte", "embed_pops", false)).success, false);
 });
 
-test("Le Trousseau partage une clé entre tâches, sans exposer sa valeur ni la lire à l’ouverture", async () => {
+test("Le stockage privé partage une clé entre tâches, sans exposer sa valeur ni la lire à l’ouverture", async () => {
   const values = new Map(),
     calls = [];
   let reads = 0,
@@ -203,7 +203,7 @@ test("Le Trousseau partage une clé entre tâches, sans exposer sa valeur ni la 
       calls.push(opts.headers.Authorization);
       return Response.json(success);
     });
-    await router.attachKeychain(store);
+    await router.attachKeyStore(store);
     return router;
   };
   const provider = "openai";
@@ -235,7 +235,7 @@ test("Le Trousseau partage une clé entre tâches, sans exposer sa valeur ni la 
     next.run(setup(provider, "test", "edit_content", false), "edit_content", mockChat),
     { code: "unconfigured" },
   );
-  assert.equal((await launch()).connections().keychain, "unavailable");
+  assert.equal((await launch()).connections().keyStorage, "unavailable");
   locked = false;
   assert.equal((await next.changeKey({ provider, action: "forget" })).openai, "missing");
   assert.equal((await launch()).connections().openai, "missing");

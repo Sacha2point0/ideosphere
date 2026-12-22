@@ -108,6 +108,9 @@ export class Store {
       participant uuid NOT NULL REFERENCES collect_participants(id) ON DELETE CASCADE,
       format text NOT NULL, size integer NOT NULL, seconds integer NOT NULL, written integer NOT NULL DEFAULT 0,
       state text NOT NULL DEFAULT 'uploading', received timestamptz NOT NULL DEFAULT now())`);
+    // Existing receipts remain manual. Only newly completed phone uploads enter the queue.
+    await store.query("ALTER TABLE mobile_recordings ADD COLUMN IF NOT EXISTS processing text");
+    await store.query("ALTER TABLE mobile_recordings ADD COLUMN IF NOT EXISTS model_revision integer");
     await store.query(`CREATE TABLE IF NOT EXISTS mobile_parts(
       recording text NOT NULL REFERENCES mobile_recordings(id) ON DELETE CASCADE,
       start_byte integer NOT NULL, bytes bytea NOT NULL, PRIMARY KEY(recording,start_byte))`);

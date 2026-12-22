@@ -29,10 +29,24 @@ test("Audio mobile • collecte mixte, reprise par fragments, autorisations, sou
   bytes.writeUInt32BE(0x1a45dfa3);
   const phrase = "Nous avons besoin de temps.";
   const calls = [];
+  let release,
+    rejectAudio = false;
+  const gate = new Promise((resolve) => {
+    release = resolve;
+  });
+  async function until(fn) {
+    for (let i = 0; i < 200; i++) {
+      if (await fn()) return;
+      await new Promise((resolve) => setTimeout(resolve, 20));
+    }
+    assert.fail("Traitement audio non terminé");
+  }
   app.get(AIRouter).run = async (_, task, input) => {
     if (task === "suggest_keyword") return require("./keywords-fixture.cjs").labels(input);
     calls.push(task);
     if (task === "transcribe") {
+      if (rejectAudio) throw Error("indisponible");
+      await gate;
       assert.equal(input.filename, "atelier.webm");
       assert.deepEqual(Buffer.from(await input.audio.arrayBuffer()), bytes);
       return phrase;
@@ -130,23 +144,15 @@ test("Audio mobile • collecte mixte, reprise par fragments, autorisations, sou
   assert.equal(received.length, 1);
   assert.equal(received[0].author, "Groupe A");
   assert.equal((await phone()).recordings, undefined);
-  assert.deepEqual(calls, []);
   const path = first + "/audio/";
-  const transcribe = (status, confirm = true) =>
-    call(path + "transcribe", { recording }, status, "POST", host, {
-      "X-Model-Revision": "1",
-      "X-Confirm-Remote": String(confirm),
-    });
   await call(path + "transcribe", { recording }, 403, "POST", guest);
-  await transcribe(400, false);
-  assert.deepEqual(calls, []);
-  const { ticket } = await transcribe(201);
-  await call(path + "extract", { ticket, revision: 1, confirmRemote: true });
+  await until(async () => (await call(first)).recordings[0]?.processing === "transcribing");
+  await call(path + "transcribe", { recording }, 409);
+  await part(audioPartSize);
+  assert.deepEqual(calls, ["transcribe"]);
+  release();
+  await until(async () => !(await call(first)).recordings.length);
   assert.deepEqual(calls, ["transcribe", "extract_pops"]);
-  await call(path + "publish", { ticket, indices: [1] }, 400);
-  assert.equal((await call(first)).recordings.length, 1);
-  await call(path + "publish", { ticket, indices: [0] });
-  await call(path + "publish", { ticket, indices: [0] });
   const published = await call(first);
   assert.equal(published.recordings.length, 0);
   assert.equal(published.pops.filter((p) => p.recording).length, 1);
@@ -155,7 +161,8 @@ test("Audio mobile • collecte mixte, reprise par fragments, autorisations, sou
   assert.equal(pop.source, phrase);
   assert.equal(pop.recording.id, recording);
   assert.equal((await db.query("SELECT recording FROM mobile_parts")).length, 0);
-  await transcribe(404);
+  await call(path + "transcribe", { recording }, 404);
+  rejectAudio = true;
   assert.equal((await part(0)).complete, true);
   const second = await call(agenda + "/open", { revision: 2, activity: audio.id, replace: id });
   const current = await phone();
@@ -183,7 +190,74 @@ test("Audio mobile • collecte mixte, reprise par fragments, autorisations, sou
   await call(path + "remove", { recording: another }, 409);
   const child = "workshops/" + second.id;
   assert.equal((await call(child)).recordings[0].id, another);
-  await call(child + "/audio/remove", { recording: another });
+  await until(async () => (await call(child)).recordings[0]?.processing === "failed");
+  assert.equal((await call(child)).pops.length, 0);
+  await call(child + "/audio/retry", { recording: another });
+  await call(child + "/audio/retry", { recording: another }, 409);
+  await until(async () => (await call(child)).recordings[0]?.processing === "failed");
+  assert.deepEqual(calls, ["transcribe", "extract_pops", "transcribe", "transcribe"]);
+  // An ungrounded quote never gets projected. Manual recovery still requires consent.
+  const childPath = child + "/audio/";
+  let valid = false;
+  app.get(AIRouter).run = async (_, task) =>
+    task === "transcribe"
+      ? phrase
+      : JSON.stringify({
+          pops: [{ keyword: "Temps", text: phrase, sources: [valid ? phrase : "citation absente"] }],
+        });
+  await call(childPath + "retry", { recording: another });
+  await until(async () => (await call(child)).recordings[0]?.processing === "unverified");
+  assert.equal((await call(child)).pops.length, 0);
+  valid = true;
+  const manual = (status, confirm) =>
+    call(childPath + "transcribe", { recording: another }, status, "POST", host, {
+      "X-Model-Revision": "1",
+      "X-Confirm-Remote": String(confirm),
+    });
+  await manual(400, false);
+  const { ticket } = await manual(201, true);
+  await call(childPath + "extract", { ticket, revision: 1, confirmRemote: true });
+  await call(childPath + "publish", { ticket, indices: [1] }, 400);
+  assert.equal((await call(child)).recordings.length, 1);
+  await call(childPath + "publish", { ticket, indices: [0] });
+  await call(childPath + "publish", { ticket, indices: [0] });
+  assert.equal((await call(child)).pops.length, 1);
+  const sendMp4 = (rid) =>
+    part(
+      0,
+      201,
+      {
+        "X-Recording-Id": rid,
+        "X-Audio-Size": mp4.length,
+        "X-Audio-Format": "mp4",
+        "X-Collection": current.channel,
+      },
+      mp4,
+    );
+  const dropped = rid();
+  app.get(AIRouter).run = async (_, task) =>
+    task === "transcribe" ? phrase : JSON.stringify({ pops: [] });
+  await sendMp4(dropped);
+  await until(async () => (await call(child)).recordings[0]?.processing === "empty");
+  await call(childPath + "remove", { recording: dropped });
+  const firstTake = rid(),
+    secondTake = rid();
+  app.get(AIRouter).run = async (_, task) =>
+    task === "transcribe"
+      ? "Gagner du temps. Écouter davantage."
+      : JSON.stringify({
+          pops: ["Gagner du temps.", "Écouter davantage."].map((s, i) => ({
+            text: s,
+            keyword: i ? "Écoute" : "Temps",
+            sources: [s],
+          })),
+        });
+  await Promise.all([sendMp4(firstTake), sendMp4(secondTake)]);
+  await until(async () => !(await call(child)).recordings.length);
+  const final = await call(child);
+  for (const recording of [firstTake, secondTake])
+    assert.equal(final.pops.filter((p) => p.recording.id === recording).length, 2);
+  assert.equal(final.pops.length, 5);
   assert.equal((await call(child)).recordings.length, 0);
   assert.equal((await db.query("SELECT recording FROM mobile_parts")).length, 0);
 });

@@ -127,12 +127,12 @@ test("La console protège les écritures et teste le modèle enregistré avec un
   await t.test("La console Mac renvoie seulement l’état de la clé mémorisée", async () => {
     const { AIRouter } = require("../dist/packages/ai");
     const operations = [];
-    await app.get(AIRouter).attachKeychain(async (op, provider, key) => {
+    await app.get(AIRouter).attachKeyStore(async (op, provider, key) => {
       operations.push([op, provider, key]);
       return op === "list" ? "" : "ok";
     });
     const updated = await (await send(keys, { ...temporary, action: "save" }, "PUT")).json();
-    assert.equal(updated.keychain, "available");
+    assert.equal(updated.keyStorage, "available");
     assert.equal(updated.kimi, "saved");
     assert.doesNotMatch(JSON.stringify(updated), /secret-synthetique/);
     assert.doesNotMatch(await (await fetch(base + "/api/settings")).text(), /secret-synthetique/);

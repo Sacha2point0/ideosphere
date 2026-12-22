@@ -425,7 +425,9 @@ else {
     ? import("./collect/projection").then(({ Projection }) => (
         <Projection id={query.get("atelier") || ""} />
       ))
-    : api<Bootstrap>("settings").then((data) => <App initial={data} />);
+    : query.has("jouer")
+      ? import("./collect/player").then(({ Player }) => <Player />)
+      : api<Bootstrap>("settings").then((data) => <App initial={data} />);
   screen
     .then((page) => root.render(page))
     .catch((error) =>

@@ -173,11 +173,14 @@ const keyInput = z.strictObject({
 export const keyChangeSchema = z.union([
   keyInput,
   keyInput.extend({ key: keyInput.shape.key.unwrap(), action: z.literal("save") }),
-  z.strictObject({ provider: remoteProviderSchema, action: z.enum(["remember", "forget"]) }),
+  z.strictObject({ provider: remoteProviderSchema, action: z.enum(["remember", "forget", "import"]) }),
 ]);
 export type KeyChange = z.infer<typeof keyChangeSchema>;
 export type KeyStatus = "saved" | "server" | "temporary" | "missing" | "noEndpoint";
-export type Connections = Record<RemoteProvider, KeyStatus> & { keychain?: "available" | "unavailable" };
+export type Connections = Record<RemoteProvider, KeyStatus> & {
+  keyStorage?: "available" | "unavailable";
+  canImport?: boolean;
+};
 export type Catalog = Record<Provider, boolean>;
 export type Bootstrap = {
   desktop?: boolean;

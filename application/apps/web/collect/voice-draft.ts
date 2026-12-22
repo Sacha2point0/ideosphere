@@ -67,6 +67,7 @@ export async function sendClip(
   progress: (value: number) => void,
 ) {
   const { blob, id, seconds, format } = clip;
+  if (!blob.size) throw Error("Aucun son enregistré. Recommencez la prise.");
   for (let offset = 0; offset < blob.size;) {
     const res = await fetch("/api/" + base + "/audio", {
       method: "POST",

@@ -14,7 +14,13 @@ export type Transcript = { ticket: string; transcript: string };
 
 // A transport chunk is not an independently playable media segment.
 export const audioPartSize = 512 * 1024;
+export type AudioStage =
+  "queued" | "transcribing" | "extracting" | "failed" | "empty" | "unverified" | "settings";
+export function inProgress(stage?: AudioStage | null) {
+  return stage === "queued" || stage === "transcribing" || stage === "extracting";
+}
 export type MobileRecording = {
+  processing?: AudioStage | null;
   id: string;
   author: string;
   received: number;

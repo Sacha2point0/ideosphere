@@ -140,6 +140,29 @@ export class AgendaController {
     const { root, rows } = await group(this.store.query.bind(this.store), id);
     return state(root, rows, this.live.sharedWorkshop?.id);
   }
+  @Post("remove")
+  async remove(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const confirmation = z
+      .strictObject({ confirm: z.literal(true), title: text(100), shared: z.boolean() })
+      .safeParse(body);
+    if (!confirmation.success) throw new BadRequestException("Confirmez la suppression de l’atelier.");
+    const removed = await this.store.transaction(async (q) => {
+      const { root, rows } = await group(q, id, true);
+      if (
+        (root.data.agenda?.plan.title ?? root.data.title) !== confirmation.data.title ||
+        (this.live.sharedWorkshop?.id === id) !== confirmation.data.shared
+      )
+        throw new ConflictException("L’atelier ou son partage a changé. Actualisez la liste.");
+      for (const row of rows) await q("DELETE FROM collect_participants WHERE session_id=$1", [row.id]);
+      await q("DELETE FROM collect_sessions WHERE id=$1::uuid OR data->>'parentId'=($1::uuid)::text", [
+        id,
+      ]);
+      return { code: root.code, ids: rows.map((r) => r.id) };
+    });
+    for (const key of removed.ids) this.live.notify(key, removed.code, key === id);
+    if (this.live.sharedWorkshop?.id === id) await this.live.share(id, removed.code, false);
+    return { ok: true };
+  }
   @Put()
   async save(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const parsed = update.safeParse(body);
