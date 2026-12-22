@@ -9,6 +9,7 @@ import {
   providerIds,
   taskIds,
   tasks,
+  localModels,
   type AI,
   type Catalog,
   type ModelSettings,
@@ -48,6 +49,22 @@ function services(task: Task, local: boolean) {
 }
 function selectedMode(route: Route | null): Mode {
   return route ? (providers[route.provider].local ? "local" : "external") : "off";
+}
+
+function modeLabel(task: Task, mode: Mode, route: Route | null) {
+  if (mode === "off") return modes.off;
+  const active = selectedMode(route) === mode;
+  const target =
+    active && route ? route : suggestion(task, mode === "local" ? services(task, true)[0] : undefined);
+  if (task === "transcribe") {
+    if (target.provider === "whisper") return "Whisper local";
+    if (target.provider === "openai" && target.model === "gpt-transcribe") return "GPT-Transcribe";
+  }
+  if (task === "summarize_group" || task === "choose_illustration") {
+    if (target.provider === "ollama" && target.model === localModels.chat) return "Qwen local";
+    if (target.provider === "openai" && target.model === "gpt-6.2-sol") return "GPT-6.2 Sol";
+  }
+  return modes[mode];
 }
 
 export function Models({
@@ -280,14 +297,7 @@ export function Models({
                   .filter((id) => id !== "off" || !collectTasks.includes(task))
                   .map((id) => (
                     <button key={id} aria-pressed={mode === id} onClick={() => choose(task, id)}>
-                      {audio && id === "local" && (!local || whisper)
-                        ? "Whisper local"
-                        : audio &&
-                            id === "external" &&
-                            (mode !== "external" ||
-                              (row?.provider === "openai" && row.model === "gpt-transcribe"))
-                          ? "GPT-Transcribe"
-                          : modes[id]}
+                      {modeLabel(task, id, row)}
                     </button>
                   ))}
               </div>

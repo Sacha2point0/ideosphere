@@ -232,3 +232,90 @@ test("Création, correction, concurrence et archivage d’un thème", { timeout:
     assert(!("themes" in (await call("participate/" + start.code))));
   });
 });
+
+test("Mac : Sol et Qwen peuvent être choisis indépendamment pour les deux étapes d’un thème", async (t) => {
+  const { suggestion } = require("../dist/packages/contracts/suggestions");
+  const { makeTheme } = require("../dist/apps/api/themes");
+  const db = await Store.connect({ PGLITE_DIR: "memory://", IDEOSPHERE_PRESET: "mac" });
+  t.after(() => db.onApplicationShutdown());
+  const initial = await db.getModels();
+  const a = "summarize_group",
+    b = "choose_illustration";
+  for (const task of [a, b]) {
+    assert.deepEqual(initial.ai.routes[task], { provider: "openai", model: "gpt-6.2-sol" });
+    assert.deepEqual(suggestion(task, "ollama"), { provider: "ollama", model: "qwen3.5:4b-mlx" });
+  }
+  const data = {
+    title: "Atelier",
+    question: "Quel frein ?",
+    pops: [{ id: "p", text: "Les délais sont longs.", version: 1 }],
+    board: { groups: [{ number: 1, ids: ["p"] }] },
+  };
+  const calls = [];
+  const router = new AIRouter({ OPENAI_API_KEY: "fake" }, async (url, opts) => {
+    const body = JSON.parse(opts.body);
+    const remote = body.model === "gpt-6.2-sol";
+    assert.equal(
+      url,
+      remote ? "https://api.openai.com/v1/responses" : "http://127.0.0.1:11434/v1/chat/completions",
+    );
+    assert.equal(opts.headers.Authorization, remote ? "Bearer fake" : undefined);
+    const format = remote ? body.text.format : body.response_format.json_schema;
+    assert.equal(format.strict, true);
+    const input = JSON.parse(remote ? body.input : body.messages[1].content);
+    const summary = !!input.contributions;
+    if (remote) {
+      assert.equal(body.store, false);
+      assert.equal(format.schema.$schema, undefined);
+    }
+    assert.deepEqual(format.schema.required, summary ? ["title", "bullets", "prose"] : ["numero"]);
+    if (!summary) assert.deepEqual(input, { title: "Les délais", prose: "Les délais sont longs." });
+    calls.push(body.model);
+    const text = JSON.stringify(
+      summary
+        ? {
+            title: "Les délais",
+            bullets: [{ text: "Délais longs", ids: [1] }],
+            prose: "Les délais sont longs.",
+          }
+        : { numero: 2 },
+    );
+    return Response.json(
+      remote
+        ? {
+            status: "completed",
+            output: [{ type: "message", content: [{ type: "output_text", text }] }],
+          }
+        : { choices: [{ message: { content: text } }] },
+    );
+  });
+  let models = initial;
+  for (const [x, y] of [
+    ["openai", "openai"],
+    ["ollama", "openai"],
+    ["openai", "ollama"],
+    ["ollama", "ollama"],
+    ["openai", "openai"],
+  ]) {
+    const next = structuredClone(models);
+    next.ai.routes[a] = suggestion(a, x);
+    next.ai.routes[b] = suggestion(b, y);
+    models = await db.saveModels(next);
+    for (const k of Object.keys(initial.ai.routes))
+      if (k !== a && k !== b) assert.deepEqual(models.ai.routes[k], initial.ai.routes[k]);
+    const req = {
+      method: "model",
+      group: 1,
+      version: 0,
+      members: { p: 1 },
+      modelRevision: models.revision,
+      title: data.title,
+      question: data.question,
+      confirmRemote: x === "openai" || y === "openai",
+    };
+    const row = await makeTheme(data, req, router, models, async () => {});
+    assert.equal(row.symbol, 1);
+    assert.deepEqual(row.bullets[0].ids, ["p"]);
+    assert.deepEqual(calls.splice(0), [models.ai.routes[a].model, models.ai.routes[b].model]);
+  }
+});

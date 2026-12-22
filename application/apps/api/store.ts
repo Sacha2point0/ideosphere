@@ -84,6 +84,8 @@ export class Store {
         ai.localOnly = false;
         ai.routes.transcribe = suggestion("transcribe");
         ai.routes.extract_pops = suggestion("extract_pops");
+        ai.routes.summarize_group = suggestion("summarize_group");
+        ai.routes.choose_illustration = suggestion("choose_illustration");
       }
       await store.query("INSERT INTO model_settings(ai,revision) VALUES($1,$2) ON CONFLICT DO NOTHING", [
         JSON.stringify(ai),

@@ -12,7 +12,7 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 Dans **Intelligence artificielle → Transcrire l’audio**, choisir **GPT-Transcribe** ou **Whisper local** puis **Enregistrer**. Sur un nouveau Mac, GPT-Transcribe est sélectionné. Les réglages précédents sont conservés lors d’une mise à jour. La transcription locale nécessite FFmpeg dans `/opt/homebrew/bin/ffmpeg` ainsi que `whisper-cli` et `ggml-large-v3-turbo-q5_0.bin` dans `~/Library/Application Support/Ideosphere/Whisper`.
 
-**Extraire les pops** utilise par défaut `gpt-6.2-sol` chez OpenAI, indépendamment de la transcription. Les autres opérations restent sur les modèles Qwen existants. La transcription et l’extraction par OpenAI sont deux appels payants distincts. Aucune requête OpenAI n’est lancée au démarrage. Ajouter une clé temporaire dans **Intelligence artificielle → OpenAI** ou à l’import. La clé est à ressaisir après fermeture de l’application.
+**Extraire les pops** utilise par défaut `gpt-6.2-sol` chez OpenAI, indépendamment de la transcription. Les mots-clés des saisies écrites, les proximités et la reformulation restent sur Qwen. La transcription et l’extraction par OpenAI sont deux appels payants distincts. Aucune requête OpenAI n’est lancée au démarrage. Ajouter une clé temporaire dans **Intelligence artificielle → OpenAI** ou à l’import. La clé est à ressaisir après fermeture de l’application.
 
 1. Dans une collecte ouverte, choisir **Importer un audio**, puis un fichier en français de 25 Mo maximum (M4A, MP3, MP4, WAV, FLAC, OGG ou WebM).
 2. Vérifier la destination et lancer la transcription. Whisper garde le fichier sur le Mac. GPT-Transcribe reçoit l’audio.
@@ -20,6 +20,14 @@ Dans **Intelligence artificielle → Transcrire l’audio**, choisir **GPT-Trans
 4. Vérifier chaque proposition et sa source, surtout les sigles et les négations. Désélectionner les idées douteuses, puis publier la sélection. La correspondance exacte des extraits est contrôlée automatiquement. Elle ne garantit pas la fidélité de la reformulation.
 
 Idéosphère ne conserve pas le fichier audio. La relecture est disponible une heure au maximum et prend fin à la fermeture de l’import, à la publication ou au redémarrage. Conserver le fichier source pour le réécouter. Les citations publiées restent accessibles au verso des pops.
+
+## Choisir les modèles des thèmes
+
+Dans **Intelligence artificielle**, les lignes **Synthétiser un groupe** et **Choisir l’illustration** proposent chacune **GPT-6.2 Sol** (OpenAI) et **Qwen local** (Ollama, `qwen3.5:4b-mlx`). Sur un nouveau Mac, les deux lignes démarrent sur Sol. Pour travailler hors ligne sur les thèmes, sélectionner Qwen sur les deux lignes, puis **Enregistrer**.
+
+Aucun redémarrage n’est nécessaire. Fermer puis rouvrir **Synthétiser** si la fenêtre était déjà ouverte. Le changement s’applique aux nouvelles synthèses et aux actualisations. Les cartes existantes restent intactes.
+
+La première tâche utilise les phrases du groupe avec le titre, la question et le contexte éventuel de l’atelier. La deuxième choisit l’un des onze dessins à partir du titre et du texte de la synthèse. Si les deux utilisent Sol, la confirmation déclenche deux appels payants par groupe. Aucun basculement automatique en cas d’erreur.
 
 ## QR code direct sans Internet
 

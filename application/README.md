@@ -21,7 +21,7 @@ Ouvrir [Ateliers](http://127.0.0.1:4317/#ateliers). La première exécution cré
 
 ### Préparer les deux modèles locaux
 
-Sur la machine qui exécute le serveur, démarrer Ollama et vérifier les modèles disponibles. La configuration de départ reprend le modèle texte du poste de développement et la variante 0,6 milliard de paramètres de Qwen3 Embedding.
+Sur la machine qui exécute le serveur, démarrer Ollama et vérifier les modèles disponibles. La configuration locale de développement reprend le modèle texte du poste de développement et la variante 0,6 milliard de paramètres de Qwen3 Embedding.
 
 ```sh
 ollama list
@@ -35,7 +35,7 @@ ollama pull qwen3-embedding:0.6b
 | Synthétiser un groupe | `qwen3.5:4b-mlx` | Pour chaque groupe choisi par le facilitateur |
 | Choisir l’illustration | `qwen3.5:4b-mlx` | Après la synthèse, à partir de son titre et de son texte |
 
-Si la variante texte installée porte un autre nom, renseigner son identifiant exact pour les trois tâches de texte dans [IA par tâche](http://127.0.0.1:4317/#ia). Enregistrer, puis utiliser **Tester**. Les API externes restent bloquées par défaut. La boucle locale désigne la machine du serveur ou son conteneur. Un serveur distant ne voit pas spontanément les modèles du poste du facilitateur.
+Si la variante texte installée porte un autre nom, renseigner son identifiant exact pour les trois tâches de texte dans [IA par tâche](http://127.0.0.1:4317/#ia). Enregistrer, puis utiliser **Tester**. Sur le serveur de développement, les API externes restent bloquées par défaut. Sur le Mac, la synthèse des groupes et le choix de l’illustration utilisent GPT-6.2 Sol par défaut et peuvent revenir séparément à Qwen local. La boucle locale désigne la machine du serveur ou son conteneur. Un serveur distant ne voit pas spontanément les modèles du poste du facilitateur.
 
 ## Essayer la collecte écrite
 
@@ -146,9 +146,9 @@ Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permetten
 | --- | --- | --- |
 | Transcription | OpenAI | [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) |
 | Rapprochement sémantique | OpenAI | [text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small) |
-| Extraction des pops audio et de leurs mots-clés | OpenAI | [gpt-6.2-sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
+| Extraction des pops audio, synthèses et choix des illustrations | OpenAI | [gpt-6.2-sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
 | Mots-clés des contributions écrites et fiches | Google Gemini | [gemini-3.5-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash) |
-| Synthèses, illustrations et reformulations | Anthropic | [claude-sonnet-4-6](https://platform.claude.com/docs/en/about-claude/models/overview) |
+| Reformulations | Anthropic | [claude-sonnet-4-6](https://platform.claude.com/docs/en/about-claude/models/overview) |
 
 Ces identifiants sont modifiables selon les droits et modèles disponibles sur le compte. Changer de fournisseur propose un identifiant adapté. Les autres fournisseurs restent disponibles dans un groupe séparé.
 

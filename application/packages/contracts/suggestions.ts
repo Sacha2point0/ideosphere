@@ -29,13 +29,14 @@ export const suggestedProvider: Record<Task, PrimaryProvider> = {
   extract_pops: "openai",
   suggest_keyword: "gemini",
   embed_pops: "openai",
-  choose_illustration: "anthropic",
-  summarize_group: "anthropic",
+  choose_illustration: "openai",
+  summarize_group: "openai",
   edit_content: "anthropic",
   fill_form: "gemini",
 };
 export function modelOptions(task: Task, provider: Provider) {
-  if (task === "extract_pops" && provider === "openai") return ["gpt-6.2-sol", "gpt-5-mini"];
+  if (provider === "openai" && ["extract_pops", "summarize_group", "choose_illustration"].includes(task))
+    return ["gpt-6.2-sol", "gpt-5-mini"];
   return choices[provider]?.[tasks[task].kind] ?? [];
 }
 export function suggestion(task: Task, provider: Provider = suggestedProvider[task]): Route {

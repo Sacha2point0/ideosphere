@@ -13,11 +13,21 @@ export async function structured<T>(
 ): Promise<T> {
   const route = models.ai.routes[task];
   if (!route) throw new ModelError("disabled");
+  let outputSchema: Record<string, unknown> | undefined;
+  if (route.provider === "ollama") outputSchema = z.toJSONSchema(schema);
+  if (
+    route.provider === "openai" &&
+    route.model === "gpt-6.2-sol" &&
+    (task === "summarize_group" || task === "choose_illustration")
+  ) {
+    const { $schema, ...shape } = z.toJSONSchema(schema);
+    outputSchema = shape;
+  }
   const raw = await ai.run(models.ai, task, {
     kind: "chat",
     instructions,
     text: JSON.stringify(data),
-    ...(route.provider === "ollama" ? { outputSchema: z.toJSONSchema(schema) } : {}),
+    ...(outputSchema ? { outputSchema } : {}),
   });
   if (typeof raw !== "string") throw new ModelError("invalid");
   try {
