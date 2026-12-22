@@ -39,7 +39,7 @@ Si la variante texte installée porte un autre nom, renseigner son identifiant e
 
 ## Préparer plusieurs activités
 
-Dans **Ateliers**, choisir **Préparer le déroulé** pour un nouvel atelier ou **Déroulé** sur un atelier existant. Les ateliers antérieurs gardent leur collecte d’origine. Ajouter, déplacer et régler les activités, puis utiliser **Simuler l’atelier** pour vérifier les consignes et le parcours sur téléphone. Le déroulé s’enregistre dans la base de l’atelier. Un modèle enregistré à la demande reste propre au navigateur.
+Dans **Ateliers**, choisir **Préparer le déroulé** pour un nouvel atelier ou **Déroulé** sur un atelier existant. Les ateliers antérieurs gardent leur collecte d’origine. Ajouter, déplacer et régler les activités, puis utiliser **Simuler l’atelier** pour vérifier les consignes et le parcours sur téléphone. Le déroulé s’enregistre automatiquement dans la base de l’atelier. Le bouton **Enregistrer** en bas de chaque fiche permet de sauvegarder immédiatement les modifications du déroulé sans ouvrir ni reprendre la collecte. La confirmation **Séquence enregistrée** apparaît dans la fiche. Un modèle enregistré à la demande reste propre au navigateur.
 
 Pour animer, choisir une collecte avec **Texte**, **Audio → En différé** ou les deux et cliquer sur **Ouvrir la collecte**. Revenir au **Déroulé** depuis la projection pour passer à la suivante. Confirmer la clôture de la collecte en cours. Les participants déjà connectés passent automatiquement à la nouvelle question. Chaque collecte conserve ses pops, groupes, thèmes et son historique. Les réglages de la projection sont appliqués à l’ouverture ou à la reprise de la collecte.
 

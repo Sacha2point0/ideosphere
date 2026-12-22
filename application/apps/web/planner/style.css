@@ -447,7 +447,55 @@ aside {
 .editor {
   border: 1px solid #e1dbe6;
   border-radius: 16px;
-  overflow: hidden;
+  overflow: clip;
+}
+.sequenceSave {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  border-top: 1px solid var(--line);
+  padding: 12px clamp(12px, 1.8vw, 24px) calc(12px + env(safe-area-inset-bottom, 0px));
+  background: white;
+}
+.sequenceSave span {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  font-weight: 550;
+  color: var(--muted);
+}
+.sequenceSave svg {
+  width: 16px;
+  height: 16px;
+}
+.sequenceSave span svg {
+  color: var(--purple);
+}
+.sequenceSave .saveError {
+  color: var(--danger);
+}
+.sequenceSave button {
+  min-height: 44px;
+  padding-inline: 14px;
+}
+.editor .fields :focus {
+  scroll-margin-bottom: calc(90px + env(safe-area-inset-bottom, 0px));
+}
+@media (max-height: 460px) {
+  .sequenceSave {
+    position: static;
+  }
+}
+@media (max-width: 360px) {
+  .sequenceSave {
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 6px;
+  }
+  .sequenceSave button {
+    width: 100%;
+  }
 }
 .editHead {
   padding: 19px 24px;

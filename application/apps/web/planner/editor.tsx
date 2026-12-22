@@ -10,6 +10,7 @@ import {
   Ellipsis,
   GripVertical,
   Check,
+  Save,
   Pencil,
   Copy,
   ArrowUp,
@@ -239,16 +240,64 @@ function Segment({
   );
 }
 
+function SequenceSave({ sync, plan }: { sync: ReturnType<typeof useAgenda>; plan: Plan }) {
+  const [pending, setPending] = useState(false);
+  const [confirmed, setConfirmed] = useState<Plan>();
+  const failed = sync.dirty && !!sync.error;
+  const saving = pending || (sync.dirty && !failed);
+  useEffect(() => {
+    if (!confirmed) return;
+    const timer = window.setTimeout(() => setConfirmed(undefined), 3500);
+    return () => window.clearTimeout(timer);
+  }, [confirmed]);
+  async function saveNow() {
+    setPending(true);
+    try {
+      if (await sync.flush()) setConfirmed(plan);
+    } finally {
+      setPending(false);
+    }
+  }
+  return (
+    <div className="flex sequenceSave">
+      <span role="status" aria-atomic="true" className={failed ? "saveError" : undefined}>
+        {saving ? (
+          "Enregistrement…"
+        ) : failed ? (
+          "Échec de l’enregistrement"
+        ) : (
+          <>
+            <Check aria-hidden="true" />
+            {confirmed === plan ? "Séquence enregistrée" : "Enregistré automatiquement"}
+          </>
+        )}
+      </span>
+      <button
+        type="button"
+        className="primary"
+        onClick={saveNow}
+        disabled={pending || sync.busy}
+        aria-label={failed ? "Réessayer d’enregistrer la séquence" : "Enregistrer la séquence"}
+      >
+        <Save aria-hidden="true" />
+        {failed ? "Réessayer" : "Enregistrer"}
+      </button>
+    </div>
+  );
+}
+
 function Editor({
   a,
   plan,
   patch,
   preview,
+  sync,
 }: {
   a: Activity;
   plan: Plan;
   patch: (p: Partial<Activity>) => void;
   preview: () => void;
+  sync?: ReturnType<typeof useAgenda>;
 }) {
   const audio = a.audio !== "off",
     collections = plan.items.filter((x) => x.kind === "collect");
@@ -483,6 +532,7 @@ function Editor({
           />
         </details>
       </div>
+      {sync && <SequenceSave sync={sync} plan={plan} />}
     </section>
   );
 }
@@ -1024,7 +1074,14 @@ export function Planner({ session }: { session?: Session }) {
                     )}
                   </div>
                 )}
-                <Editor key={current.id} a={current} plan={plan} patch={patch} preview={preview} />
+                <Editor
+                  key={current.id}
+                  a={current}
+                  plan={plan}
+                  patch={patch}
+                  preview={preview}
+                  sync={session ? sync : undefined}
+                />
               </>
             ) : (
               <p className="empty">Les réglages de l’activité apparaîtront ici.</p>
