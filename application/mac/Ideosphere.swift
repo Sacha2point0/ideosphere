@@ -102,6 +102,17 @@ final class Desktop: NSObject, NSApplicationDelegate, WKNavigationDelegate, WKUI
         window.makeFirstResponder(web)
         return web
     }
+    func webView(_ webView: WKWebView, runOpenPanelWith parameters: WKOpenPanelParameters,
+                 initiatedByFrame frame: WKFrameInfo, completionHandler: @escaping ([URL]?) -> Void) {
+        guard frame.isMainFrame, webView.window === main, frame.securityOrigin.host == "127.0.0.1",
+              frame.securityOrigin.port == 4317 else {completionHandler(nil); return}
+        let panel = NSOpenPanel()
+        panel.canChooseDirectories = false
+        panel.allowsMultipleSelection = false
+        panel.beginSheetModal(for: main) { response in
+            completionHandler(response == .OK ? panel.urls : nil)
+        }
+    }
     func webView(_ webView: WKWebView, didReceive challenge: URLAuthenticationChallenge,
                  completionHandler: @escaping (URLSession.AuthChallengeDisposition, URLCredential?) -> Void) {
         // Trust only this app's local CA inside this view, never in the macOS keychain.

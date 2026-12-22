@@ -62,7 +62,9 @@ export const tasks = {
 } as const;
 export type Task = keyof typeof tasks;
 export const taskIds = Object.keys(tasks) as Task[];
+export const whisperModel = "large-v3-turbo-q5_0";
 export const providers = {
+  whisper: { label: "Whisper local", local: true, kinds: ["audio"] },
   ollama: { label: "Ollama", local: true, kinds: ["chat", "embedding"] },
   local: { label: "Autre service local", local: true, kinds: ["chat", "embedding", "audio"] },
   anthropic: { label: "Anthropic (Claude)", local: false, kinds: ["chat"] },
@@ -98,6 +100,7 @@ export const aiSchema = z
       if (!route) continue;
       if (
         !allows(task, route.provider, localOnly) ||
+        (route.provider === "whisper" && route.model !== whisperModel) ||
         (route.provider === "gemini" &&
           !/^(?:models\/)?[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(route.model)) ||
         (providers[route.provider].local && /(?:^|[-:/])cloud(?:$|[-:/])/i.test(route.model))

@@ -1,5 +1,6 @@
 import {
   Body,
+  Req,
   Controller,
   Post,
   Get,
@@ -11,6 +12,8 @@ import {
   ConflictException,
   BadGatewayException,
 } from "@nestjs/common";
+import type { Request } from "express";
+import { Recordings } from "./audio";
 import { randomUUID, randomBytes } from "node:crypto";
 import { z } from "zod";
 import {
@@ -341,6 +344,46 @@ export class CollectController {
       ...(this.live.onlineHost ? { online: true } : {}),
     };
   }
+  private recordings = new Recordings();
+  @Post("workshops/:id/audio/transcribe")
+  async transcribe(@Param("id", ParseUUIDPipe) id: string, @Req() req: Request) {
+    if ((await this.find(id)).data.status !== "open") throw new ConflictException("Ouvrez la collecte.");
+    return this.recordings.transcribe(this.ai, await this.store.getModels(), id, req);
+  }
+  @Post("workshops/:id/audio/extract")
+  async extract(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const request = check(
+      z.strictObject({
+        ticket: z.uuid(),
+        revision: z.number().int().positive(),
+        confirmRemote: z.boolean(),
+      }),
+      body,
+    );
+    if ((await this.find(id)).data.status !== "open") throw new ConflictException("Ouvrez la collecte.");
+    return this.recordings.extract(this.ai, await this.store.getModels(), id, request);
+  }
+  @Post("workshops/:id/audio/discard")
+  discard(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    this.recordings.discard(id, check(z.strictObject({ ticket: z.uuid() }), body).ticket);
+    return { ok: true };
+  }
+  @Post("workshops/:id/audio/publish")
+  async publish(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { ticket, indices } = check(
+      z.strictObject({
+        ticket: z.uuid(),
+        indices: z.array(z.number().int().min(0).max(499)).min(1).max(500),
+      }),
+      body,
+    );
+    const result = await this.persist(id, false, (row) =>
+      this.recordings.publish(id, row.data, ticket, indices),
+    );
+    this.recordings.discard(id, ticket);
+    return result;
+  }
+
   @Post("workshops/:id/commands")
   command(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     return this.change(id, check(command, body), { id: "host", name: "Facilitateur" });

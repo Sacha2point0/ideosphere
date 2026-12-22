@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   ArrowLeft,
+  FileAudio,
   CheckCheck,
   ChevronDown,
   Expand,
@@ -36,6 +37,7 @@ import type { Command, HostSession, Pop } from "../../../packages/contracts/coll
 import { variables, Atom } from "../preview";
 import { api } from "../api";
 import { useSession, Waiting, Brand, Connection, message } from "./shared";
+import { AudioImport } from "./audio-import";
 import { Effects, Invite, Settings, TimerControls, PopEditor } from "./controls";
 import { Arrival, useEffects } from "./arrival";
 import { Constellation } from "./constellation";
@@ -115,7 +117,8 @@ function KeywordStatus({ session }: { session: HostSession }) {
   );
 }
 
-type Panel = "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
+type Panel =
+  "audio" | "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
 export function Projection({ id }: { id: string }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
@@ -630,6 +633,12 @@ export function Projection({ id }: { id: string }) {
                 Ajouter un pop
               </button>
             )}
+            {isOpen && (
+              <button onClick={() => open("audio")}>
+                <FileAudio />
+                Importer un audio
+              </button>
+            )}
             {lassoButton}
             {active.length > 0 && (
               <button onClick={all}>
@@ -715,6 +724,7 @@ export function Projection({ id }: { id: string }) {
         />
       )}
       {panel === "invite" && <Invite session={session} close={close} share={share} error={error} />}
+      {panel === "audio" && <AudioImport key={id} id={id} close={close} refresh={reload} />}
       {panel === "settings" && <Settings {...props} />}
       {panel === "effects" && <Effects {...effects} close={close} />}
       {(panel === "write" || typeof panel === "object") && (

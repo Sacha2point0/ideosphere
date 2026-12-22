@@ -84,6 +84,7 @@ export type Pop = {
   text: string;
   author: string;
   source: string;
+  recording?: { id: string; transcriber: string; extractor: string; quotes: string[] };
   at: number;
   version: number;
   detail: boolean;

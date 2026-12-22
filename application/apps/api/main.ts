@@ -171,10 +171,15 @@ export async function makeApp(tls?: { key: Buffer; cert: Buffer }) {
     const origin = req.get("origin");
     // Requests on the second listener have already passed its exact host, origin and route checks.
     const guest = live.guestRequests.has(req);
+    const recording =
+      !guest &&
+      req.method === "POST" &&
+      /^\/api\/workshops\/[a-f0-9-]+\/audio\/transcribe$/i.test(req.path) &&
+      req.is("application/octet-stream");
     if (
       (!guest && !/^(localhost|127\.0\.0\.1)(:\d+)?$/i.test(host)) ||
       (!guest && origin && origin !== (tls ? "https://" : "http://") + host) ||
-      (!["GET", "HEAD"].includes(req.method) && (!origin || !req.is("application/json")))
+      (!["GET", "HEAD"].includes(req.method) && (!origin || (!recording && !req.is("application/json"))))
     ) {
       res.status(403).json({ message: "Accès local uniquement." });
       return;

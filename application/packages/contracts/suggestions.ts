@@ -1,7 +1,16 @@
-import { localModels, tasks, type Provider, type Route, type Task, type PrimaryProvider } from "./index";
+import {
+  whisperModel,
+  localModels,
+  tasks,
+  type Provider,
+  type Route,
+  type Task,
+  type PrimaryProvider,
+} from "./index";
 
 // Editable starting points. Availability is specific to the provider account.
 const choices: Partial<Record<Provider, Partial<Record<"chat" | "embedding" | "audio", string[]>>>> = {
+  whisper: { audio: [whisperModel] },
   ollama: { chat: [localModels.chat], embedding: [localModels.embedding] },
   anthropic: { chat: ["claude-sonnet-4-6", "claude-haiku-4-5-20251001"] },
   openai: {
@@ -17,7 +26,7 @@ const choices: Partial<Record<Provider, Partial<Record<"chat" | "embedding" | "a
 };
 export const suggestedProvider: Record<Task, PrimaryProvider> = {
   transcribe: "openai",
-  extract_pops: "gemini",
+  extract_pops: "openai",
   suggest_keyword: "gemini",
   embed_pops: "openai",
   choose_illustration: "anthropic",
@@ -26,6 +35,7 @@ export const suggestedProvider: Record<Task, PrimaryProvider> = {
   fill_form: "gemini",
 };
 export function modelOptions(task: Task, provider: Provider) {
+  if (task === "extract_pops" && provider === "openai") return ["gpt-6.2-sol", "gpt-5-mini"];
   return choices[provider]?.[tasks[task].kind] ?? [];
 }
 export function suggestion(task: Task, provider: Provider = suggestedProvider[task]): Route {

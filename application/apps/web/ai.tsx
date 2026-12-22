@@ -25,8 +25,8 @@ import "./ai.css";
 
 const examples: Record<Task, string> = {
   transcribe: "Passer d’un enregistrement à un texte.",
-  extract_pops: "Repérer les idées distinctes dans ce texte.",
-  suggest_keyword: "Extraire le mot-clé de chaque nouvelle contribution.",
+  extract_pops: "Créer les pops, leurs mots-clés et leurs citations à partir de la transcription.",
+  suggest_keyword: "Choisir le mot-clé de chaque contribution écrite.",
   embed_pops: "Mesurer la proximité entre les phrases.",
   choose_illustration: "Choisir l’un des onze dessins à partir de la synthèse.",
   summarize_group: "Rédiger la carte d’une thématique.",
@@ -48,9 +48,6 @@ function services(task: Task, local: boolean) {
 }
 function selectedMode(route: Route | null): Mode {
   return route ? (providers[route.provider].local ? "local" : "external") : "off";
-}
-function nameFor(id: Provider, task: Task) {
-  return id === "local" && task === "transcribe" ? "Transcription locale" : providers[id].label;
 }
 
 export function Models({
@@ -154,7 +151,7 @@ export function Models({
       if (token === request.current) setProbe({ task, message: (e as Error).message });
     }
   }
-  function openKeys(provider: RemoteProvider = "anthropic") {
+  function openKeys(provider: RemoteProvider = "openai") {
     setPrompt({ kind: "key", provider });
   }
   return (
@@ -235,7 +232,7 @@ export function Models({
       </div>
       {empty.length > 0 && (
         <div className="preset-line">
-          <p>Une proposition pour répartir les tâches entre vos trois fournisseurs.</p>
+          <p>Choisir des modèles pour les tâches encore désactivées.</p>
           <button className="key-button" onClick={() => setPrompt({ kind: "preset" })}>
             Voir la répartition
           </button>
@@ -246,6 +243,9 @@ export function Models({
         const label = tasks[task].label;
         const mode = selectedMode(row);
         const local = mode === "local";
+        const whisper = row?.provider === "whisper";
+        const audio = task === "transcribe";
+        const checkable = !audio || whisper || row?.provider === "gemini" || row?.provider === "openai";
         const invalid = issues?.some((issue) => issue.path[1] === task);
         const keyStatus = row && !local ? connections?.[row.provider as RemoteProvider] : null;
         const ready =
@@ -256,14 +256,38 @@ export function Models({
             <div className="ai-row">
               <div>
                 <h3 id={"task-" + task}>{label}</h3>
-                <p>{examples[task]}</p>
+                <p>
+                  {audio && row
+                    ? local
+                      ? "L’audio reste sur cette machine."
+                      : "L’enregistrement est envoyé à " +
+                        providers[row.provider].label +
+                        " pour transcription."
+                    : examples[task]}
+                </p>
+                {audio &&
+                  local &&
+                  ai.routes.extract_pops &&
+                  !providers[ai.routes.extract_pops.provider].local && (
+                    <p>
+                      Le texte sera envoyé à {providers[ai.routes.extract_pops.provider].label} à
+                      l’extraction des pops.
+                    </p>
+                  )}
               </div>
               <div className="modes" role="group" aria-label={"Traitement · " + label}>
                 {(Object.keys(modes) as Mode[])
                   .filter((id) => id !== "off" || !collectTasks.includes(task))
                   .map((id) => (
                     <button key={id} aria-pressed={mode === id} onClick={() => choose(task, id)}>
-                      {modes[id]}
+                      {audio && id === "local" && (!local || whisper)
+                        ? "Whisper local"
+                        : audio &&
+                            id === "external" &&
+                            (mode !== "external" ||
+                              (row?.provider === "openai" && row.model === "gpt-transcribe"))
+                          ? "GPT-Transcribe"
+                          : modes[id]}
                     </button>
                   ))}
               </div>
@@ -282,7 +306,7 @@ export function Models({
                       {local ? (
                         services(task, true).map((id) => (
                           <option key={id} value={id}>
-                            {nameFor(id, task)}
+                            {providers[id].label}
                           </option>
                         ))
                       ) : (
@@ -315,6 +339,7 @@ export function Models({
                   <label htmlFor={"model-" + task}>Identifiant du modèle</label>
                   <input
                     id={"model-" + task}
+                    readOnly={whisper}
                     list={modelOptions(task, row.provider).length ? "choices-" + task : undefined}
                     aria-label={"Modèle · " + label}
                     maxLength={140}
@@ -333,7 +358,7 @@ export function Models({
                 </div>
                 <div className="ai-connect">
                   {ready ? (
-                    task === "transcribe" && row.provider !== "gemini" && row.provider !== "openai" ? (
+                    !checkable ? (
                       <span>Test audio indisponible</span>
                     ) : (
                       <button
@@ -353,33 +378,36 @@ export function Models({
                     </button>
                   ) : (
                     <span>
-                      {local || keyStatus === "noEndpoint"
-                        ? "Adresse à configurer"
-                        : keyError || "Vérification…"}
+                      {whisper
+                        ? "Whisper indisponible"
+                        : local || keyStatus === "noEndpoint"
+                          ? "Adresse à configurer"
+                          : keyError || "Vérification…"}
                     </span>
                   )}
                 </div>
                 <p className="ai-help">
-                  {row.provider === "ollama"
-                    ? "Ollama doit être lancé sur la machine qui héberge Idéosphère."
-                    : row.provider === "local"
-                      ? configured.local
-                        ? "Le logiciel local doit accepter les requêtes au format OpenAI."
-                        : "Pour un autre logiciel, configurez son adresse dans LOCAL_AI_BASE_URL sur le serveur."
-                      : keyStatus === "noEndpoint"
-                        ? "Indiquez l’adresse HTTPS de ce fournisseur dans CUSTOM_AI_BASE_URL sur le serveur."
-                        : keyStatus === "temporary"
-                          ? "Clé temporaire active pour tous les ateliers."
-                          : keyStatus === "server"
-                            ? "Clé configurée sur le serveur."
-                            : "Une clé est nécessaire pour appeler ce fournisseur."}
-                  {!!modelOptions(task, row.provider).length &&
+                  {whisper
+                    ? ready
+                      ? "Whisper Large v3 Turbo est installé."
+                      : "Vérifiez whisper-cli, le modèle Large v3 Turbo et FFmpeg sur la machine."
+                    : row.provider === "ollama"
+                      ? "Ollama doit être lancé sur la machine qui héberge Idéosphère."
+                      : row.provider === "local"
+                        ? configured.local
+                          ? "Le logiciel local doit accepter les requêtes au format OpenAI."
+                          : "Pour un autre logiciel, configurez son adresse dans LOCAL_AI_BASE_URL sur le serveur."
+                        : keyStatus === "noEndpoint"
+                          ? "Indiquez l’adresse HTTPS de ce fournisseur dans CUSTOM_AI_BASE_URL sur le serveur."
+                          : keyStatus === "temporary"
+                            ? "Clé temporaire active pour tous les ateliers."
+                            : keyStatus === "server"
+                              ? "Clé configurée sur le serveur."
+                              : "Une clé est nécessaire pour appeler ce fournisseur."}
+                  {!whisper &&
+                    !!modelOptions(task, row.provider).length &&
                     " Vous pouvez modifier le modèle proposé."}
-                  {ready &&
-                  dirty &&
-                  (task !== "transcribe" || row.provider === "openai" || row.provider === "gemini")
-                    ? " Enregistrez avant de tester."
-                    : ""}
+                  {ready && dirty && checkable ? " Enregistrez avant de tester." : ""}
                 </p>
                 {invalid && !!row.model && (
                   <p className="row-error">

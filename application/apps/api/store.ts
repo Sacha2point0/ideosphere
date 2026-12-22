@@ -1,4 +1,5 @@
 import { PGlite } from "@electric-sql/pglite";
+import { suggestion } from "../../packages/contracts/suggestions";
 import { Pool } from "pg";
 import { randomUUID } from "node:crypto";
 import {
@@ -79,6 +80,11 @@ export class Store {
         "SELECT settings->'ai' AS ai,revision FROM charters LIMIT 2",
       );
       const { ai, revision } = initialModels(legacy, env.IDEOSPHERE_PRESET === "kvm2");
+      if (!legacy.length && env.IDEOSPHERE_PRESET === "mac") {
+        ai.localOnly = false;
+        ai.routes.transcribe = suggestion("transcribe");
+        ai.routes.extract_pops = suggestion("extract_pops");
+      }
       await store.query("INSERT INTO model_settings(ai,revision) VALUES($1,$2) ON CONFLICT DO NOTHING", [
         JSON.stringify(ai),
         revision,

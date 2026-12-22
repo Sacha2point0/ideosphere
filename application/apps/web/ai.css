@@ -430,3 +430,10 @@
     gap: 10px;
   }
 }
+
+@media (max-width: 430px) {
+  .ai-task[aria-labelledby="task-transcribe"] .modes button {
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

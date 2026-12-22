@@ -24,6 +24,7 @@ async function launch() {
   ])
     delete process.env[key];
   process.env.IDEOSPHERE_HOME = home;
+  process.env.IDEOSPHERE_PRESET = "mac";
   process.env.PGLITE_DIR = join(home, "Ateliers");
   process.env.OLLAMA_BASE_URL = "http://127.0.0.1:11434/v1";
   await mkdir(home, { mode: 0o700, recursive: true });

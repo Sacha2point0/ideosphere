@@ -1,6 +1,6 @@
 # Idéosphère · Collect et chartes graphiques
 
-Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA configurée pour Collect. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. La captation audio et la gestion des comptes restent à intégrer.
+Le facilitateur prépare une collecte écrite, reçoit les idées des participants en direct et pilote leur lecture sur grand écran. La liste rassemble tous les ateliers. Chaque atelier dispose de sa propre copie d’une charte graphique. Les réglages d’IA sont communs. Le facilitateur peut comparer les idées dans Proximités et les regrouper manuellement dans une grille bento. Quatre opérations utilisent systématiquement l’IA configurée pour Collect. Le facilitateur reste responsable de la composition des groupes. Les groupes deviennent des thèmes consultables sous forme de cartes, de liste ou de carte mentale. Le facilitateur peut importer un enregistrement et relire les propositions avant leur publication. La captation mobile et la gestion des comptes restent à intégrer.
 
 ## Animer sur le Mac
 
@@ -134,6 +134,10 @@ Ouvrir [IA par tâche](http://127.0.0.1:4317/#ia). Une tâche correspond à une 
 - **En local** utilise un modèle installé sur la machine du serveur. Ollama est l’un des logiciels possibles. Pour un autre logiciel compatible, régler `LOCAL_AI_BASE_URL` sur le serveur.
 - **API externe** sollicite le fournisseur choisi. Au premier choix, confirmer l’autorisation pour l’ensemble des ateliers. Le blocage reste disponible à tout moment. Enregistrer pour appliquer la modification.
 
+### Enregistrement vers les pops
+
+Le [guide Mac](mac/README.md) détaille les choix de modèles et le parcours. La configuration initiale du paquet Mac utilise GPT-Transcribe et GPT-6.2 Sol. Les réglages déjà enregistrés sont conservés. Les serveurs de développement restent locaux par défaut. Pour reproduire la configuration du Mac, choisir ces deux modèles dans **Intelligence artificielle**. Pour Whisper, définir `WHISPER_DIR` sur un dossier contenant `whisper-cli` et `ggml-large-v3-turbo-q5_0.bin`, et `FFMPEG_BIN` sur le chemin absolu de FFmpeg. Le service local HTTP compatible reste une option distincte.
+
 ### Trois fournisseurs principaux
 
 Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permettent de saisir ou de retirer séparément les clés des fournisseurs. **Voir la répartition** propose des modèles pour les tâches désactivées uniquement. La proposition ne modifie aucune tâche déjà configurée. Cliquer sur **Appliquer aux réglages**, ajuster les choix puis enregistrer. L’autorisation des API externes est explicite et ne déclenche aucun traitement.
@@ -142,7 +146,8 @@ Les raccourcis **Anthropic (Claude)**, **OpenAI** et **Google Gemini** permetten
 | --- | --- | --- |
 | Transcription | OpenAI | [gpt-transcribe](https://developers.openai.com/api/docs/guides/speech-to-text) |
 | Rapprochement sémantique | OpenAI | [text-embedding-3-small](https://developers.openai.com/api/docs/models/text-embedding-3-small) |
-| Extraction, mots-clés et fiches | Google Gemini | [gemini-3.5-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash) |
+| Extraction des pops audio et de leurs mots-clés | OpenAI | [gpt-6.2-sol](https://developers.openai.com/api/docs/models/gpt-6.2-sol) |
+| Mots-clés des contributions écrites et fiches | Google Gemini | [gemini-3.5-flash](https://ai.google.dev/gemini-api/docs/models/gemini-3.5-flash) |
 | Synthèses, illustrations et reformulations | Anthropic | [claude-sonnet-4-6](https://platform.claude.com/docs/en/about-claude/models/overview) |
 
 Ces identifiants sont modifiables selon les droits et modèles disponibles sur le compte. Changer de fournisseur propose un identifiant adapté. Les autres fournisseurs restent disponibles dans un groupe séparé.
@@ -164,7 +169,7 @@ Pour un accès permanent, définir une clé sur le serveur. Elle ne peut pas êt
 | [Kimi (Moonshot)](https://platform.kimi.ai/docs/get-your-api-key) | `MOONSHOT_API_KEY` | Texte |
 | Autre API compatible OpenAI | `CUSTOM_AI_BASE_URL` en HTTPS et clé temporaire ou `CUSTOM_AI_KEY` | Texte, vecteurs et transcription selon le service |
 
-Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. L’extraction de pops depuis une transcription, leurs références audio et le remplissage de fiches restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
+Utiliser l’identifiant exact d’un modèle disponible sur le service choisi. Le serveur utilise Messages pour Anthropic, `generateContent` et [`batchEmbedContents`](https://ai.google.dev/gemini-api/docs/embeddings) pour Gemini, et `chat/completions`, `embeddings` et `audio/transcriptions` pour les API compatibles OpenAI. L’adaptateur vérifie la forme des réponses. GPT-6.2 Sol utilise Responses avec sortie structurée et stockage de la réponse désactivé. L’import conserve les citations des pops publiés. Les horodatages audio et le remplissage de fiches restent à intégrer. Le bouton **Tester** vérifie la réponse d’un modèle texte ou vectoriel sur une phrase fictive fixée côté serveur. Un essai externe demande confirmation et peut être facturé. Pour la transcription, **Vérifier l’accès** consulte la fiche du modèle chez [OpenAI](https://developers.openai.com/api/reference/resources/models/methods/retrieve) ou [Gemini](https://ai.google.dev/api/models), sans envoyer d’audio. Cela vérifie la visibilité du modèle, sans évaluer la qualité d’une transcription. L’adaptateur Gemini accepte les [fragments audio intégrés](https://ai.google.dev/gemini-api/docs/audio) jusqu’à 14 Mo avant encodage. La capture et le découpage des séances restent à intégrer.
 
 L’application interdit la redirection et le remplacement automatique d’un fournisseur. Le mode local limite les destinations directes à la boucle locale du serveur. L’opérateur doit également désactiver le relais cloud dans le service d’inférence et vérifier les modèles installés. Dans Docker, la boucle locale appartient au conteneur. Un moteur sur un autre ordinateur nécessite une liaison privée terminée dans ce contexte. Aucun modèle n’est installé avec l’application.
 

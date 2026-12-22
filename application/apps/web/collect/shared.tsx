@@ -188,6 +188,7 @@ export function Dialog({
       aria-label={title}
       ref={ref}
       onCancel={(event) => {
+        if (event.target !== event.currentTarget) return;
         event.preventDefault();
         close();
       }}

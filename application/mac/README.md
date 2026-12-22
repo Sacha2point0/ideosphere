@@ -8,6 +8,19 @@ Le serveur écoute sur 127.0.0.1, port 4317, en HTTPS. La fenêtre valide le cer
 
 L’application requiert Ollama et les deux modèles locaux déjà téléchargés. Le contrôle lance une demande fictive sur chaque modèle de Collect et de réécriture configuré dans Ollama. Aucune API distante n’est testée au démarrage. La base conserve les contributions même si le calcul d’un mot-clé doit être réessayé. Le Mac doit rester éveillé et alimenté.
 
+## Importer un enregistrement
+
+Dans **Intelligence artificielle → Transcrire l’audio**, choisir **GPT-Transcribe** ou **Whisper local** puis **Enregistrer**. Sur un nouveau Mac, GPT-Transcribe est sélectionné. Les réglages précédents sont conservés lors d’une mise à jour. La transcription locale nécessite FFmpeg dans `/opt/homebrew/bin/ffmpeg` ainsi que `whisper-cli` et `ggml-large-v3-turbo-q5_0.bin` dans `~/Library/Application Support/Ideosphere/Whisper`.
+
+**Extraire les pops** utilise par défaut `gpt-6.2-sol` chez OpenAI, indépendamment de la transcription. Les autres opérations restent sur les modèles Qwen existants. La transcription et l’extraction par OpenAI sont deux appels payants distincts. Aucune requête OpenAI n’est lancée au démarrage. Ajouter une clé temporaire dans **Intelligence artificielle → OpenAI** ou à l’import. La clé est à ressaisir après fermeture de l’application.
+
+1. Dans une collecte ouverte, choisir **Importer un audio**, puis un fichier en français de 25 Mo maximum (M4A, MP3, MP4, WAV, FLAC, OGG ou WebM).
+2. Vérifier la destination et lancer la transcription. Whisper garde le fichier sur le Mac. GPT-Transcribe reçoit l’audio.
+3. Lire le texte, puis choisir **Extraire les pops** pour envoyer ce texte à Sol. Ce second appel nécessite Internet même avec Whisper local.
+4. Vérifier chaque proposition et sa source, surtout les sigles et les négations. Désélectionner les idées douteuses, puis publier la sélection. La correspondance exacte des extraits est contrôlée automatiquement. Elle ne garantit pas la fidélité de la reformulation.
+
+Idéosphère ne conserve pas le fichier audio. La relecture est disponible une heure au maximum et prend fin à la fermeture de l’import, à la publication ou au redémarrage. Conserver le fichier source pour le réécouter. Les citations publiées restent accessibles au verso des pops.
+
 ## QR code direct sans Internet
 
 1. Préparer en amont un certificat de serveur public valide pour un nom de domaine contrôlé. Les téléphones utilisent leurs autorités habituelles. Aucune racine privée à installer.

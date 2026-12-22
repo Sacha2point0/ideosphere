@@ -1,0 +1,86 @@
+.audio-import {
+  display: grid;
+  gap: 12px;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+  margin-top: 14px;
+}
+.audio-import p,
+.audio-import label {
+  margin: 0;
+}
+.audio-import summary {
+  cursor: pointer;
+  color: var(--purple);
+  font-weight: 680;
+  padding: 6px 0;
+}
+.audio-import .raw,
+.audio-list {
+  overflow: auto;
+  max-height: 37dvh;
+  overscroll-behavior: contain;
+}
+.audio-import .raw,
+.audio-import blockquote {
+  white-space: pre-wrap;
+  font-size: 14px;
+  line-height: 1.55;
+  padding: 12px;
+  background: var(--faint);
+  border-radius: 8px;
+  margin: 6px 0;
+}
+.audio-import small {
+  font-size: 13px;
+  color: var(--muted);
+}
+.audio-import input[type="file"] {
+  padding: 10px;
+  max-width: 100%;
+  height: auto;
+}
+.audio-list > div {
+  border-top: 1px solid #ded5e2;
+  padding: 12px 4px;
+}
+.audio-list label {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  font-weight: 450;
+  cursor: pointer;
+}
+.audio-list strong {
+  display: block;
+  color: var(--plum);
+  margin-bottom: 4px;
+}
+.audio-list input[type="checkbox"] {
+  accent-color: var(--purple);
+  width: 20px;
+  height: 20px;
+  margin: 2px 0;
+  flex: none;
+  appearance: auto;
+  padding: 0;
+}
+.audio-list details,
+.audio-list small {
+  margin-left: 32px;
+}
+.audio-import .subtle {
+  justify-self: start;
+  min-height: 44px;
+}
+.audio-import dialog {
+  width: min(92vw, 450px);
+}
+.audio-import dialog label {
+  display: block;
+  margin: 12px 0 4px;
+}
+.audio-import dialog p {
+  margin: 12px 0;
+}

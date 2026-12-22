@@ -1,3 +1,4 @@
+import { Whisper } from "./whisper";
 import { z } from "zod";
 import {
   aiSchema,
@@ -68,12 +69,37 @@ function compatibleRequest(input: Input, model: string, provider: Provider) {
       const body = new FormData();
       body.set("file", input.audio, input.filename);
       body.set("model", model);
-      body.set("language", "fr");
+      body.set(provider === "openai" && model === "gpt-transcribe" ? "languages[]" : "language", "fr");
       return { path: "audio/transcriptions", body };
     }
     case "embedding":
       return { path: "embeddings", body: JSON.stringify({ model, input: input.texts }) };
     case "chat":
+      if (provider === "openai" && model === "gpt-6.2-sol") {
+        return {
+          path: "responses",
+          body: JSON.stringify({
+            model,
+            store: false,
+            instructions: input.instructions,
+            input: input.text,
+            reasoning: { effort: "low" },
+            max_output_tokens: 12000,
+            ...(input.outputSchema
+              ? {
+                  text: {
+                    format: {
+                      type: "json_schema",
+                      name: "atelier",
+                      strict: true,
+                      schema: input.outputSchema,
+                    },
+                  },
+                }
+              : {}),
+          }),
+        };
+      }
       return {
         path: "chat/completions",
         body: JSON.stringify({
@@ -239,6 +265,7 @@ function parse(provider: Provider, input: Input, data: unknown) {
 }
 export class AIRouter {
   private readonly endpoints: Targets;
+  private readonly whisper: Whisper;
   // Temporary keys never enter the settings, DB, browser storage or the provider catalog.
   private readonly temporaryKeys = new Map<string, string>();
   constructor(
@@ -246,12 +273,15 @@ export class AIRouter {
     private readonly transport: typeof fetch = fetch,
   ) {
     this.endpoints = targets(env);
+    this.whisper = new Whisper(env);
   }
   catalog(): Catalog {
     return Object.fromEntries(
       providerIds.map((id) => [
         id,
-        !!this.endpoints[id] && (providers[id].local || !!this.endpoints[id]?.key),
+        id === "whisper"
+          ? this.whisper.ready()
+          : !!this.endpoints[id] && (providers[id].local || !!this.endpoints[id]?.key),
       ]),
     ) as Catalog;
   }
@@ -301,6 +331,11 @@ export class AIRouter {
 
   // Check access to a transcription model without uploading or creating any recording.
   async checkAudioModel(settings: AI) {
+    if (settings.routes.transcribe?.provider === "whisper") {
+      if (!aiSchema.safeParse(settings).success) throw new ModelError("incompatible");
+      if (!this.whisper.ready()) throw new ModelError("unconfigured");
+      return;
+    }
     const { base, provider, model, headers } = this.connection(settings, "transcribe");
     if (provider !== "openai" && provider !== "gemini") throw new ModelError("incompatible");
     const id = provider === "gemini" ? model.replace(/^models\//, "") : model;
@@ -323,14 +358,22 @@ export class AIRouter {
 
   async run(settings: AI, task: Task, input: Input): Promise<string | number[][]> {
     if (tasks[task].kind !== input.kind) throw new ModelError("incompatible");
+    if (input.kind === "audio" && settings.routes.transcribe?.provider === "whisper") {
+      await this.checkAudioModel(settings);
+      try {
+        return await this.whisper.transcribe(input.audio);
+      } catch {
+        throw new ModelError("unavailable");
+      }
+    }
     const { base, provider, model, headers } = this.connection(settings, task);
     const { path, body } = await request(provider, input, model);
     if (typeof body === "string") headers["Content-Type"] = "application/json";
     const data = await this.send(
       base + "/" + path,
       { method: "POST", headers, body },
-      input.kind === "audio"
-        ? 120000
+      input.kind === "audio" || task === "extract_pops"
+        ? 420000
         : task === "suggest_keyword" ||
             task === "choose_illustration" ||
             task === "summarize_group" ||
@@ -339,6 +382,32 @@ export class AIRouter {
           : 30000,
     );
     try {
+      if (path === "responses") {
+        const response = z
+          .object({
+            status: z.literal("completed"),
+            output: z.array(
+              z.object({
+                type: z.string(),
+                content: z
+                  .array(z.object({ type: z.literal("output_text"), text: z.string() }))
+                  .optional(),
+              }),
+            ),
+          })
+          .parse(data);
+        return z
+          .string()
+          .trim()
+          .min(1)
+          .parse(
+            response.output
+              .filter((x) => x.type === "message")
+              .flatMap((x) => x.content ?? [])
+              .map((x) => x.text)
+              .join(""),
+          );
+      }
       return parse(provider, input, data);
     } catch {
       throw new ModelError("invalid");
