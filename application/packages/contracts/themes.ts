@@ -69,7 +69,7 @@ export type ThemeVersion = Content & {
   group: number;
   version: number;
   at: number;
-  method: "draft" | "model" | "edit" | "restore" | "illustrate";
+  method: "draft" | "model" | "edit" | "restore" | "illustrate" | "undo" | "redo";
   restoredFrom?: number;
   edits?: EditOrigin[];
   contextRevision?: number;
@@ -81,6 +81,21 @@ export type ThemeVersion = Content & {
   sources: { id: string; text: string }[];
 };
 export type Themes = Record<number, ThemeVersion[]>;
+// The version log is append-only. Replay cursor movements without treating them
+// as new edits, including after a restart or a change of facilitator.
+export function themeHistory(versions: readonly ThemeVersion[]) {
+  const steps: ThemeVersion[] = [];
+  let cursor = -1;
+  for (const version of versions) {
+    if (version.method === "undo") cursor--;
+    else if (version.method === "redo") cursor++;
+    else {
+      steps.length = ++cursor;
+      steps.push(version);
+    }
+  }
+  return { undo: steps[cursor - 1], redo: steps[cursor + 1] };
+}
 const base = {
   group: z.number().int().positive(),
   version: z.number().int().nonnegative(),
@@ -155,6 +170,8 @@ export const themeRequest = z.discriminatedUnion("method", [
     confirmRemote: z.boolean(),
   }),
   z.strictObject({ ...base, method: z.literal("restore"), from: z.number().int().positive() }),
+  z.strictObject({ ...base, method: z.literal("undo") }),
+  z.strictObject({ ...base, method: z.literal("redo") }),
 ]);
 export type ThemeRequest = z.infer<typeof themeRequest>;
 export function outdated(theme: ThemeVersion, group: Group, byId: ReadonlyMap<string, Pop>) {

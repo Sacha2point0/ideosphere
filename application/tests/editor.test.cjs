@@ -307,4 +307,46 @@ test("Éditeur, contexte et restauration et archivage d’un thème", { timeout:
     await draft({ ...body, action: "rewrite" }, 422);
     assert.equal((await call(path)).revision, current.revision);
   });
+  await t.test("Annuler et rétablir les corrections enregistrées sans rappeler l’IA", async () => {
+    const originals = (await call(path)).themes[1];
+    const count = calls.length;
+    const step = (method, version, status) => call(endpoint, { group: 1, method, version }, status);
+    await step("redo", 4, 409);
+    await call(endpoint, { group: 1, method: "undo", version: 4, from: 1 }, 400);
+    const v5 = await step("undo", 4);
+    assert.equal(v5.restoredFrom, 3);
+    assert.equal(v5.title, originals[2].title);
+    await step("undo", 4, 409);
+    const v6 = await step("undo", 5);
+    assert.equal(v6.title, originals[1].title);
+    assert.deepEqual(v6.edits, originals[1].edits);
+    assert.equal((await step("undo", 6)).restoredFrom, 1);
+    await step("undo", 7, 409);
+    for (const n of [2, 3, 4]) {
+      const next = await step("redo", n + 5);
+      assert.equal(next.restoredFrom, n);
+      for (const field of ["title", "prose", "bullets", "sources", "symbol", "edits", "sourceVersions"])
+        assert.deepEqual(next[field], originals[n - 1][field]);
+    }
+    await step("redo", 10, 409);
+    const undo = await step("undo", 10);
+    const branch = await call(endpoint, {
+      group: 1,
+      version: undo.version,
+      method: "edit",
+      content: {
+        title: "Nouvelle correction",
+        prose: undo.prose,
+        bullets: undo.bullets,
+        symbol: undo.symbol,
+      },
+    });
+    await step("redo", branch.version, 409);
+    assert.equal((await step("undo", branch.version)).restoredFrom, 3);
+    assert.equal((await step("redo", branch.version + 1)).title, branch.title);
+    const all = (await call(path)).themes[1];
+    assert.deepEqual(all.slice(0, 4), originals);
+    assert.equal(all.length, 14);
+    assert.equal(calls.length, count);
+  });
 });

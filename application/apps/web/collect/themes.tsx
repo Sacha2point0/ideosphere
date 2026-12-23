@@ -19,8 +19,10 @@ import {
 import { variables } from "../preview";
 import { type HostSession } from "../../../packages/contracts/collect";
 import { displaySymbols } from "../../../packages/contracts/illustrations";
-import { outdated, type ThemeVersion } from "../../../packages/contracts/themes";
-import { Brand, Connection, Dialog } from "./shared";
+import { themeHistory, outdated, type ThemeVersion } from "../../../packages/contracts/themes";
+import { api } from "../api";
+import { HistoryButtons, historyKey, type Direction } from "./theme-history";
+import { Brand, Connection, Dialog, message } from "./shared";
 import { groupPaints, tileColor } from "./bento";
 import { emblems } from "./emblems";
 import { Generate, Editor, Past, Sources, type Topic } from "./theme-dialogs";
@@ -29,6 +31,7 @@ import { Deck } from "./theme-deck";
 import "./themes.css";
 
 type Modal =
+  | { kind: "history-error"; text: string }
   | { kind: "generate" | "history"; number?: number }
   | { kind: "edit" | "read" | "assistant"; topic: Topic }
   | { kind: "sources"; version: ThemeVersion; bullet?: number; history?: { number?: number } };
@@ -89,52 +92,107 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
   const close = () => open(undefined);
   const sources = (t: ThemeVersion, bullet?: number) => open({ kind: "sources", version: t, bullet });
   const generate = (number?: number) => open({ kind: "generate", number });
-  const tools = (t: Topic, read = false) => (
-    <div className="theme-actions">
-      {t.stale && (
-        <button className="theme-stale" onClick={() => generate(t.group)}>
-          <RefreshCw />À actualiser
+  const [pending, setPending] = useState<{ group: number; version: number }>();
+  const waiting = pending && documents[pending.group]?.at(-1)?.version === pending.version;
+  const sending = useRef(false);
+  async function step(t: Topic, direction: Direction) {
+    if (
+      sending.current ||
+      waiting ||
+      offline ||
+      modal ||
+      !themeHistory(documents[t.group] ?? [])[direction]
+    )
+      return;
+    sending.current = true;
+    setPending({ group: t.group, version: t.version });
+    try {
+      await api("workshops/" + session.id + "/themes", "POST", {
+        method: direction,
+        group: t.group,
+        version: t.version,
+      });
+    } catch (error) {
+      setPending(undefined);
+      open({ kind: "history-error", text: message(error) });
+    } finally {
+      sending.current = false;
+      reload();
+    }
+  }
+  useEffect(() => {
+    if (!onDeck || modal) return;
+    const topic = ordered.find((t) => t.group === active);
+    function key(e: KeyboardEvent) {
+      const action = historyKey(e);
+      if (
+        !action ||
+        !topic ||
+        e.target instanceof HTMLInputElement ||
+        e.target instanceof HTMLTextAreaElement
+      )
+        return;
+      e.preventDefault();
+      if (!e.repeat) void step(topic, action);
+    }
+    window.addEventListener("keydown", key);
+    return () => window.removeEventListener("keydown", key);
+  });
+  const tools = (t: Topic, read = false) => {
+    const history = themeHistory(documents[t.group] ?? []);
+    return (
+      <div className="theme-actions">
+        {t.stale && (
+          <button className="theme-stale" onClick={() => generate(t.group)}>
+            <RefreshCw />À actualiser
+          </button>
+        )}
+        {read && (
+          <button
+            aria-label={"Version rédigée · " + t.title}
+            title="Version rédigée"
+            onClick={() => open({ kind: "read", topic: t })}
+          >
+            <BookOpen />
+          </button>
+        )}
+        <button aria-label={"Sources · " + t.title} title="Sources" onClick={() => sources(t)}>
+          <Quote />
+          {!read && <span>Sources</span>}
         </button>
-      )}
-      {read && (
         <button
-          aria-label={"Version rédigée · " + t.title}
-          title="Version rédigée"
-          onClick={() => open({ kind: "read", topic: t })}
+          aria-label={"Modifier · " + t.title}
+          title="Modifier"
+          onClick={() => open({ kind: "edit", topic: t })}
         >
-          <BookOpen />
+          <Pencil />
+          {!read && <span>Modifier</span>}
         </button>
-      )}
-      <button aria-label={"Sources · " + t.title} title="Sources" onClick={() => sources(t)}>
-        <Quote />
-        {!read && <span>Sources</span>}
-      </button>
-      <button
-        aria-label={"Modifier · " + t.title}
-        title="Modifier"
-        onClick={() => open({ kind: "edit", topic: t })}
-      >
-        <Pencil />
-        {!read && <span>Modifier</span>}
-      </button>
-      <button
-        aria-label={"Historique · " + t.title}
-        title="Historique"
-        onClick={() => open({ kind: "history", number: t.group })}
-      >
-        <History />
-      </button>
-      {!t.stale && (
+        <HistoryButtons
+          topic={t.title}
+          undo={!waiting && !offline && !!history.undo}
+          redo={!waiting && !offline && !!history.redo}
+          move={(direction) => void step(t, direction)}
+        />
         <button
-          aria-label={"Actualiser · " + t.title}
-          title="Actualiser la synthèse"
-          onClick={() => generate(t.group)}
+          aria-label={"Historique · " + t.title}
+          title="Historique"
+          onClick={() => open({ kind: "history", number: t.group })}
         >
-          <RefreshCw />
+          <History />
         </button>
-      )}
-    </div>
-  );
+        {!t.stale && (
+          <button
+            aria-label={"Actualiser · " + t.title}
+            title="Actualiser la synthèse"
+            onClick={() => generate(t.group)}
+          >
+            <RefreshCw />
+          </button>
+        )}
+      </div>
+    );
+  };
   const swap = (from: number, to: number) => {
     const next = ordered.map((t) => t.group);
     const i = next.indexOf(from),
@@ -378,8 +436,21 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
           )}
         </div>
       )}
+      {modal?.kind === "history-error" && (
+        <Dialog title="Modification impossible" close={close}>
+          <p role="alert">{modal.text}</p>
+        </Dialog>
+      )}
       {modal?.kind === "assistant" && (
-        <ThemeAssistant session={session} topic={modal.topic} close={close} reload={reload} />
+        <ThemeAssistant
+          session={session}
+          topic={modal.topic}
+          close={close}
+          reload={() => {
+            focus(modal.topic.group);
+            reload();
+          }}
+        />
       )}
       {modal?.kind === "generate" && (
         <Generate

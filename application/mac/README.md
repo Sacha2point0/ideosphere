@@ -20,6 +20,12 @@ Si le niveau ne bouge pas, vérifiez l’entrée choisie dans **Réglages Systè
 
 Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la version rédigée ensemble. Choisissez **Plus synthétique**, **Plus détaillé**, **Reformuler** ou saisissez une consigne. Le micro permet de dicter la consigne et de la relire. Appuyez sur **Entrée** ou cliquez sur la flèche dans le champ pour l’envoyer. **Maj + Entrée** insère un saut de ligne. Comparez **Version actuelle** et **Proposition**, puis choisissez **Écarter** ou **Appliquer et enregistrer**. L’historique conserve la version précédente. L’assistant utilise le modèle réglé pour **Reformuler un texte**. Un envoi externe nécessite une confirmation.
 
+Dans **Modifier le thème**, utilisez **Annuler** et **Rétablir** en bas de la fenêtre pour parcourir les modifications en cours. Les frappes rapprochées dans un champ comptent comme une correction. Chaque dictée validée, proposition appliquée, changement de source ou déplacement d’idée constitue une étape distincte. L’éditeur garde jusqu’à 50 étapes de travail.
+
+Après enregistrement, les flèches **Annuler** et **Rétablir** à côté de **Modifier** agissent sur les versions du seul thème affiché. Elles fonctionnent aussi en vue classique et en carte mentale. Chaque action enregistre une version sans rappeler l’IA. Une nouvelle correction après annulation ouvre une nouvelle suite de modifications. Les versions antérieures restent accessibles par **Historique**.
+
+Sur Mac, **⌘Z** annule et **⇧⌘Z** rétablit dans l’éditeur ou sur la carte ouverte.
+
 L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles dans la collecte. Une fois le catalogue épuisé, elle choisit parmi les moins utilisés. La variation est automatique. À l’ouverture d’une ancienne collecte, les icônes en double sont différenciées localement à partir des mots du thème. Les trois vues partagent cette répartition, sans nouvel appel au modèle ni modification des versions enregistrées. Seuls le titre et la synthèse rédigée sont transmis au modèle d’illustration.
 
 ## Préparer et enchaîner les collectes

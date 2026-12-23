@@ -1208,3 +1208,28 @@
 .theme-proposal p {
   white-space: pre-wrap;
 }
+.theme-actions .theme-history-buttons {
+  padding-inline: 3px;
+  border-inline: 1px solid var(--rule);
+}
+.theme-actions .theme-history-buttons button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.themes-view .theme-actions {
+  flex-wrap: wrap;
+}
+@media (min-width: 841px) and (max-width: 1240px) {
+  .theme-reader-tools .theme-steps {
+    position: static;
+    transform: none;
+  }
+}
+@media (max-width: 640px) {
+  .theme-reader-tools .theme-actions span {
+    display: none;
+  }
+  .theme-reader-tools .theme-actions button {
+    padding-inline: 7px;
+  }
+}

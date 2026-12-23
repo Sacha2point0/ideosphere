@@ -317,3 +317,32 @@
   font: inherit;
   width: 100%;
 }
+.theme-history-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  flex: none;
+}
+.edit-footer .theme-history-buttons button {
+  min-height: 40px;
+  gap: 6px;
+  padding-inline: 9px;
+}
+.edit-footer .theme-history-buttons button:not(:disabled) {
+  color: var(--purple);
+}
+.edit-footer .theme-history-buttons button:hover:not(:disabled) {
+  background: var(--faint);
+}
+@media (max-width: 510px) {
+  .edit-footer .theme-history-buttons span {
+    display: none;
+  }
+  .edit-footer .theme-history-buttons button.subtle {
+    width: 40px;
+    padding: 0;
+  }
+  .edit-footer .writing-choices:has(.theme-history-buttons) .primary {
+    width: auto;
+  }
+}

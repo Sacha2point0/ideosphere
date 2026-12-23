@@ -215,6 +215,12 @@ Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la v
 
 Dans **Modifier le thème**, le micro est la seule commande à côté de chaque champ. Après **Terminer**, corrigez si besoin le **Texte dicté**. **Annuler** laisse le champ intact. **Valider** remplace son contenu. **IA** utilise la dictée comme consigne pour le champ et ses sources. **Appliquer** reprend la proposition et **Écarter** revient au texte dicté. Cliquez sur **Enregistrer** pour conserver les modifications du thème.
 
+Dans **Modifier le thème**, utilisez **Annuler** et **Rétablir** en bas de la fenêtre pour parcourir les modifications en cours. Les frappes rapprochées dans un champ comptent comme une correction. Chaque dictée validée, proposition appliquée, changement de source ou déplacement d’idée constitue une étape distincte. L’éditeur garde jusqu’à 50 étapes de travail.
+
+Après enregistrement, les flèches **Annuler** et **Rétablir** à côté de **Modifier** agissent sur les versions du seul thème affiché. Elles fonctionnent aussi en vue classique et en carte mentale. Chaque action enregistre une version sans rappeler l’IA. Une nouvelle correction après annulation ouvre une nouvelle suite de modifications. Les versions antérieures restent accessibles par **Historique**.
+
+Sur Mac, **⌘Z** annule et **⇧⌘Z** rétablit dans l’éditeur ou sur la carte ouverte.
+
 L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles dans la collecte. Une fois le catalogue épuisé, elle choisit parmi les moins utilisés. La variation est automatique. À l’ouverture d’une ancienne collecte, les icônes en double sont différenciées localement à partir des mots du thème. Les trois vues partagent cette répartition, sans nouvel appel au modèle ni modification des versions enregistrées. Seuls le titre et la synthèse rédigée sont transmis au modèle d’illustration.
 
 Le serveur conserve en mémoire les références des 1 024 dernières propositions, sans leurs textes ni les consignes. Un redémarrage ou une proposition expirée peut nécessiter de relancer l’assistant ou d’enregistrer explicitement une correction manuelle. Seules les versions enregistrées sont persistantes.

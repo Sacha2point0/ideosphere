@@ -6,6 +6,7 @@ import { AIRouter } from "../../packages/ai";
 import { providers, type ModelSettings } from "../../packages/contracts";
 import {
   symbols,
+  themeHistory,
   type Content,
   type ThemeRequest,
   type ThemeVersion,
@@ -95,6 +96,20 @@ export async function makeTheme(
   recheck: () => Promise<void>,
 ): Promise<ThemeVersion> {
   const { pops, previous } = themeBasis(data, request);
+  if (request.method === "undo" || request.method === "redo") {
+    const target = themeHistory(data.themes?.[request.group] ?? [])[request.method];
+    if (!target)
+      throw new ConflictException(
+        request.method === "undo" ? "Aucune modification à annuler." : "Aucune modification à rétablir.",
+      );
+    return {
+      ...target,
+      method: request.method,
+      restoredFrom: target.version,
+      version: request.version + 1,
+      at: Date.now(),
+    };
+  }
   if (request.method === "restore") {
     const archived = data.themes?.[request.group]?.find((v) => v.version === request.from);
     if (!archived || request.from >= request.version)

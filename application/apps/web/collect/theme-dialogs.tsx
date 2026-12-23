@@ -8,7 +8,6 @@ import {
   Trash2,
   ArrowLeft,
   Sparkles,
-  Undo2,
   History,
 } from "lucide-react";
 import { type HostSession } from "../../../packages/contracts/collect";
@@ -25,6 +24,7 @@ import {
 } from "../../../packages/contracts/themes";
 import { groupName } from "../../../packages/contracts/groups";
 import { providers, type ModelSettings } from "../../../packages/contracts";
+import { HistoryButtons, historyKey, type Direction } from "./theme-history";
 import { Dialog, message } from "./shared";
 import { api } from "../api";
 import { AssistedField, type Tools } from "./assisted-field";
@@ -49,13 +49,17 @@ const origin = (t: ThemeVersion) =>
       ? "Nouvelle illustration"
       : t.method === "model"
         ? t.model
-        : t.method === "restore"
-          ? "Version " + t.restoredFrom + " rétablie"
-          : t.edits?.some((e) => e.model)
-            ? "Correction assistée par IA"
-            : t.edits?.length
-              ? "Correction avec dictée"
-              : "Correction manuelle";
+        : t.method === "undo"
+          ? "Modification annulée · retour à la version " + t.restoredFrom
+          : t.method === "redo"
+            ? "Modification rétablie · version " + t.restoredFrom
+            : t.method === "restore"
+              ? "Version " + t.restoredFrom + " rétablie"
+              : t.edits?.some((e) => e.model)
+                ? "Correction assistée par IA"
+                : t.edits?.length
+                  ? "Correction avec dictée"
+                  : "Correction manuelle";
 export function Generate({
   session,
   only,
@@ -457,7 +461,10 @@ export function Editor({
   const [manual, offerManual] = useState(false);
   const [discard, ask] = useState(false);
   const past = useRef<Draft[]>([]);
-  const typing = useRef<string>("");
+  const future = useRef<Draft[]>([]);
+  const initial = useRef(value);
+  const typing = useRef<{ field: string; at: number } | undefined>(undefined);
+  const editor = useRef<HTMLDivElement>(null);
   const tools: Tools = { models, error: loadError, open, show, locked: locked || busy, lock };
   const { bullets } = value;
   useEffect(() => {
@@ -474,24 +481,52 @@ export function Editor({
     };
   }, []);
   function update(partial: Partial<Draft>, coalesce = "") {
-    if (!coalesce || typing.current !== coalesce) past.current = [...past.current.slice(-49), value];
-    typing.current = coalesce;
+    const now = performance.now();
+    if (!coalesce || typing.current?.field !== coalesce || now - typing.current.at > 900)
+      past.current = [...past.current.slice(-49), value];
+    typing.current = coalesce ? { field: coalesce, at: now } : undefined;
+    future.current = [];
     set({ ...value, ...partial });
     report("");
     offerManual(false);
     ask(false);
   }
-  function undo() {
-    const prev = past.current.pop();
-    if (prev) {
-      typing.current = "";
-      set(prev);
-      show(undefined);
-      report("");
-      ask(false);
-      offerManual(false);
-    }
+  function step(direction: Direction) {
+    if (tools.locked || discard) return;
+    const back = direction === "undo";
+    const next = (back ? past : future).current.pop();
+    if (!next) return;
+    (back ? future : past).current.push(value);
+    typing.current = undefined;
+    set(next);
+    show(undefined);
+    report("");
+    ask(false);
+    offerManual(false);
   }
+  useEffect(() => {
+    // WebKit can deliver the native Edit menu command as beforeinput instead of keydown.
+    const element = editor.current!;
+    function key(e: KeyboardEvent) {
+      const action = historyKey(e);
+      if (!action || tools.locked || discard) return;
+      e.preventDefault();
+      step(action);
+    }
+    function before(e: InputEvent) {
+      if (tools.locked || discard || !e.cancelable) return;
+      if (e.inputType === "historyUndo" || e.inputType === "historyRedo") {
+        e.preventDefault();
+        step(e.inputType === "historyUndo" ? "undo" : "redo");
+      }
+    }
+    element.addEventListener("beforeinput", before);
+    window.addEventListener("keydown", key);
+    return () => {
+      element.removeEventListener("beforeinput", before);
+      window.removeEventListener("keydown", key);
+    };
+  });
   function move(i: number, d: number) {
     const next = bullets.slice();
     next.splice(i + d, 0, next.splice(i, 1)[0]!);
@@ -541,7 +576,7 @@ export function Editor({
   }
   const valid =
     value.title.trim() && value.prose.trim() && bullets.every((b) => b.text.trim() && b.ids.length);
-  const edited = past.current.length > 0;
+  const edited = value !== initial.current;
   async function submit(asManual = false) {
     if (!valid || locked || busy || !edited) return;
     saving(true);
@@ -596,7 +631,14 @@ export function Editor({
         close();
       }}
     >
-      <div className="theme-edit" style={tileColor(topic.group)}>
+      <div
+        ref={editor}
+        className="theme-edit"
+        style={tileColor(topic.group)}
+        onBlurCapture={() => {
+          typing.current = undefined;
+        }}
+      >
         <div className="theme-art-preview">
           <span className="theme-mini">{emblems[topic.displaySymbol]}</span>
           <span>
@@ -708,10 +750,11 @@ export function Editor({
             </div>
           ) : (
             <div className="writing-choices">
-              <button className="subtle" disabled={tools.locked || !edited} onClick={undo}>
-                <Undo2 />
-                Annuler la modification
-              </button>
+              <HistoryButtons
+                undo={!tools.locked && past.current.length > 0}
+                redo={!tools.locked && future.current.length > 0}
+                move={step}
+              />
               <button
                 className="primary"
                 disabled={!valid || tools.locked || !edited}
