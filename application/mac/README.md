@@ -30,7 +30,7 @@ L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles d
 
 ## Préparer et enchaîner les collectes
 
-1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer le déroulé**. Pour un atelier existant, cliquer sur **Modifier le déroulé**.
+1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer l’atelier**. Pour un atelier existant, cliquer sur **Modifier le déroulé**.
 2. Préparer deux collectes, par exemple « Les irritants » et « Les solutions ». Activer **Texte** sur chacune, régler leurs questions et leurs durées. Le déroulé s’enregistre automatiquement.
 3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Les participants scannent le QR code de l’atelier et saisissent leur prénom ou pseudo une seule fois. Recueillir quelques idées.
 4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Les téléphones affichent la nouvelle question automatiquement. Pour les retardataires, afficher le même **QR code** depuis la projection.

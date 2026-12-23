@@ -115,18 +115,9 @@
 .duration-toggle .switch {
   margin: 0;
 }
-.create-actions {
-  display: flex;
-  align-items: center;
-  gap: 10px 20px;
-  flex-wrap: wrap;
-}
 .create-actions button {
+  width: 100%;
   min-height: 46px;
-}
-.create-actions .subtle:disabled {
-  opacity: 1;
-  color: #776e79;
 }
 .project-preview > .line {
   margin-bottom: 20px;
@@ -1379,9 +1370,6 @@ details.guest-question {
     gap: 30px;
     grid-template-columns: 310px minmax(0, 1fr);
   }
-  .create-actions {
-    gap: 9px;
-  }
   .host-footer {
     gap: 5px;
   }
@@ -1401,9 +1389,6 @@ details.guest-question {
 @media (max-width: 900px) {
   .create-grid {
     grid-template-columns: 1fr;
-  }
-  .create-actions {
-    gap: 18px;
   }
   .example-board {
     min-height: 0;
@@ -1460,9 +1445,6 @@ details.guest-question {
   .intro nav button {
     gap: 4px;
     font-size: 14px;
-  }
-  .create-actions {
-    gap: 10px 14px;
   }
   .create-actions button {
     font-size: 14px;

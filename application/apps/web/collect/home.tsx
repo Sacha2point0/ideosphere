@@ -78,17 +78,16 @@ export function Workshops({
   async function create(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy) return;
-    const open = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") !== "prepare";
     setError("");
     setBusy(true);
     try {
       const item = await api<{ id: string }>("workshops", "POST", {
         ...fields,
-        open,
+        open: false,
         charterId: charter.id,
         charterRevision: charter.revision,
       });
-      location.assign((open ? "?atelier=" : "/deroule.html?id=") + item.id);
+      location.assign("/deroule.html?id=" + item.id);
     } catch (e) {
       setError(message(e));
       setBusy(false);
@@ -220,10 +219,7 @@ export function Workshops({
       <div className="create-grid">
         <form className="create-live" onSubmit={create}>
           <h2>Nouvel atelier</h2>
-          <p>
-            Préparez plusieurs activités ou ouvrez directement une collecte écrite. Vous pourrez adapter
-            le déroulé en séance.
-          </p>
+          <p>Vous pourrez organiser les activités et régler leur durée à l’étape suivante.</p>
           <div className="workshop-charter">
             <label htmlFor="workshop-charter">Charte graphique</label>
             <div className="line">
@@ -259,21 +255,8 @@ export function Workshops({
             </p>
           )}
           <div className="create-actions">
-            <button
-              type="submit"
-              className="primary"
-              value="open"
-              disabled={busy || !fields.title.trim()}
-            >
-              Créer et ouvrir <ArrowRight />
-            </button>
-            <button
-              type="submit"
-              className="subtle"
-              value="prepare"
-              disabled={busy || !fields.title.trim()}
-            >
-              Préparer le déroulé
+            <button type="submit" className="primary" disabled={busy || !fields.title.trim()}>
+              Préparer l’atelier <ArrowRight />
             </button>
           </div>
         </form>
