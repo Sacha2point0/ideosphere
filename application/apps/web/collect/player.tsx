@@ -1,3 +1,4 @@
+import { Vote } from "./vote";
 import { useEffect, useState } from "react";
 import { ChevronLeft, ChevronRight, List, ArrowLeft } from "lucide-react";
 import { type AgendaState, summary } from "../../../packages/contracts/agenda";
@@ -12,12 +13,13 @@ export function Player({ compact = false }: { compact?: boolean }) {
   const [agenda, set] = useState<AgendaState>();
   const [error, warn] = useState("");
   const [busy, wait] = useState(false);
-  useEffect(() => {
+  function refresh() {
     if (!id) return;
     api<AgendaState>("workshops/" + id + "/agenda")
       .then(set)
       .catch((e) => warn(message(e)));
-  }, [id]);
+  }
+  useEffect(refresh, [id]);
   if (!id) return null;
   const items = agenda?.plan.items ?? [];
   const index = items.findIndex((a) => a.id === activity);
@@ -73,7 +75,9 @@ export function Player({ compact = false }: { compact?: boolean }) {
           <List /> Déroulé
         </a>
       </header>
-      {current ? (
+      {current?.kind === "vote" && current.method === "points" && agenda ? (
+        <Vote id={id} activity={current} revision={agenda.revision} refresh={refresh} />
+      ) : current ? (
         <section>
           <strong>
             {summary(current)} · {current.minutes} min
@@ -87,13 +91,7 @@ export function Player({ compact = false }: { compact?: boolean }) {
               ))}
             </ul>
           )}
-          {current.kind === "vote" && (
-            <p>
-              {current.method === "points"
-                ? current.points + " points par personne"
-                : current.scale.split("\n").join(" · ")}
-            </p>
-          )}
+          {current.kind === "vote" && <p>{current.scale.split("\n").join(" · ")}</p>}
           <small>Consigne projetée · Participation sur téléphone indisponible pour cette séquence</small>
         </section>
       ) : (

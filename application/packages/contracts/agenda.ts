@@ -171,5 +171,7 @@ export type AgendaState = {
     protected: boolean;
     shared: boolean;
   }[];
+  pollActivities?: string[];
+  voting?: string;
   active?: string;
 };

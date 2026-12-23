@@ -82,6 +82,7 @@ export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Omit<Fields, "context"> & {
   channel: string;
+  poll?: import("./poll").Poll;
   mobileAudio?: boolean;
   mobileLive?: boolean;
   mobileText?: boolean;

@@ -12,7 +12,9 @@ import {
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
-import { activity, type AgendaState, type Plan } from "../../packages/contracts/agenda";
+import { activePoll, available, control, hostRound, startPoll } from "./poll";
+import type { Voting } from "../../packages/contracts/poll";
+import { activity, issue, type AgendaState, type Plan } from "../../packages/contracts/agenda";
 import { initialSession, apply, workshopContext, type SessionData } from "./collect-domain";
 import { Store } from "./store";
 import { LiveHub } from "./live";
@@ -101,6 +103,8 @@ function state(root: Row, rows: Row[], shared?: string): AgendaState {
     colors: { background, ink, highlight },
     plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
     active,
+    pollActivities: [...new Set(root.data.polls?.map((p) => p.activity))],
+    voting: activePoll(root.data)?.state === "open" ? active : undefined,
     sessions: rows.map((r) => ({
       id: r.id,
       activity: r.data.activityId ?? r.id,
@@ -182,6 +186,12 @@ export class AgendaController {
       const { root, rows } = await group(query, id, true);
       verify(root, revision);
       const old = state(root, rows, this.live.sharedWorkshop?.id);
+      for (const poll of root.data.polls ?? []) {
+        if (
+          !plan.items.some((x) => x.id === poll.activity && x.kind === "vote" && x.method === "points")
+        )
+          throw new ConflictException("Conservez les activités de vote qui ont déjà des résultats.");
+      }
       for (const session of old.sessions) {
         const next = plan.items.find((a) => a.id === session.activity);
         if ((next && next.kind !== "collect") || (!next && session.protected))
@@ -208,6 +218,93 @@ export class AgendaController {
       return state(root, rows, this.live.sharedWorkshop?.id);
     });
   }
+  @Get("vote/:activity")
+  async poll(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("activity") activity: string,
+  ): Promise<Voting> {
+    const { root, rows } = await group(this.store.query.bind(this.store), id);
+    const agenda = root.data.agenda;
+    const a = agenda?.plan.items.find((x) => x.id === activity);
+    if (!agenda || !a || a.kind !== "vote" || a.method !== "points")
+      throw new NotFoundException("Vote par gommettes introuvable.");
+    const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
+    const other = activePoll(root.data);
+    return {
+      channel: activity,
+      revision: root.revision,
+      now: Date.now(),
+      theme: root.data.theme,
+      planRevision: agenda.revision,
+      problem:
+        other?.state === "open" && other.activity !== activity
+          ? "Clôturez le vote en cours avant de lancer un autre tour."
+          : issue(a, agenda.plan.items),
+      openCollection: rows.find((r) => r.data.status === "open")?.id,
+      options: available(source?.data),
+      rounds: (root.data.polls ?? []).filter((p) => p.activity === activity).map(hostRound),
+    };
+  }
+  @Post("vote/:activity")
+  async changePoll(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("activity") activity: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = control.safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Vérifiez la sélection et la commande de vote.");
+    const request = parsed.data;
+    const result = await this.store.transaction(async (q) => {
+      const { root, rows } = await group(q, id, true);
+      const agenda = root.data.agenda;
+      const a = agenda?.plan.items.find((x) => x.id === activity);
+      if (!agenda || !a || a.kind !== "vote" || a.method !== "points")
+        throw new NotFoundException("Vote par gommettes introuvable.");
+      const rounds = (root.data.polls ??= []);
+      const latest = rounds.filter((p) => p.activity === activity).at(-1);
+      const changed = new Set([root]);
+      if (request.action === "open") {
+        verify(root, request.revision);
+        const problem = issue(a, agenda.plan.items);
+        if (problem) throw new BadRequestException(problem);
+        if (rounds.some((p) => p.state === "open") || latest?.state === "closed")
+          throw new ConflictException("Terminez le tour précédent avant de relancer un vote.");
+        const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
+        const poll = startPoll(a, available(source?.data), request.options);
+        for (const row of rows) {
+          if (row.data.status === "open") {
+            if (request.replace !== row.id)
+              throw new ConflictException("Une collecte est en cours. Confirmez sa clôture.");
+            apply(row.data, { type: "status", open: false }, operator);
+            changed.add(row);
+          }
+          if (!row.data.inactive) {
+            row.data.inactive = true;
+            changed.add(row);
+          }
+        }
+        rounds.push(poll);
+        agenda.active = activity;
+        agenda.revision++;
+      } else {
+        if (
+          !latest ||
+          latest.id !== request.id ||
+          latest.state !== (request.action === "close" ? "open" : "closed")
+        )
+          throw new ConflictException("Le tour a changé. Vérifiez son état.");
+        latest.state = request.action === "close" ? "closed" : "revealed";
+      }
+      for (const row of changed)
+        await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+          row.id,
+          JSON.stringify(row.data),
+        ]);
+      return { code: root.code, changed: [...changed].map((r) => r.id) };
+    });
+    for (const changed of result.changed) this.live.notify(changed, result.code, changed === id);
+    return { ok: true };
+  }
   @Post("open")
   async open(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const parsed = launch.safeParse(body);
@@ -216,6 +313,8 @@ export class AgendaController {
     const result = await this.store.transaction(async (query) => {
       const { root, rows } = await group(query, id, true);
       verify(root, request.revision);
+      if (activePoll(root.data)?.state === "open")
+        throw new ConflictException("Clôturez le vote en cours avant de lancer une collecte.");
       const previous = root.data.agenda;
       const plan = previous?.plan ?? original(root);
       const a = plan.items.find((x) => x.id === request.activity);

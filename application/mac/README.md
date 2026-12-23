@@ -38,9 +38,16 @@ L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles d
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
-**Simuler l’atelier** permet de préparer le vote, l’approfondissement et l’icebreaker. Pour ces trois parcours, la participation sur téléphone reste simulée.
+## Voter par gommettes
 
-Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
+1. Dans le **Déroulé**, ajoutez une **Priorisation** après une collecte, choisissez la collecte source, la méthode **Gommettes** et le nombre de points par personne.
+2. En séance, cliquez sur **Accéder au vote**. Les thèmes à jour sont cochés par défaut. Gardez-en un, plusieurs ou tous. Pour chacun, choisissez **Thème entier** ou **Idées clés**. Dans ce dernier cas, décochez les idées à écarter. Le compteur indique le nombre de choix que verront les participants.
+3. Cliquez sur **Ouvrir le vote**. Les téléphones déjà connectés affichent le bulletin. Les autres peuvent scanner le **QR code** de l’atelier. Chaque personne répartit tous ses points entre les choix, éventuellement sur un seul, puis valide une seule fois.
+4. Le compteur de bulletins progresse sans afficher les scores. Le minuteur est indicatif. Cliquez sur **Clôturer le vote**, puis sur **Révéler les résultats**. Les idées sont classées individuellement avec le nom de leur thème. **Nouveau tour** permet de choisir un autre bulletin en conservant les résultats précédents.
+
+Le jugement majoritaire, l’approfondissement et les icebreakers restent en simulation.
+
+Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou la dernière séquence de vote active. Sinon, l’atelier démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
 
 ## Collecter un enregistrement sur téléphone
 

@@ -222,16 +222,18 @@ function Toggle({ title, on, toggle }: { title: string; on: boolean; toggle: () 
   );
 }
 function Segment({
+  disabled,
   selected,
   onSelect,
   children,
 }: {
+  disabled?: boolean;
   selected: boolean;
   onSelect: () => void;
   children: ReactNode;
 }) {
   return (
-    <button type="button" aria-pressed={selected} onClick={onSelect}>
+    <button type="button" aria-pressed={selected} disabled={disabled} onClick={onSelect}>
       <span>
         {selected && <Check aria-hidden="true" />}
         {children}
@@ -431,6 +433,7 @@ function Editor({
                   Gommettes
                 </Segment>
                 <Segment
+                  disabled={sync?.state?.pollActivities?.includes(a.id)}
                   selected={a.method === "mentions"}
                   onSelect={() => patch({ method: "mentions" })}
                 >
@@ -460,8 +463,12 @@ function Editor({
               </label>
             )}
             <p className="hint">
-              Les thématiques seront choisies en séance. Les résultats restent masqués jusqu’à leur
-              révélation.
+              {a.method === "points"
+                ? "En séance, choisissez pour chaque thème si le vote porte sur le thème entier ou sur certaines idées clés."
+                : "Les thématiques seront choisies en séance."}{" "}
+              Les résultats restent masqués jusqu’à leur révélation.
+              {sync?.state?.pollActivities?.includes(a.id) &&
+                " Pour changer de méthode sans perdre les résultats, dupliquez cette activité."}
             </p>
           </>
         )}
@@ -688,7 +695,9 @@ export function Planner({ session }: { session?: Session }) {
     current = (list.find((x) => x.id === selected) || list[0])!,
     index = list.indexOf(current);
   const bound = sync.state?.sessions.find((s) => s.activity === current?.id);
-  const protectedItems = sync.state?.sessions.some((s) => s.protected);
+  const hasRounds = !!current && sync.state?.pollActivities?.includes(current.id);
+  const protectedItems =
+    !!sync.state?.pollActivities?.length || sync.state?.sessions.some((s) => s.protected);
   const times = [0];
   for (const a of list) times.push(times[times.length - 1]! + a.minutes);
   const duration = times[times.length - 1]!;
@@ -1051,6 +1060,25 @@ export function Planner({ session }: { session?: Session }) {
                           </p>
                         )}
                       </>
+                    ) : current.kind === "vote" && current.method === "points" ? (
+                      <>
+                        <div className="flex">
+                          <span>
+                            {current.points} point{current.points > 1 ? "s" : ""} par personne
+                          </span>
+                          <button
+                            className="primary"
+                            disabled={sync.busy}
+                            onClick={() => void sync.goTo(current)}
+                          >
+                            <Play />
+                            {sync.state?.voting === current.id ? "Reprendre le vote" : "Accéder au vote"}
+                          </button>
+                        </div>
+                        <p className="hint">
+                          Sélectionnez les thèmes avant d’ouvrir le vote sur les téléphones.
+                        </p>
+                      </>
                     ) : (
                       <p>
                         {current.kind === "collect"
@@ -1154,10 +1182,17 @@ export function Planner({ session }: { session?: Session }) {
               <ArrowDown />
               Descendre
             </button>
-            <button className="danger" disabled={bound?.protected} onClick={() => show("remove")}>
+            <button
+              className="danger"
+              disabled={hasRounds || bound?.protected}
+              onClick={() => show("remove")}
+            >
               <Trash2 />
               Retirer du déroulé
             </button>
+            {hasRounds && (
+              <p className="hint">Cette activité est conservée avec ses résultats de vote.</p>
+            )}
             {bound?.protected && (
               <p className="hint">
                 Une collecte ouverte, partagée ou contenant des contributions est conservée.

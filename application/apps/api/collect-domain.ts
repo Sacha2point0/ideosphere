@@ -22,6 +22,7 @@ export type WaitingIdea = Pick<
 > & { issue?: "failed" | "remote" };
 export type SessionData = Omit<PublicSession, "revision" | "now" | "channel"> & {
   contexts?: { revision: number; title: string; question: string; context: string; at: number }[];
+  polls?: import("./poll").StoredPoll[];
   agenda?: { revision: number; plan: import("../../packages/contracts/agenda").Plan; active?: string };
   parentId?: string;
   activityId?: string;

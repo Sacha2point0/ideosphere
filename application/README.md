@@ -43,7 +43,14 @@ Dans **Ateliers**, choisir **Préparer le déroulé** pour un nouvel atelier ou 
 
 Pour animer, choisir une collecte avec **Texte**, **Audio → En différé** ou les deux et cliquer sur **Ouvrir la collecte**. Revenir au **Déroulé** depuis la projection pour passer à la suivante. Confirmer la clôture de la collecte en cours. Les participants déjà connectés passent automatiquement à la nouvelle question. Chaque collecte conserve ses pops, groupes, thèmes et son historique. Les réglages de la projection sont appliqués à l’ouverture ou à la reprise de la collecte.
 
-Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
+Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou la dernière séquence de vote active. Sinon, l’atelier démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
+
+## Voter par gommettes
+
+1. Dans le **Déroulé**, ajoutez une **Priorisation** après une collecte, choisissez la collecte source, la méthode **Gommettes** et le nombre de points par personne.
+2. En séance, cliquez sur **Accéder au vote**. Les thèmes à jour sont cochés par défaut. Gardez-en un, plusieurs ou tous. Pour chacun, choisissez **Thème entier** ou **Idées clés**. Dans ce dernier cas, décochez les idées à écarter. Le compteur indique le nombre de choix que verront les participants.
+3. Cliquez sur **Ouvrir le vote**. Les téléphones déjà connectés affichent le bulletin. Les autres peuvent scanner le **QR code** de l’atelier. Chaque personne répartit tous ses points entre les choix, éventuellement sur un seul, puis valide une seule fois.
+4. Le compteur de bulletins progresse sans afficher les scores. Le minuteur est indicatif. Cliquez sur **Clôturer le vote**, puis sur **Révéler les résultats**. Les idées sont classées individuellement avec le nom de leur thème. **Nouveau tour** permet de choisir un autre bulletin en conservant les résultats précédents.
 
 ## Enregistrer sur téléphone
 
@@ -53,7 +60,7 @@ Le téléphone affiche **Audio bien envoyé !** après confirmation de la récep
 
 Les fragments du navigateur sont sauvegardés dans IndexedDB si possible. L’envoi utilise des blocs de 512 Kio et reprend au premier octet manquant après vérification du premier bloc. Les prises complètes et partielles restent dans deux tables distinctes des données exportées par les sauvegardes. Une prise complète en attente survit au redémarrage du serveur. L’accès expire après 24 h. Le serveur purge les prises expirées au démarrage puis toutes les 15 minutes. Publier ou supprimer une prise retire ses octets immédiatement de la base. Les citations publiées restent dans l’atelier.
 
-Limites de l’audio différé en 0.4.38 : 25 Mo par fichier, 14 Mo pour la transcription avec Gemini, 100 prises en attente et 500 Mo par collecte. L’enregistrement en arrière-plan n’est pas garanti. Pour la priorisation, l’approfondissement et les icebreakers, la participation sur téléphone reste simulée. [Guide d’essai sur Mac](mac/README.md).
+Limites de l’audio différé en 0.4.38 : 25 Mo par fichier, 14 Mo pour la transcription avec Gemini, 100 prises en attente et 500 Mo par collecte. L’enregistrement en arrière-plan n’est pas garanti. Le jugement majoritaire, l’approfondissement et les icebreakers restent en simulation. [Guide d’essai sur Mac](mac/README.md).
 
 ## Audio en direct
 

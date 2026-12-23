@@ -1,3 +1,4 @@
+import { Ballot } from "./ballot";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { followKeyboard } from "./writing-viewport";
 import { tactileFlick } from "./tactile-flick";
@@ -160,7 +161,7 @@ function CollectionForm({
     <main
       ref={page}
       className="guest-page live-theme"
-      data-writing={identity && open && !recording ? "" : undefined}
+      data-writing={identity && open && !session.poll && !recording ? "" : undefined}
       data-voice={identity && recording ? "" : undefined}
       style={variables(session.theme)}
     >
@@ -179,9 +180,27 @@ function CollectionForm({
           ) : (
             <h1 className="guest-question">{session.question}</h1>
           ))}
+        {session.poll && open && identity && (
+          <Ballot
+            poll={session.poll}
+            base={base}
+            token={identity.token}
+            reload={reload}
+            reset={() => {
+              remember(prefix + "user", null);
+              setIdentity(null);
+            }}
+          />
+        )}
         {!open && (
           <div className="guest-message" role="status">
-            <h2>{session.status === "closed" ? "Collecte terminée" : "La collecte va commencer"}</h2>
+            <h2>
+              {session.poll
+                ? "Vote clôturé"
+                : session.status === "closed"
+                  ? "Collecte terminée"
+                  : "La collecte va commencer"}
+            </h2>
             <p>
               {session.status === "closed"
                 ? "Merci ! Gardez cet écran ouvert pour la suite de l’atelier."
@@ -202,7 +221,11 @@ function CollectionForm({
               value={alias}
               onChange={(e) => setAlias(e.target.value)}
             />
-            <p>Ce nom accompagne vos idées quand le facilitateur en consulte la source.</p>
+            <p>
+              {session.poll
+                ? "Votre nom ne sera pas affiché dans les résultats."
+                : "Ce nom accompagne vos idées quand le facilitateur en consulte la source."}
+            </p>
             <button className="send-btn" disabled={!alias.trim() || busy}>
               Rejoindre l’atelier <ArrowRight />
             </button>

@@ -49,7 +49,10 @@ export function guestPath(method: string, url: string, code: string) {
     );
   return (
     method === "POST" &&
-    (path === base + "/identity" || path === base + "/ideas" || path === base + "/audio")
+    (path === base + "/identity" ||
+      path === base + "/ideas" ||
+      path === base + "/ballot" ||
+      path === base + "/audio")
   );
 }
 export function participantHost(value = process.env.PARTICIPANT_HOST) {

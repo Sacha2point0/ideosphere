@@ -34,7 +34,10 @@ export function remember(key: string, data: unknown) {
     return false;
   }
 }
-export function useSession<T extends PublicSession>(path: string, room: string) {
+export function useSession<T extends Pick<PublicSession, "revision" | "channel" | "now">>(
+  path: string,
+  room: string,
+) {
   const [session, set] = useState<T>();
   const [failure, setFailure] = useState("");
   const [offline, setOffline] = useState(false);
@@ -123,7 +126,13 @@ export function useSession<T extends PublicSession>(path: string, room: string) 
   const reload = useCallback(() => refresh.current(), []);
   return { session, offline, failure, reload, offset };
 }
-export function Clock({ session, offset }: { session: PublicSession; offset: number }) {
+export function Clock({
+  session,
+  offset,
+}: {
+  session: Pick<PublicSession, "timer" | "minutes">;
+  offset: number;
+}) {
   const [, render] = useState(0);
   useEffect(() => {
     if (!session.timer.until) return;

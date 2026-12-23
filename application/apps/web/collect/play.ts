@@ -11,9 +11,16 @@ export async function playWorkshop(id: string, target?: string, expectedRevision
   const items = state.plan.items;
   const item = target
     ? items.find((a) => a.id === target)
-    : (items.find((a) => a.id === open?.activity) ?? items[0]);
+    : (items.find((a) => a.id === open?.activity || (a.kind === "vote" && a.id === state.active)) ??
+      items[0]);
   if (!item) throw Error("Ajoutez une activité au déroulé avant de jouer l’atelier.");
   const nav = "&jouer=" + id + "&sequence=" + encodeURIComponent(item.id);
+  if (state.voting && state.voting !== item.id)
+    throw Error("Clôturez le vote avant de changer d’activité.");
+  if (item.kind === "vote" && item.method === "points") {
+    location.assign("/?" + nav.slice(1));
+    return;
+  }
   if (
     open &&
     open.activity !== item.id &&

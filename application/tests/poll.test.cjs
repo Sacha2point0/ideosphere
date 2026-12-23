@@ -1,0 +1,173 @@
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const { randomUUID } = require("node:crypto");
+const { makeApp } = require("../dist/apps/api/main");
+const { Store } = require("../dist/apps/api/store");
+const { guestPath } = require("../dist/apps/api/live");
+const { activity } = require("../dist/packages/contracts/agenda");
+const { ranking } = require("../dist/packages/contracts/poll");
+
+test("Gommettes • sélection mixte, gel des contenus, confidentialité, concurrence et nouveau tour", async (t) => {
+  delete process.env.DATABASE_URL;
+  process.env.NODE_ENV = "test";
+  process.env.PGLITE_DIR = "memory://";
+  const app = await makeApp();
+  t.after(() => app.close());
+  await app.listen(0, "127.0.0.1");
+  const base = await app.getUrl();
+  async function call(path, body, status, method = body ? "POST" : "GET") {
+    const res = await fetch(base + "/api/" + path, {
+      method,
+      headers: { "content-type": "application/json", Origin: base },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert.equal(
+      res.status,
+      status ?? (method === "POST" ? 201 : 200),
+      JSON.stringify(data).slice(0, 200),
+    );
+    return data;
+  }
+  const store = app.get(Store);
+  const { id } = await call("workshops", {
+    charterId: (await store.list())[0].id,
+    title: "Notre atelier",
+    question: "Quels sujets ?",
+    minutes: 0,
+    open: true,
+  });
+  const path = "workshops/" + id,
+    agenda = path + "/agenda";
+  const first = await call(agenda);
+  const second = activity("collect");
+  const vote = { ...activity("vote"), source: second.id };
+  const plan = { ...first.plan, items: [...first.plan.items, second, vote] };
+  await call(agenda, { plan, revision: 0 }, 200, "PUT");
+  const poll = agenda + "/vote/" + vote.id;
+  const { code } = await call(path);
+  const guest = "participate/" + code;
+  const register = async (alias) => (await call(guest + "/identity", { alias })).token;
+  const token = await register("Ana");
+  const { id: child } = await call(agenda + "/open", { revision: 1, activity: second.id, replace: id });
+  const options = [
+    { group: 1, version: 1 },
+    { group: 2, version: 1, ideas: [0, 2] },
+  ];
+  const open = { action: "open", revision: 2, replace: child, options };
+  assert(guestPath("POST", "/api/" + guest + "/ballot", code));
+  assert(!guestPath("POST", "/api/" + poll, code));
+  await call(poll, open, 400);
+  const [{ data }] = await store.query("SELECT data FROM collect_sessions WHERE id=$1", [child]);
+  data.board = { version: 3, serial: 3, history: [], groups: [] };
+  data.themes = {};
+  for (const n of [1, 2, 3]) {
+    const uid = randomUUID(),
+      text = "Source privée " + n;
+    data.pops.push({ id: uid, text, version: 1, deleted: false });
+    data.board.groups.push({ number: n, ids: [uid] });
+    data.themes[n] = [
+      {
+        group: n,
+        version: 1,
+        title: ["Mieux préparer les réunions", "Gérer le temps", "Inviter les bonnes personnes"][n - 1],
+        sources: [{ id: uid, text }],
+        bullets: (n === 2
+          ? ["Désigner un gardien du temps", "Idée écartée", "Prévoir des pauses"]
+          : ["Préparer un support"]
+        ).map((t) => ({ text: t, ids: [uid] })),
+      },
+    ];
+  }
+  const persist = () =>
+    store.query("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+      child,
+      JSON.stringify(data),
+    ]);
+  await persist();
+  const before = await call(poll);
+  assert.equal(before.options.length, 3);
+  for (const ideas of [[], [-1], [3], [0, 0]])
+    await call(poll, { ...open, options: [{ ...options[1], ideas }] }, 400);
+  await call(poll, { ...open, options: [options[0], options[0]] }, 409);
+  await call(poll, { ...open, options: [{ group: 1, version: 2 }] }, 409);
+  await call(poll, { ...open, replace: undefined }, 409);
+  assert.equal((await call(guest)).status, "open");
+  await call(poll, open);
+  const phone = await call(guest);
+  assert.equal(phone.status, "open");
+  assert.equal(phone.mobileText, false);
+  assert.equal(phone.poll.options.length, 3);
+  assert.deepEqual(
+    phone.poll.options.map((x) => x.title),
+    ["Mieux préparer les réunions", "Désigner un gardien du temps", "Prévoir des pauses"],
+  );
+  assert.equal(phone.poll.options[1].parent, "Gérer le temps");
+  assert.doesNotMatch(
+    JSON.stringify(phone),
+    /Source privée|Idée écartée|Inviter les bonnes personnes|voters|totals|scores/,
+  );
+  assert.equal((await call("workshops"))[0].status, "open");
+  data.status = "closed";
+  data.inactive = true;
+  data.themes[2][0].bullets[0].text = "Autre texte";
+  await persist();
+  assert.deepEqual((await call(guest)).poll, phone.poll);
+  const late = await register("Sam");
+  const round = phone.poll.id;
+  const send = (token, points, status) => call(guest + "/ballot", { token, id: round, points }, status);
+  assert.equal((await send(token)).recorded, false);
+  await send("a".repeat(48), [3, 0, 0], 403);
+  for (const points of [
+    [1, 0, 0],
+    [4, 0, 0],
+    [2, 1],
+    [-1, 4, 0],
+    [1.5, 1.5, 0],
+  ])
+    await send(token, points, 400);
+  await call(agenda + "/open", { revision: 3, activity: id }, 409);
+  await call(poll, { action: "reveal", id: round }, 409);
+  const more = await Promise.all(Array.from({ length: 8 }, (_, i) => register("Test " + i)));
+  await Promise.all([
+    send(token, [3, 0, 0]),
+    send(token, [3, 0, 0]),
+    send(late, [0, 2, 1]),
+    ...more.map((x) => send(x, [1, 1, 1])),
+  ]);
+  assert.equal((await send(token)).recorded, true);
+  assert.equal((await call(poll)).rounds[0].count, 10);
+  for (const url of [poll, path, guest, agenda])
+    assert.doesNotMatch(JSON.stringify(await call(url)), /"(voters|scores|totals)"/);
+  await call(poll, { action: "close", id: round });
+  assert.equal((await call(guest)).status, "closed");
+  assert(!("scores" in (await call(poll)).rounds[0]));
+  await send(late, [1, 1, 1], 409);
+  await call(poll, { action: "reveal", id: round });
+  const result = (await call(poll)).rounds[0];
+  assert.deepEqual(result.scores, [11, 10, 9]);
+  assert.deepEqual(
+    ranking(result).map((x) => x.rank),
+    [1, 2, 3],
+  );
+  assert.deepEqual(
+    ranking({ ...result, scores: [2, 2, 1] }).map((x) => x.rank),
+    [1, 1, 3],
+  );
+  await call(poll, {
+    ...open,
+    revision: 3,
+    replace: undefined,
+    options: [{ group: 2, version: 1, ideas: [2] }],
+  });
+  await send(token, [3, 0, 0], 409);
+  const next = await call(guest);
+  assert.equal(next.poll.options.length, 1);
+  assert.equal(next.poll.options[0].title, "Prévoir des pauses");
+  assert.equal((await call(guest + "/ballot", { id: next.poll.id, token })).recorded, false);
+  assert.deepEqual((await call(poll)).rounds[0], result);
+  await call(poll, { action: "close", id: next.poll.id });
+  await call(agenda + "/open", { revision: 4, activity: second.id });
+  assert.equal((await call(guest)).poll, undefined);
+  assert.equal((await call(guest)).mobileText, true);
+});

@@ -40,6 +40,7 @@ import {
   type Actor,
   type SessionData,
 } from "./collect-domain";
+import { activePoll, publicPoll, recordVote, ballot } from "./poll";
 import { LiveHub } from "./live";
 import { Store } from "./store";
 import { AIRouter, ModelError } from "../../packages/ai";
@@ -372,7 +373,7 @@ export class CollectController {
     >(
       `SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName",
       coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title, data->>'question' AS question,
-      data->>'status' AS status, (data->'created') AS created,data->>'parentId' AS parent,
+      CASE WHEN data#>>'{polls,-1,state}'='open' THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
       data#>>'{agenda,active}' AS active,data->>'activityId' AS activity,
       jsonb_array_length(data#>'{agenda,plan,items}') AS activities,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
@@ -691,7 +692,7 @@ export class CollectController {
       body,
     );
     const row = await this.find(id);
-    if (enabled && row.data.status !== "open")
+    if (enabled && row.data.status !== "open" && activePoll(row.data)?.state !== "open")
       throw new ConflictException("Ouvrez d’abord la collecte.");
     const workshop = await this.invitation(row);
     await this.live.share(workshop.id, workshop.code, enabled, replace, { address });
@@ -699,13 +700,35 @@ export class CollectController {
   }
   @Get("participate/:code")
   async participant(@Param("code") code: string) {
-    return participantView(await this.participating(code));
+    const row = await this.participating(code);
+    const poll = activePoll(row.data);
+    if (!poll) return participantView(row);
+    return {
+      ...participantView(row),
+      channel: poll.id,
+      poll: publicPoll(poll),
+      title: poll.title,
+      question: poll.question,
+      status: poll.state === "open" ? "open" : "closed",
+      mobileText: false,
+      mobileLive: false,
+      mobileAudio: false,
+      minutes: poll.state === "open" ? poll.minutes : 0,
+      timer: { remaining: 0, until: poll.until },
+    };
+  }
+  @Post("participate/:code/ballot")
+  async vote(@Param("code") code: string, @Body() body: unknown) {
+    const result = await recordVote(this.store, code, check(ballot, body));
+    if (result.changed) this.live.notify(result.changed, code, false);
+    return { recorded: result.recorded };
   }
   @Post("participate/:code/identity")
   async register(@Param("code") code: string, @Body() body: unknown) {
     const { alias } = check(identify, body);
     const row = await this.participating(code);
-    if (row.data.status !== "open") throw new ConflictException("La collecte n’est pas ouverte.");
+    if (row.data.status !== "open" && activePoll(row.data)?.state !== "open")
+      throw new ConflictException("Cette activité n’est pas ouverte.");
     const token = randomBytes(24).toString("hex");
     await this.store.query(
       "INSERT INTO collect_participants(id,session_id,alias,token) VALUES ($1,$2,$3,$4)",
