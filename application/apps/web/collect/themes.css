@@ -1211,3 +1211,19 @@
     padding-inline: 7px;
   }
 }
+
+.bullet-edit > .bullet-order[data-manual] {
+  position: static;
+  justify-content: flex-end;
+}
+.workshop .theme-toolbar .manual-add {
+  color: var(--board);
+  border: 1px solid currentColor;
+  order: 2;
+  min-height: 40px;
+  white-space: nowrap;
+}
+@media (max-width: 1180px) {
+  .workshop .manual-add span {display:none}
+  .workshop .theme-toolbar .manual-add {padding: 0; width:40px; justify-content:center}
+}

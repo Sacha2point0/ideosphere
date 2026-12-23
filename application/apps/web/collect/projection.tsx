@@ -506,10 +506,7 @@ export function Projection({
       {(["cloud", "near", "groups", "themes"] as const).map((key, i) => (
         <button
           key={key}
-          disabled={
-            (key === "near" && (near.pending || loose.length < 2)) ||
-            (key === "themes" && !groups.length && !Object.keys(session.themes ?? {}).length)
-          }
+          disabled={key === "near" && (near.pending || loose.length < 2)}
           title={
             key === "near"
               ? "Rapprocher les pops hors groupe par le sens"

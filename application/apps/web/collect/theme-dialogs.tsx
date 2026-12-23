@@ -1,15 +1,5 @@
 import { useState, useEffect, useRef, useMemo } from "react";
-import {
-  ArrowDown,
-  ArrowUp,
-  Check,
-  Plus,
-  Quote,
-  Trash2,
-  ArrowLeft,
-  Sparkles,
-  History,
-} from "lucide-react";
+import { ArrowDown, ArrowUp, Check, Plus, Quote, Trash2, ArrowLeft, Sparkles, History } from "lucide-react";
 import { type HostSession } from "../../../packages/contracts/collect";
 import {
   type ThemeVersion,
@@ -21,6 +11,7 @@ import {
   actions,
   symbols,
   outdated,
+  themeGroups,
   themeHistory,
   themeStep,
 } from "../../../packages/contracts/themes";
@@ -158,8 +149,8 @@ export function Generate({
       close={leave}
     >
       <p>
-        Choisissez les groupes à traiter. Chaque synthèse crée une nouvelle version. Les précédentes
-        restent consultables.
+        Choisissez les groupes à traiter. Chaque synthèse crée une nouvelle version. Les précédentes restent
+        consultables.
       </p>
       {!only && (
         <button
@@ -232,9 +223,7 @@ export function Generate({
               </button>
             </>
           ) : models ? (
-            <p role="alert">
-              Choisissez les modèles de synthèse et d’illustration dans les réglages IA.
-            </p>
+            <p role="alert">Choisissez les modèles de synthèse et d’illustration dans les réglages IA.</p>
           ) : (
             !error && <p role="status">Lecture des réglages…</p>
           )}
@@ -339,7 +328,7 @@ export function Past({
       saving(false);
     }
   }
-  const active = new Set(session.board.groups.map((g) => g.number));
+  const active = new Set(themeGroups(session.board.groups, session.themes).map((g) => g.number));
   const histories = Object.values(session.themes ?? {}).filter((list) =>
     number ? list[0]?.group === number : !active.has(list[0]!.group),
   );
@@ -357,7 +346,7 @@ export function Past({
             <details key={v.group + "-" + v.version}>
               <summary>
                 <span>
-                  {groupName(v.group)} · Version {v.version} · {when(v.at)}
+                  {v.manual ? "Thème manuel" : groupName(v.group)} · Version {v.version} · {when(v.at)}
                 </span>
                 <strong>{v.title}</strong>
               </summary>
@@ -391,18 +380,20 @@ export function Past({
                 ))}
               </ul>
               <p>{v.prose}</p>
-              <button disabled={busy} className="subtle" onClick={() => sources(v)}>
-                <Quote />
-                Sources de cette version
-              </button>
+              {!v.manual && (
+                <button disabled={busy} className="subtle" onClick={() => sources(v)}>
+                  <Quote />
+                  Sources de cette version
+                </button>
+              )}
               {number &&
                 active.has(number) &&
                 list.at(-1)!.version > v.version &&
                 (target?.from === v.version ? (
                   <div className="restore-confirm">
                     <p>
-                      Cette version et ses sources seront rétablies dans une nouvelle version.
-                      L’historique restera disponible.
+                      Cette version et ses sources seront rétablies dans une nouvelle version. L’historique
+                      restera disponible.
                     </p>
                     {error && <p role="alert">{error}</p>}
                     <div className="writing-choices">
@@ -451,23 +442,38 @@ function draftFrom(topic: ThemeVersion): Draft {
 }
 export function Editor({
   session,
-  topic: opened,
+  topic: existing,
+  created,
   close,
   reload,
-}: Common & { topic: Topic; reload: () => void }) {
+}: Common & { topic?: Topic; created?: (group: number) => void; reload: () => void }) {
+  const opened: Topic = existing ?? {
+    manual: true,
+    group: 0,
+    version: 0,
+    at: 0,
+    method: "edit",
+    title: "",
+    prose: "",
+    bullets: [],
+    sources: [],
+    symbol: 0,
+    displaySymbol: 0,
+    stale: false,
+  };
   const [basis] = useState(session);
   const [versions, setVersions] = useState(() => session.themes[opened.group] ?? [opened]);
   const history = useMemo(() => themeHistory(versions), [versions]);
   const topic = useMemo(() => {
     const current = versions.at(-1)!;
-    const groups = basis.board.groups;
+    const groups = themeGroups(basis.board.groups, basis.themes);
     const group = groups.find((g) => g.number === current.group);
     const drawings = displaySymbols(groups, { ...basis.themes, [current.group]: versions });
     const pops = new Map(basis.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
     return {
       ...current,
       displaySymbol: drawings.get(current.group) ?? current.symbol,
-      stale: !group || outdated(current, group, pops),
+      stale: !current.manual && (!group || outdated(current, group, pops)),
     };
   }, [basis, versions]);
   const [value, set] = useState<Draft>(() => draftFrom(topic));
@@ -495,6 +501,7 @@ export function Editor({
   const tools: Tools = { models, error: loadError, open, show, locked: locked || busy, lock };
   const { bullets } = value;
   useEffect(() => {
+    if (opened.manual) return;
     let live = true;
     api<ModelSettings>("models")
       .then((data) => {
@@ -591,6 +598,34 @@ export function Editor({
   function field(type: EditField, label: string, index?: number) {
     const bullet = index !== undefined ? bullets[index] : undefined;
     const id = bullet?.key ?? type;
+    if (topic.manual) {
+      const props = {
+        id: "manual-" + id,
+        value: bullet ? bullet.text : type === "title" ? value.title : value.prose,
+        readOnly: tools.locked,
+        onChange: (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
+          const text = event.target.value;
+          update(
+            bullet
+              ? { bullets: bullets.map((b) => (b === bullet ? { ...b, text } : b)) }
+              : { [type]: text },
+            id,
+          );
+        },
+      };
+      return (
+        <section className="assisted-field">
+          <div className="field-heading">
+            <label htmlFor={props.id}>{label}</label>
+          </div>
+          {type === "title" ? (
+            <input {...props} autoFocus maxLength={120} placeholder="Nom du thème" />
+          ) : (
+            <textarea {...props} rows={bullet ? 2 : 4} maxLength={bullet ? 3000 : 2000000} />
+          )}
+        </section>
+      );
+    }
     const sources = bullet ? topic.sources.filter((s) => bullet.ids.includes(s.id)) : topic.sources;
     return (
       <AssistedField
@@ -631,7 +666,9 @@ export function Editor({
     );
   }
   const valid =
-    value.title.trim() && value.prose.trim() && bullets.every((b) => b.text.trim() && b.ids.length);
+    value.title.trim() &&
+    (topic.manual || value.prose.trim()) &&
+    bullets.every((b) => b.text.trim() && (topic.manual || b.ids.length));
   async function submit(asManual = false) {
     if (!valid || locked || busy || !edited) return;
     saving(true);
@@ -646,32 +683,39 @@ export function Editor({
       if (origin) edits.push({ field: "bullet", index, origin });
     });
     try {
-      await save(basis, {
-        method: "edit",
-        group: topic.group,
-        version: topic.version,
-        content: {
+      if (topic.manual) {
+        const saved = await api<ThemeVersion>("workshops/" + basis.id + "/themes/manual", "POST", {
+          ...(existing ? { target: { group: topic.group, version: topic.version } } : {}),
           title: value.title,
           prose: value.prose,
-          symbol: topic.symbol,
-          bullets: bullets.map(({ key, ...b }) => b),
-        },
-        ...(edits.length && !asManual ? { edits } : {}),
-      });
+          bullets: bullets.map((b) => b.text),
+        });
+        created?.(saved.group);
+      } else
+        await save(basis, {
+          method: "edit",
+          group: topic.group,
+          version: topic.version,
+          content: {
+            title: value.title,
+            prose: value.prose,
+            symbol: topic.symbol,
+            bullets: bullets.map(({ key, ...b }) => b),
+          },
+          ...(edits.length && !asManual ? { edits } : {}),
+        });
       reload();
       close();
     } catch (e) {
       report(message(e));
-      offerManual(
-        !asManual && !!edits.length && /correction manuelle|propre correction/.test(message(e)),
-      );
+      offerManual(!asManual && !!edits.length && /correction manuelle|propre correction/.test(message(e)));
     } finally {
       saving(false);
     }
   }
   return (
     <Dialog
-      title="Modifier le thème"
+      title={existing ? "Modifier le thème" : "Ajouter un thème"}
       wide
       close={() => {
         if (busy) return;
@@ -689,27 +733,32 @@ export function Editor({
       <div
         ref={editor}
         className="theme-edit"
-        style={tileColor(topic.group)}
+        style={existing ? tileColor(topic.group) : undefined}
         onBlurCapture={() => {
           typing.current = undefined;
         }}
       >
-        <div className="theme-art-preview">
-          <span className="theme-mini">{emblems[topic.displaySymbol]}</span>
-          <span>
-            <strong>
-              {groupName(topic.group)} · Version {topic.version}
-            </strong>
-            <small>
-              {topic.sources.length} pops sources · Illustration « {symbols[topic.displaySymbol]} »
-            </small>
-          </span>
-        </div>
+        {!existing ? (
+          <p>Seul le titre est obligatoire. Vous pourrez compléter le thème plus tard.</p>
+        ) : (
+          <div className="theme-art-preview">
+            <span className="theme-mini">{emblems[topic.displaySymbol]}</span>
+            <span>
+              <strong>
+                {topic.manual ? "Thème manuel" : groupName(topic.group)} · Version {topic.version}
+              </strong>
+              <small>
+                {!topic.manual && topic.sources.length + " pops sources · "} Illustration «{" "}
+                {symbols[topic.displaySymbol]} »
+              </small>
+            </span>
+          </div>
+        )}
         {field("title", "Titre")}
         {bullets.map((b, i) => (
           <div className="bullet-edit" key={b.key}>
             {field("bullet", "Idée clé " + (i + 1), i)}
-            <div className="bullet-order">
+            <div className="bullet-order" data-manual={topic.manual}>
               <button
                 title="Monter"
                 aria-label={"Monter l’idée " + (i + 1)}
@@ -729,7 +778,7 @@ export function Editor({
               <button
                 title="Retirer"
                 aria-label={"Retirer l’idée " + (i + 1)}
-                disabled={tools.locked || bullets.length <= 1}
+                disabled={tools.locked || (!topic.manual && bullets.length <= 1)}
                 onClick={() => {
                   if (open?.id === b.key) show(undefined);
                   update({ bullets: bullets.filter((x) => x !== b) });
@@ -738,27 +787,29 @@ export function Editor({
                 <Trash2 />
               </button>
             </div>
-            <details className="edit-sources" open={!b.ids.length || undefined}>
-              <summary>
-                {b.ids.length
-                  ? b.ids.length + " source" + (b.ids.length > 1 ? "s" : "")
-                  : "Choisir au moins une source"}
-              </summary>
-              {topic.sources.map((s) => (
-                <label key={s.id}>
-                  <input
-                    type="checkbox"
-                    disabled={tools.locked}
-                    checked={b.ids.includes(s.id)}
-                    onChange={(e) => {
-                      const ids = e.target.checked ? [...b.ids, s.id] : b.ids.filter((x) => x !== s.id);
-                      update({ bullets: bullets.map((x) => (x === b ? { ...b, ids } : x)) });
-                    }}
-                  />
-                  {s.text}
-                </label>
-              ))}
-            </details>
+            {!topic.manual && (
+              <details className="edit-sources" open={!b.ids.length || undefined}>
+                <summary>
+                  {b.ids.length
+                    ? b.ids.length + " source" + (b.ids.length > 1 ? "s" : "")
+                    : "Choisir au moins une source"}
+                </summary>
+                {topic.sources.map((s) => (
+                  <label key={s.id}>
+                    <input
+                      type="checkbox"
+                      disabled={tools.locked}
+                      checked={b.ids.includes(s.id)}
+                      onChange={(e) => {
+                        const ids = e.target.checked ? [...b.ids, s.id] : b.ids.filter((x) => x !== s.id);
+                        update({ bullets: bullets.map((x) => (x === b ? { ...b, ids } : x)) });
+                      }}
+                    />
+                    {s.text}
+                  </label>
+                ))}
+              </details>
+            )}
           </div>
         ))}
         <button
@@ -777,11 +828,11 @@ export function Editor({
           <Plus />
           Ajouter une idée clé
         </button>
-        {field("prose", "Version rédigée")}
+        {field("prose", topic.manual ? "Version rédigée (facultatif)" : "Version rédigée")}
         {topic.stale && (
           <p>
-            Cette correction conserve les sources de la version actuelle. Pour intégrer les nouveaux
-            pops, actualisez la synthèse.
+            Cette correction conserve les sources de la version actuelle. Pour intégrer les nouveaux pops,
+            actualisez la synthèse.
           </p>
         )}
         <footer className="edit-footer">

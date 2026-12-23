@@ -7,7 +7,15 @@ import {
   type PointerEvent,
   type CSSProperties,
 } from "react";
-import { Sparkles, ArrowUpRight, ArrowLeft, ArrowRight, FlipHorizontal, LayoutGrid } from "lucide-react";
+import {
+  Pencil,
+  Sparkles,
+  ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
+  FlipHorizontal,
+  LayoutGrid,
+} from "lucide-react";
 import { type Topic } from "./theme-dialogs";
 import { tileColor } from "./bento";
 import { emblems } from "./emblems";
@@ -47,7 +55,13 @@ function Paper({
   const meta = (
     <div className="paper-meta">
       <b>{num(t.group)}</b>
-      <span>{t.stale ? "À actualiser" : t.sources.length + (t.sources.length === 1 ? " pop" : " pops")}</span>
+      <span>
+        {t.manual
+          ? "Manuel"
+          : t.stale
+            ? "À actualiser"
+            : t.sources.length + (t.sources.length === 1 ? " pop" : " pops")}
+      </span>
       {!reader && <ArrowUpRight />}
     </div>
   );
@@ -100,18 +114,18 @@ function Paper({
           onClick={open}
         />
       )}
-      {interactive && (
+      {interactive && !(reader && t.manual) && (
         <button
           className="paper-turn paper-assistant"
-          title="Assistant du thème"
-          aria-label={"Assistant du thème · " + t.title}
+          title={t.manual ? "Modifier" : "Assistant du thème"}
+          aria-label={(t.manual ? "Modifier le thème · " : "Assistant du thème · ") + t.title}
           onClick={() => assist(t)}
         >
-          <Sparkles />
-          <span>Assistant</span>
+          {t.manual ? <Pencil /> : <Sparkles />}
+          <span>{t.manual ? "Modifier" : "Assistant"}</span>
         </button>
       )}
-      {interactive && (
+      {interactive && (!t.manual || t.prose) && (
         <button
           className="paper-turn"
           aria-label={(back ? "Retour au recto" : "Retourner la carte") + " · " + t.title}
@@ -125,18 +139,7 @@ function Paper({
   );
 }
 
-export function Deck({
-  topics,
-  active,
-  focus,
-  faces,
-  flip,
-  swap,
-  sources,
-  tools,
-  assist,
-  blocked,
-}: Props) {
+export function Deck({ topics, active, focus, faces, flip, swap, sources, tools, assist, blocked }: Props) {
   const n = topics.length,
     index = topics.findIndex((t) => t.group === active),
     current = topics[index];
@@ -202,8 +205,7 @@ export function Deck({
     return () => window.removeEventListener("keydown", key);
   });
   function down(e: PointerEvent<HTMLDivElement>, group: number) {
-    if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest("button:not(.paper-open)"))
-      return;
+    if (e.button !== 0 || !e.isPrimary || (e.target as Element).closest("button:not(.paper-open)")) return;
     skip.current = false;
     drag.current = {
       id: e.pointerId,

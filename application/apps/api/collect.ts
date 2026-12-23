@@ -47,10 +47,17 @@ import { Store } from "./store";
 import { AIRouter, ModelError } from "../../packages/ai";
 import { localModels, providers } from "../../packages/contracts";
 import { vectorProximity } from "../../packages/contracts/proximity";
-import { hostBoard } from "./groups";
+import { symbolScores } from "../../packages/contracts/illustrations";
+import { blankBoard, hostBoard } from "./groups";
 import { membership } from "../../packages/contracts/groups";
 import { Rewrites } from "./rewrite";
-import { rewriteRequest, rewriteThemeRequest, themeRequest } from "../../packages/contracts/themes";
+import {
+  manualTheme,
+  type ThemeVersion,
+  rewriteRequest,
+  rewriteThemeRequest,
+  themeRequest,
+} from "../../packages/contracts/themes";
 import { availableSymbols, makeTheme, themeBasis } from "./themes";
 
 type Row = {
@@ -644,6 +651,36 @@ export class CollectController {
       this.rewrites.basis((await this.find(id)).data, await this.store.getModels(), request),
     );
   }
+  @Post("workshops/:id/themes/manual")
+  async manual(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    const { target, title, bullets, prose } = check(manualTheme, body);
+    let result!: ThemeVersion;
+    await this.persist(id, false, ({ data }) => {
+      const themes = (data.themes ??= {});
+      const previous = target && themes[target.group]?.at(-1);
+      if (target && (!previous?.manual || previous.version !== target.version))
+        throw new ConflictException("Le thème a changé. Rouvrez-le avant de le modifier.");
+      const group = target?.group ?? ++(data.board ??= blankBoard()).serial;
+      const scores = symbolScores(title, bullets.join(" ") + " " + prose);
+      result = {
+        group,
+        manual: true,
+        title,
+        prose,
+        bullets: bullets.map((text) => ({ text, ids: [] })),
+        version: (previous?.version ?? 0) + 1,
+        method: "edit",
+        at: Date.now(),
+        symbol:
+          previous?.symbol ?? availableSymbols(data, group).sort((a, b) => scores[b]! - scores[a]!)[0]!,
+        sources: [],
+      };
+      (themes[group] ??= []).push(result);
+      return undefined;
+    });
+    return result;
+  }
+
   @Post("workshops/:id/themes")
   async theme(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
     const request = check(themeRequest, body);

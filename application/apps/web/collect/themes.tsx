@@ -18,7 +18,7 @@ import {
 import { variables } from "../preview";
 import { type HostSession } from "../../../packages/contracts/collect";
 import { displaySymbols } from "../../../packages/contracts/illustrations";
-import { themeHistory, outdated, type ThemeVersion } from "../../../packages/contracts/themes";
+import { themeGroups, themeHistory, outdated, type ThemeVersion } from "../../../packages/contracts/themes";
 import { api } from "../api";
 import { HistoryButtons, historyKey, type Direction } from "./theme-history";
 import { Connection, Dialog, message } from "./shared";
@@ -30,6 +30,7 @@ import { Deck } from "./theme-deck";
 import "./themes.css";
 
 type Modal =
+  | { kind: "create" }
   | { kind: "history-error"; text: string }
   | { kind: "generate" | "history"; number?: number }
   | { kind: "edit" | "read" | "assistant"; topic: Topic }
@@ -62,7 +63,7 @@ function toggled(values: Set<number>, n: number) {
   return result;
 }
 export function Themes({ context, phases, session, initialGroup, back, reload, offline, animate }: Props) {
-  const groups = session.board.groups;
+  const groups = themeGroups(session.board.groups, session.themes);
   const documents = session.themes ?? {};
   const byId = new Map(session.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
   const [view, setView] = useState<View>("Cartes");
@@ -71,11 +72,14 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
     initialGroup && documents[initialGroup]?.length ? initialGroup : undefined,
   );
   const [modal, open] = useState<Modal | undefined>(
-    initialGroup && !documents[initialGroup]?.length ? { kind: "generate", number: initialGroup } : undefined,
+    initialGroup && !documents[initialGroup]?.length
+      ? { kind: "generate", number: initialGroup }
+      : undefined,
   );
   const [faces, turn] = useState(new Set<number>());
   const [folded, fold] = useState(new Set<number>());
   const [zoom, scale] = useState(1);
+  const [reveal, setReveal] = useState<number>();
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapWidth, measure] = useState(1000);
   const mapDrag = useRef<{
@@ -111,7 +115,13 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
   const waiting = pending && documents[pending.group]?.at(-1)?.version === pending.version;
   const sending = useRef(false);
   async function step(t: Topic, direction: Direction) {
-    if (sending.current || waiting || offline || modal || !themeHistory(documents[t.group] ?? [])[direction])
+    if (
+      sending.current ||
+      waiting ||
+      offline ||
+      modal ||
+      !themeHistory(documents[t.group] ?? [])[direction]
+    )
       return;
     sending.current = true;
     setPending({ group: t.group, version: t.version });
@@ -156,7 +166,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
             <RefreshCw />À actualiser
           </button>
         )}
-        {read && (
+        {read && (!t.manual || t.prose) && (
           <button
             aria-label={"Version rédigée · " + t.title}
             title="Version rédigée"
@@ -165,10 +175,12 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
             <BookOpen />
           </button>
         )}
-        <button aria-label={"Sources · " + t.title} title="Sources" onClick={() => sources(t)}>
-          <Quote />
-          {!read && <span>Sources</span>}
-        </button>
+        {!t.manual && (
+          <button aria-label={"Sources · " + t.title} title="Sources" onClick={() => sources(t)}>
+            <Quote />
+            {!read && <span>Sources</span>}
+          </button>
+        )}
         <button
           aria-label={"Modifier · " + t.title}
           title="Modifier"
@@ -190,7 +202,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
         >
           <History />
         </button>
-        {!t.stale && (
+        {!t.stale && !t.manual && (
           <button
             aria-label={"Actualiser · " + t.title}
             title="Actualiser la synthèse"
@@ -236,8 +248,20 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
   }, [modal, onDeck, back]);
+  useLayoutEffect(() => {
+    if (!reveal || !documents[reveal]) return;
+    document
+      .querySelector(`[data-theme-number="${reveal}"]`)
+      ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+    setReveal(undefined);
+  }, [reveal, documents]);
   const node = (t: Topic, tree = false) => (
-    <article key={t.group} className={tree ? "branch" : "classic-row"} style={tileColor(t.group)}>
+    <article
+      key={t.group}
+      data-theme-number={t.group}
+      className={tree ? "branch" : "classic-row"}
+      style={tileColor(t.group)}
+    >
       <div className="topic-head">
         <button
           className="topic-title"
@@ -254,7 +278,9 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
         <ul>
           {t.bullets.map((b, i) => (
             <li key={i}>
-              <button onClick={() => sources(t, i)}>{b.text}</button>
+              <button onClick={() => (t.manual ? open({ kind: "edit", topic: t }) : sources(t, i))}>
+                {b.text}
+              </button>
             </li>
           ))}
         </ul>
@@ -272,6 +298,18 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
       {context}
       <div className="theme-toolbar host-footer">
         {phases}
+        {!!groups.length && (
+          <button
+            className="live-btn manual-add"
+            title="Ajouter un thème"
+            aria-label="Ajouter un thème"
+            disabled={offline}
+            onClick={() => open({ kind: "create" })}
+          >
+            <Plus />
+            <span>Ajouter un thème</span>
+          </button>
+        )}
         {archives.length > 0 && (
           <button
             className="host-icon"
@@ -282,7 +320,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
             <Archive />
           </button>
         )}
-        {topics.length > 0 && (
+        {topics.length > 0 && session.board.groups.length > 0 && (
           <button className="live-btn solid" onClick={() => generate()}>
             <Sparkles />
             Synthétiser{missing > 0 ? " · " + missing : ""}
@@ -342,34 +380,38 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
           <h2>
             {groups.length
               ? groups.length + (groups.length === 1 ? " groupe à synthétiser" : " groupes à synthétiser")
-              : "Aucun groupe actif"}
+              : "Votre premier thème"}
           </h2>
           <p>
             {groups.length
               ? "Chaque groupe peut devenir une carte avec ses idées clés, sa synthèse et ses sources."
-              : "Retournez à la constellation pour regrouper des pops."}
+              : "Ajoutez un thème à la main ou regroupez des pops pour les synthétiser."}
           </p>
-          <button className="live-btn solid" onClick={() => (groups.length ? generate() : back)}>
+          <button
+            disabled={offline}
+            className="live-btn solid"
+            onClick={() => (groups.length ? generate() : open({ kind: "create" }))}
+          >
             {groups.length ? (
               <>
                 <Sparkles />
                 Synthétiser
               </>
             ) : (
-              "Retour à la constellation"
+              "Ajouter un thème"
             )}
           </button>
         </div>
       ) : view === "Cartes" ? (
         <Deck
           topics={ordered}
-          assist={(topic) => open({ kind: "assistant", topic })}
+          assist={(topic) => open({ kind: topic.manual ? "edit" : "assistant", topic })}
           active={active}
           focus={focus}
           swap={swap}
           faces={faces}
           flip={(n) => turn(toggled(faces, n))}
-          sources={sources}
+          sources={(t, i) => (t.manual ? open({ kind: "edit", topic: t }) : sources(t, i))}
           tools={tools}
           blocked={!!modal}
         />
@@ -463,6 +505,17 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
           }}
         />
       )}
+      {modal?.kind === "create" && (
+        <Editor
+          session={session}
+          close={close}
+          reload={reload}
+          created={(n) => {
+            if (view === "Cartes") focus(n);
+            else setReveal(n);
+          }}
+        />
+      )}
       {modal?.kind === "edit" && (
         <Editor session={session} topic={modal.topic} close={close} reload={reload} />
       )}
@@ -494,10 +547,12 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
           <div className="theme-text">
             <h3>{modal.topic.title}</h3>
             <p>{modal.topic.prose}</p>
-            <button className="subtle" onClick={() => sources(modal.topic)}>
-              <Quote />
-              Sources
-            </button>
+            {!modal.topic.manual && (
+              <button className="subtle" onClick={() => sources(modal.topic)}>
+                <Quote />
+                Sources
+              </button>
+            )}
           </div>
         </Dialog>
       )}

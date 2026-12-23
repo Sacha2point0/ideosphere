@@ -65,7 +65,16 @@ export type EditOrigin = {
   references?: string[];
   adjusted?: boolean;
 };
+export const manualTheme = z.strictObject({
+  target: z
+    .strictObject({ group: z.number().int().positive(), version: z.number().int().positive() })
+    .optional(),
+  title: themeContent.shape.title,
+  prose: z.string().trim().max(2000000),
+  bullets: z.array(z.string().trim().min(1).max(3000)).max(5000),
+});
 export type ThemeVersion = Content & {
+  manual?: true;
   group: number;
   version: number;
   at: number;
@@ -81,6 +90,15 @@ export type ThemeVersion = Content & {
   sources: { id: string; text: string }[];
 };
 export type Themes = Record<number, ThemeVersion[]>;
+// Manual themes share the numbering of groups, but never participate in board operations.
+export function themeGroups(groups: Group[], themes: Themes = {}) {
+  return groups.concat(
+    Object.values(themes).flatMap((versions) => {
+      const t = versions.at(-1);
+      return t?.manual ? [{ number: t.group, ids: [], links: [] }] : [];
+    }),
+  );
+}
 // Undo and redo copy an existing step, whereas an explicit restore starts a new branch.
 export function themeStep(version: ThemeVersion) {
   return version.method === "undo" || version.method === "redo"

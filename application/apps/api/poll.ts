@@ -3,7 +3,7 @@ import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Candidate, Poll, Option, Round } from "../../packages/contracts/poll";
 import { displaySymbols } from "../../packages/contracts/illustrations";
-import { outdated } from "../../packages/contracts/themes";
+import { outdated, themeGroups } from "../../packages/contracts/themes";
 import type { SessionData } from "./collect-domain";
 import type { Store } from "./store";
 import type { Activity } from "../../packages/contracts/agenda";
@@ -23,7 +23,7 @@ export function activePoll(data: SessionData) {
 export function available(data?: SessionData): Candidate[] {
   if (!data) return [];
   const pops = new Map(data.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
-  const groups = data.board?.groups ?? [];
+  const groups = themeGroups(data.board?.groups ?? [], data.themes);
   const drawings = displaySymbols(groups, data.themes ?? {});
   const active = new Map(groups.map((g) => [g.number, g]));
   const numbers = new Set([...active.keys(), ...Object.keys(data.themes ?? {}).map(Number)]);

@@ -437,3 +437,62 @@ test("Au-delà du catalogue, les dessins sont répartis et les choix déjà dist
   for (const [group, symbol] of icons) themes[group][0].symbol = symbol;
   assert.deepEqual(displaySymbols(groups, themes), icons);
 });
+
+test("Thèmes manuels sans groupe, historique et choix de vote", async (t) => {
+  const { available, startPoll } = require("../dist/apps/api/poll");
+  const { activity } = require("../dist/packages/contracts/agenda");
+  delete process.env.DATABASE_URL;
+  process.env.NODE_ENV = "test";
+  process.env.PGLITE_DIR = "memory://";
+  const app = await makeApp();
+  t.after(() => app.close());
+  await app.listen(0, "127.0.0.1");
+  const base = await app.getUrl();
+  async function call(path, body, status, method = body ? "POST" : "GET") {
+    const res = await fetch(base + "/api/" + path, {
+      method,
+      headers: { "content-type": "application/json", Origin: base },
+      body: JSON.stringify(body),
+    });
+    const data = await res.json();
+    assert.equal(res.status, status ?? (method === "POST" ? 201 : 200), JSON.stringify(data).slice(0, 200));
+    return data;
+  }
+  const store = app.get(Store);
+
+  const { id } = await call("workshops", {
+    charterId: (await store.list())[0].id,
+    title: "Notre atelier",
+    question: "Quels sujets ?",
+    minutes: 0,
+    open: true,
+  });
+  const path = "workshops/" + id,
+    manual = path + "/themes/manual";
+  const draft = { title: "Budget", bullets: [], prose: "" };
+  await call(manual, { ...draft, title: "  " }, 400);
+  const [a, b] = await Promise.all([call(manual, draft), call(manual, { ...draft, title: "Temps" })]);
+  assert.notEqual(a.group, b.group);
+  assert.notEqual(a.symbol, b.symbol);
+  const target = { group: a.group, version: 1 };
+  const edit = { ...draft, target, bullets: ["Réduire les coûts"] };
+  await call(manual, edit);
+  await call(manual, edit, 409);
+  const undo = await call(path + "/themes", { method: "undo", group: a.group, version: 2 });
+  assert.deepEqual(undo.bullets, []);
+  await call(path + "/themes", { method: "redo", group: a.group, version: 3 });
+  const session = await call(path);
+  assert.deepEqual(session.board.groups, []);
+  assert.deepEqual(session.themes[a.group].at(-1).sources, []);
+  const candidates = available(session);
+  assert.equal(candidates.length, 2);
+  assert(candidates.every((c) => !c.availability));
+  const poll = startPoll(activity("vote"), candidates, [
+    { group: a.group, version: 4, ideas: [0] },
+    { group: b.group, version: 1 },
+  ]);
+  assert.deepEqual(
+    poll.options.map((o) => o.title),
+    ["Réduire les coûts", "Temps"],
+  );
+});

@@ -36,6 +36,14 @@ function terms(text: string) {
 }
 const hints = symbols.map((name) => [...terms(name + " " + categories[name])]);
 
+export function symbolScores(titleText: string, bodyText: string) {
+  const title = terms(titleText);
+  const body = terms(bodyText);
+  return hints.map((keywords) =>
+    keywords.reduce((sum, w) => sum + (title.has(w) ? 3 : body.has(w) ? 1 : 0), 0),
+  );
+}
+
 export function displaySymbols(groups: readonly { number: number }[], themes: Themes) {
   const cards = groups.flatMap((g) => {
     const v = themes[g.number]?.at(-1);
@@ -50,11 +58,7 @@ export function displaySymbols(groups: readonly { number: number }[], themes: Th
   // Reserve every distinct original choice. Of cards sharing one drawing, keep it
   // on the card where it fits best relative to the available alternatives.
   const ranked = cards.map(({ number, v }) => {
-    const title = terms(v.title);
-    const body = terms(v.prose + " " + v.bullets.map((b) => b.text).join(" "));
-    const scores = hints.map((keywords) =>
-      keywords.reduce((sum, w) => sum + (title.has(w) ? 3 : body.has(w) ? 1 : 0), 0),
-    );
+    const scores = symbolScores(v.title, v.prose + " " + v.bullets.map((b) => b.text).join(" "));
     const priority = scores[v.symbol]! - Math.max(...scores.filter((_, i) => !counts[i]), 0);
     return { number, symbol: v.symbol, scores, priority };
   });

@@ -6,6 +6,7 @@ import { AIRouter } from "../../packages/ai";
 import { providers, type ModelSettings } from "../../packages/contracts";
 import {
   symbols,
+  themeGroups,
   themeHistory,
   type Content,
   type ThemeRequest,
@@ -17,13 +18,13 @@ export function themeBasis(data: SessionData, request: ThemeRequest) {
   const group = data.board?.groups.find((g) => g.number === request.group);
   const previous = data.themes?.[request.group]?.at(-1);
   if (
-    !group ||
+    (!group && !(previous?.manual && ["restore", "undo", "redo"].includes(request.method))) ||
     (previous?.version ?? 0) !== request.version ||
     (request.method !== "model" && !previous)
   )
     throw new ConflictException("Le groupe ou la synthèse a changé. Rouvrez le thème.");
   const active = new Map(data.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
-  const pops = group.ids.map((id) => active.get(id)!);
+  const pops = (group?.ids ?? []).map((id) => active.get(id)!);
   if (
     request.method === "model" &&
     ((request.contextRevision ?? 0) !== workshopContext(data).revision ||
@@ -45,7 +46,7 @@ const instructions = [
 // Keep persistent symbol indices stable. The model sees only the least used drawings.
 export function availableSymbols(data: SessionData, group: number, change = false) {
   const counts: number[] = symbols.map(() => 0);
-  const others = (data.board?.groups ?? []).filter((g) => g.number !== group);
+  const others = themeGroups(data.board?.groups ?? [], data.themes).filter((g) => g.number !== group);
   for (const symbol of displaySymbols(others, data.themes ?? {}).values())
     counts[symbol] = (counts[symbol] ?? 0) + 1;
   const current = change ? data.themes?.[group]?.at(-1)?.symbol : undefined;
@@ -228,9 +229,7 @@ export async function makeTheme(
       request.method === "model"
         ? Object.fromEntries(pops.map((p) => [p.id, p.version]))
         : previous!.sourceVersions,
-    ...(request.method === "model"
-      ? { prompt: "summarize_group/2", modelRevision: models?.revision }
-      : {}),
+    ...(request.method === "model" ? { prompt: "summarize_group/2", modelRevision: models?.revision } : {}),
     at: Date.now(),
     model,
     illustrationModel,

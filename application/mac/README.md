@@ -179,3 +179,8 @@ Les chevrons séparent les séquences du déroulé. Cliquez sur un titre ou util
 Le logo ouvre le déroulé. Le menu à trois points donne accès aux ateliers et aux réglages. Cliquez sur le minuteur pour ajuster ou réinitialiser sa durée. Les minuteurs des consignes projetées sont locaux à la fenêtre et conservés lors d’un changement d’onglet. La collecte et le vote gardent leurs propres minuteurs synchronisés.
 
 En collecte, la barre du bas permet de retrouver la constellation, les proximités entre pops isolés, les groupes et les thèmes. Revoir la constellation ne supprime aucun groupe. Les proximités nécessitent au moins deux pops hors groupe.
+
+
+## Ajouter un thème pendant la collecte
+
+Ouvrir **Thèmes** puis **Ajouter un thème** dans la vue Cartes, Classique ou Carte mentale. Seul le titre est obligatoire. Les idées clés peuvent être soumises au vote séparément. La version rédigée apparaît au verso. Un thème manuel conserve son historique et reste indépendant des groupes et de leur synthèse automatique.
