@@ -1,13 +1,5 @@
 import { useState, useMemo, useEffect } from "react";
-import {
-  ArrowLeft,
-  ArrowLeftRight,
-  List,
-  Magnet,
-  Quote,
-  RefreshCw,
-  SquareSplitHorizontal,
-} from "lucide-react";
+import { ArrowLeftRight, List, Quote, SquareSplitHorizontal } from "lucide-react";
 import { providers, type ModelSettings, type Route } from "../../../packages/contracts";
 import type { HostSession, Pop } from "../../../packages/contracts/collect";
 import type { Proximity } from "../../../packages/contracts/proximity";
@@ -24,7 +16,12 @@ type View = Proximity & {
   method: string;
   context: number;
 };
-type Choice = { route: Route; revision: number; modelRevision: number; count: number };
+type Choice = {
+  route: Route;
+  revision: number;
+  modelRevision: number;
+  count: number;
+};
 
 // A change detector only. The local view does not retain the title or question.
 function contextId(text: string) {
@@ -38,6 +35,7 @@ export function useProximities(
   session: HostSession | undefined,
   active: (Pop & { ordinal: number })[],
   report: (error: string) => void,
+  onReady: () => void,
 ) {
   const key = "collect.proximity.ai.v2." + id;
   const [view, setView] = useState<View | null>(() => {
@@ -66,9 +64,7 @@ export function useProximities(
     const valid = new Set(
       active.filter((p) => sameContext && view.versions[p.id] === p.version).map((p) => p.id),
     );
-    const areas = view.areas
-      .map((line) => line.filter((i) => valid.has(i)))
-      .filter((line) => line.length);
+    const areas = view.areas.map((line) => line.filter((i) => valid.has(i))).filter((line) => line.length);
     const neighbors = Object.fromEntries(
       active.map((p) => [
         p.id,
@@ -77,7 +73,14 @@ export function useProximities(
     );
     const stale = valid.size !== active.length || valid.size !== Object.keys(view.versions).length;
     const pops = active.map((p) => ({ ...p, position: view.positions[p.id] }));
-    return { areas, neighbors, stale, pops, method: view.method, generation: view.generation };
+    return {
+      areas,
+      neighbors,
+      stale,
+      pops,
+      method: view.method,
+      generation: view.generation,
+    };
   }, [active, context, view]);
   function save(graph: Proximity, method: string) {
     setView({
@@ -98,6 +101,7 @@ export function useProximities(
       confirmRemote,
     });
     save(graph, route.model);
+    onReady();
   }
   async function start() {
     if (!session || pending || active.length < 2) return;
@@ -151,7 +155,11 @@ export function useProximities(
     setView((prev) => {
       const last = prev?.previous?.at(-1);
       return prev && last && last.version === version
-        ? { ...prev, positions: last.positions, previous: prev.previous!.slice(0, -1) }
+        ? {
+            ...prev,
+            positions: last.positions,
+            previous: prev.previous!.slice(0, -1),
+          }
         : prev;
     });
   }
@@ -160,50 +168,11 @@ export function useProximities(
   const hint = peers?.length
     ? "Proches de " + find(focus!)?.keyword + " · " + peers.map((id) => find(id)?.keyword).join(" · ")
     : undefined;
-  const refreshLabel = projection?.stale ? "Actualiser les proximités" : "Recalculer les proximités";
-  const controls = (active.length >= 2 || projection) && (
-    <div className="near-controls" aria-busy={pending}>
-      {projection && (
-        <>
-          <span className="near-method" title={projection.method}>
-            Proximités <small>{projection.method}</small>
-          </span>
-          <button
-            className="host-icon near-refresh"
-            onClick={start}
-            disabled={pending || active.length < 2}
-            aria-label={refreshLabel}
-            title={refreshLabel + " · " + projection.method}
-          >
-            <RefreshCw />
-            {(projection.stale || pending) && <span>{pending ? "Calcul…" : "Actualiser"}</span>}
-          </button>
-        </>
-      )}
-      <button
-        className="live-btn near-toggle"
-        onClick={projection ? () => setView(null) : start}
-        disabled={pending}
-      >
-        {projection ? (
-          <>
-            <ArrowLeft />
-            Retour au nuage
-          </>
-        ) : (
-          <>
-            <Magnet />
-            {pending ? "Calcul en cours…" : "Rapprocher par le sens"}
-          </>
-        )}
-      </button>
-    </div>
-  );
   const dialog = choice && (
     <Dialog title="Rapprocher par le sens" close={() => choose(undefined)}>
       <p>
-        Le modèle <strong>{choice.route.model}</strong> de {providers[choice.route.provider].label}{" "}
-        recevra les {choice.count} phrases des pops isolés. Les champs auteur et source sont exclus.{" "}
+        Le modèle <strong>{choice.route.model}</strong> de {providers[choice.route.provider].label} recevra
+        les {choice.count} phrases des pops isolés. Les champs auteur et source sont exclus.{" "}
         {!providers[choice.route.provider].local && "Cet envoi externe peut être facturé."}
       </p>
       <button className="primary" onClick={model}>
@@ -211,7 +180,17 @@ export function useProximities(
       </button>
     </Dialog>
   );
-  return { projection, controls, dialog, move, inspect, hint, undoMove, canUndo };
+  return {
+    projection,
+    start,
+    pending,
+    dialog,
+    move,
+    inspect,
+    hint,
+    undoMove,
+    canUndo,
+  };
 }
 
 function Reading({ pop }: { pop: Pop }) {
@@ -223,7 +202,10 @@ function Reading({ pop }: { pop: Pop }) {
       {source && (
         <small>
           {pop.author} ·{" "}
-          {new Date(pop.at).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" })}
+          {new Date(pop.at).toLocaleTimeString("fr-FR", {
+            hour: "2-digit",
+            minute: "2-digit",
+          })}
         </small>
       )}
       <button className="subtle" aria-pressed={source} onClick={() => flip(!source)}>
@@ -296,15 +278,7 @@ export function Nearby({
   );
 }
 
-export function Compare({
-  pops,
-  close,
-  detail,
-}: {
-  pops: Pop[];
-  close: () => void;
-  detail: () => void;
-}) {
+export function Compare({ pops, close, detail }: { pops: Pop[]; close: () => void; detail: () => void }) {
   return (
     <Dialog title="Comparer les idées" close={close} wide>
       <div className="idea-comparison">

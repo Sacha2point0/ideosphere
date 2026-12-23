@@ -1,0 +1,539 @@
+.workshop {
+  --edge: clamp(14px, 2.7vw, 62px);
+  height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+.workshop-head,
+.workshop-logo,
+.workshop-more summary,
+.sequence-rail,
+.timer-menu summary,
+.timer-menu > div,
+.menu-list a {
+  display: flex;
+  align-items: center;
+}
+.workshop-head {
+  margin: 0 var(--edge);
+  gap: clamp(10px, 1.35vw, 25px);
+  min-height: clamp(62px, 8.6vh, 84px);
+  border-bottom: 1px solid var(--rule);
+  position: relative;
+  z-index: 10;
+  font-weight: 700;
+  flex: none;
+}
+.workshop-logo {
+  color: var(--word);
+}
+.workshop-logo svg {
+  width: 39px;
+  height: 39px;
+  stroke-width: 2.6px;
+}
+.workshop-nav {
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  gap: 0;
+}
+.sequence-rail {
+  --gap: 17px;
+  position: relative;
+  isolation: isolate;
+  overflow: auto;
+  scrollbar-width: none;
+  gap: var(--gap);
+  overscroll-behavior-x: contain;
+  min-width: 0;
+}
+.sequence-rail::-webkit-scrollbar {
+  display: none;
+}
+.sequence-rail i {
+  position: absolute;
+  height: 100%;
+  width: var(--size);
+  background: var(--word);
+  border-radius: 50px;
+  left: 0;
+  transform: translateX(var(--pos));
+  transition:
+    transform 0.45s cubic-bezier(0.23, 0.94, 0.28, 1.06),
+    width 0.39s cubic-bezier(0.3, 1, 0.4, 1);
+  pointer-events: none;
+}
+.sequence-rail button {
+  gap: 7px;
+  min-height: 42px;
+  padding: 0 clamp(9px, 0.86vw, 17px);
+  border-radius: 30px;
+  color: color-mix(in srgb, var(--paper) 85%, var(--board));
+  font-size: clamp(14px, 1.13vw, 20px);
+  font-weight: 700;
+  white-space: nowrap;
+  flex: none;
+}
+.sequence-rail button span {
+  max-width: min(16vw, 24ch);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sequence-rail button small {
+  font-size: 0.77em;
+  opacity: 0.8;
+  font-variant-numeric: tabular-nums;
+}
+.sequence-rail button > svg {
+  position: absolute;
+  left: calc(-10px - var(--gap) / 2);
+  width: 20px;
+  height: 20px;
+  stroke-width: 2.35;
+  pointer-events: none;
+  color: color-mix(in srgb, var(--word) 75%, var(--paper) 25%);
+}
+.sequence-rail button b {
+  width: 8px;
+  height: 8px;
+  background: var(--hi);
+  border-radius: 50%;
+}
+.sequence-rail button[aria-current] b {
+  background: var(--board);
+  box-shadow: 0 0 0 2px var(--hi);
+}
+.workshop .sequence-rail button[aria-current],
+.workshop .sequence-rail button[aria-current]:hover {
+  color: var(--board);
+}
+.workshop .sequence-rail button:focus-visible,
+.workshop .host-footer button:focus-visible {
+  outline-offset: -3px;
+}
+.workshop-nav .rail-scroll {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  min-height: 0;
+  color: var(--paper);
+  background: var(--board);
+  width: 26px;
+  box-shadow: 0 0 9px 5px var(--board);
+}
+.rail-scroll.next {
+  right: 0;
+}
+.rail-scroll.prev {
+  left: 0;
+}
+.workshop-head .people {
+  gap: 6px;
+  font-size: 15px;
+}
+.workshop-head .workshop-qr {
+  padding-inline: 15px;
+  font-size: 15px;
+  min-height: 41px;
+  border-color: color-mix(in srgb, var(--paper) 60%, transparent);
+}
+.workshop-more,
+.timer-menu {
+  position: relative;
+}
+.workshop-more summary,
+.timer-menu summary {
+  cursor: pointer;
+  list-style: none;
+  min-height: 40px;
+  justify-content: center;
+}
+.workshop-more summary {
+  width: 40px;
+  border-radius: 22px;
+}
+.workshop-more summary svg {
+  width: 24px;
+  height: 24px;
+}
+.workshop-more summary:hover,
+.workshop-more[open] summary {
+  background: var(--rule);
+}
+.workshop summary::-webkit-details-marker {
+  display: none;
+}
+.menu-list,
+.timer-menu > div {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 6px);
+  border-radius: 15px;
+  background: var(--paper);
+  color: var(--board);
+  padding: 8px;
+  box-shadow: 0 12px 34px #15001d45;
+  z-index: 12;
+  max-height: 70dvh;
+  overflow: auto;
+}
+.menu-list {
+  width: max-content;
+  max-width: 92vw;
+}
+.menu-list button,
+.menu-list a {
+  width: 100%;
+  justify-content: start;
+  padding: 0 14px;
+  min-height: 44px;
+  gap: 11px;
+  font-size: 15px;
+  font-weight: 650;
+  border-radius: 10px;
+  color: inherit;
+  text-decoration: none;
+}
+.workshop .menu-list button:hover:not(:disabled),
+.menu-list a:hover,
+.workshop .timer-menu button:hover:not(:disabled) {
+  background: var(--board);
+  color: var(--paper);
+}
+.timer-menu > div {
+  right: -33px;
+}
+.timer-menu summary > svg {
+  width: 15px;
+  margin-right: 5px;
+}
+.timer-menu > div button {
+  color: var(--board);
+  width: 44px;
+}
+.workshop > .collect-host {
+  flex: 1;
+  min-height: 0;
+  height: auto;
+  --edge: clamp(14px, 2.7vw, 62px);
+}
+.workshop .host-meta {
+  min-height: clamp(55px, 7.8vh, 78px);
+  padding: 5px 0;
+  border: 0;
+  gap: 16px;
+  flex: none;
+}
+.workshop .host-question {
+  margin: 0 auto 0 0;
+  font-size: clamp(18px, 1.75vw, 32px);
+  font-weight: 700;
+  letter-spacing: -0.03em;
+  text-align: left;
+}
+.workshop .clock-tools {
+  margin: 0;
+  border-left: 1px solid var(--rule);
+  padding-left: 14px;
+}
+.workshop .host-meta .status-live {
+  color: var(--hi);
+  flex: none;
+  font-size: 14px;
+}
+.workshop .host-meta .broadcast {
+  min-height: 38px;
+  font-size: 14px;
+  padding: 0 15px;
+}
+.workshop .host-meta .broadcast:hover {
+  background: var(--hi);
+  color: var(--board);
+}
+.workshop .live-stage {
+  margin-bottom: clamp(12px, 2vh, 28px);
+}
+.workshop .host-footer {
+  gap: 6px;
+  min-height: 68px;
+  flex: none;
+  padding: 10px var(--edge);
+  overflow: auto;
+  max-height: 26vh;
+  align-items: center;
+}
+.collect-phases {
+  gap: 0;
+  border-radius: 28px;
+  background: color-mix(in srgb, var(--board) 7%, var(--paper));
+  padding: 4px;
+  margin-right: auto;
+  overflow: auto;
+  scrollbar-width: none;
+  max-width: 100%;
+}
+.workshop .host-footer button {
+  font-size: clamp(13px, 1.05vw, 18px);
+  font-weight: 700;
+  padding-inline: clamp(8px, 0.86vw, 18px);
+}
+.workshop .host-footer .collect-phases button {
+  height: auto;
+  min-height: 38px;
+  color: var(--board);
+}
+.workshop .host-footer button[aria-pressed="true"],
+.workshop .host-footer button:hover:not(:disabled),
+.workshop .host-footer button.phase-next,
+.workshop .host-footer .live-btn.solid {
+  background: var(--board);
+  color: var(--paper);
+}
+.collect-phases button:after {
+  display: none;
+}
+.phase-total {
+  white-space: nowrap;
+  font-size: 14px;
+  margin-inline: 8px;
+}
+.workshop .themes-view .theme-toolbar {
+  margin: 0;
+  order: 5;
+  position: static;
+  border: 0;
+  gap: 6px;
+}
+.workshop .theme-toolbar nav[aria-label="Vues des thèmes"] {
+  position: static;
+  transform: none;
+  gap: 5px;
+  flex-wrap: wrap;
+}
+.workshop .theme-toolbar .host-icon,
+.workshop .theme-toolbar nav[aria-label="Vues des thèmes"] button:not([aria-pressed="true"]):not(:hover) {
+  color: var(--board);
+}
+.workshop .theme-toolbar .live-btn.solid {
+  order: 3;
+  min-height: 40px;
+}
+.workshop .theme-toolbar .map-zoom {
+  position: static;
+}
+.workshop .theme-bottom {
+  min-height: 40px;
+}
+.workshop .sequence-screen {
+  flex: 1;
+  min-height: 0;
+  overflow: auto;
+  padding: 0 var(--edge) 3vh;
+  scrollbar-width: thin;
+}
+.workshop .sequence-screen section .broadcast {
+  margin: 24px auto;
+}
+.workshop .vote-stage {
+  padding: 2vh 0;
+  width: 100%;
+  max-width: 1450px;
+}
+.workshop .vote-stage h1 {
+  font:
+    700 clamp(20px, 2vw, 36px)/1.16 var(--reading),
+    sans-serif;
+  color: var(--paper);
+  margin: 10px 0 20px;
+}
+.workshop .sequence-screen .vote-count small {
+  display: flex;
+  margin-top: 10px;
+}
+.sequence-error {
+  color: var(--hi);
+}
+@media (max-width: 1050px) {
+  .workshop-head {
+    gap: 10px;
+  }
+  .workshop-head .workshop-qr span {
+    display: none;
+  }
+  .workshop-head .workshop-qr {
+    padding: 0 10px;
+  }
+  .workshop-logo svg {
+    width: 32px;
+    height: 32px;
+  }
+  .sequence-rail button span {
+    max-width: 22vw;
+  }
+  .workshop .host-footer {
+    gap: 4px;
+    padding-block: 6px;
+  }
+  .workshop .host-meta {
+    gap: 8px;
+  }
+  .workshop .host-meta .broadcast {
+    font-size: 13px;
+  }
+}
+@media (max-width: 700px) {
+  .workshop-head {
+    gap: 5px;
+  }
+  .workshop-head .people {
+    font-size: 13px;
+  }
+  .workshop-head .people svg {
+    width: 16px;
+  }
+  .sequence-rail button span {
+    max-width: 32vw;
+  }
+  .workshop .host-meta {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .workshop .host-question {
+    flex: 1 1 100%;
+    min-height: 30px;
+    font-size: 16px;
+  }
+  .workshop .clock-tools {
+    margin-left: auto;
+    border: 0;
+    padding: 0;
+  }
+  .workshop .host-footer {
+    max-height: 32dvh;
+  }
+  .workshop-head .workshop-qr {
+    border: 0;
+    padding: 0 6px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sequence-rail i {
+    transition: none;
+  }
+}
+.workshop-access {
+  display: flex;
+  align-items: center;
+  gap: inherit;
+}
+.workshop .theme-toolbar .collect-phases {
+  display: flex;
+  position: static;
+  transform: none;
+}
+.workshop .theme-toolbar nav:not(.collect-phases) button[aria-pressed="true"] {
+  color: var(--paper);
+  background: var(--board);
+}
+.workshop .theme-toolbar .host-icon:not(:disabled):hover {
+  color: var(--paper);
+}
+.workshop .topic-card[data-back="false"] .paper-back,
+.workshop .topic-card[data-back="true"] .paper-front {
+  visibility: hidden;
+  transition: visibility 0s 0.27s;
+}
+.workshop .sequence-screen:has(.vote-stage) {
+  padding-bottom: 0;
+}
+.workshop .vote-stage {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  margin: 0 auto;
+  padding: 0;
+}
+.workshop .vote-heading {
+  min-height: clamp(55px, 7.8vh, 78px);
+  padding-block: 8px;
+  margin-bottom: 8px;
+}
+.workshop .vote-heading h1 {
+  flex: 1;
+  margin: 0;
+  text-align: left;
+  min-width: 220px;
+}
+.workshop .vote-heading strong {
+  font-size: 15px;
+}
+.workshop .vote-stage .poll-bar,
+.workshop .vote-stage .vote-launch {
+  position: sticky;
+  bottom: 0;
+  top: auto;
+  background: var(--paper);
+  color: var(--board);
+  margin: auto calc(-1 * var(--edge)) 0;
+  padding: 12px var(--edge);
+  gap: 10px;
+  z-index: 4;
+  font-size: 16px;
+}
+.workshop .vote-stage .vote-launch > strong {
+  margin-right: auto;
+}
+.workshop .vote-stage :is(.poll-bar, .vote-launch) button {
+  font-size: 15px;
+  border: none;
+  min-height: 42px;
+  border-radius: 26px;
+  padding: 0 16px;
+}
+.workshop .vote-stage :is(.poll-bar, .vote-launch) .dot-primary,
+.workshop .vote-stage :is(.poll-bar, .vote-launch) button:not(:disabled):hover {
+  color: var(--paper);
+  background: var(--board);
+}
+.workshop .vote-stage .poll-bar .dot-primary {
+  order: 2;
+}
+.workshop .vote-stage .vote-scene {
+  margin-block: auto;
+  padding-bottom: 16px;
+}
+.workshop .vote-stage .vote-actions > strong:before {
+  display: none;
+}
+.workshop .vote-stage .vote-booth {
+  margin-block: auto;
+}
+.workshop .vote-stage .vote-launch {
+  margin-top: 22px;
+}
+@media (min-width: 1550px) {
+  .workshop .vote-stage .poll-bar,
+  .workshop .vote-stage .vote-launch {
+    margin-inline: 0;
+    border-radius: 18px 18px 0 0;
+  }
+}
+.workshop .sequence-screen section h1 {
+  color: var(--word);
+  font-family: var(--display), sans-serif;
+  font-weight: var(--weight);
+  letter-spacing: -0.01em;
+}
+.instruction-tools {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 60px;
+  color: var(--hi);
+}
+.instruction-tools .clock-tools {
+  color: var(--paper);
+}

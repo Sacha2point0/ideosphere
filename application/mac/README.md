@@ -151,3 +151,11 @@ racine="$HOME/Library/Application Support/Ideosphere"
 Sur macOS avec les outils de développement Apple et Node 24, depuis le dossier application, installer les dépendances avec `npm ci --ignore-scripts`. La reconstruction du paquet utilise le cache npm local. Exécuter `bash mac/build.sh`, puis placer le paquet produit dans Applications. La signature locale convient à ce Mac. Une distribution à d’autres postes nécessite un processus de signature et de notarisation adapté.
 
 `npm test` utilise des fournisseurs simulés. Pour la vérification d’intégration, exécuter `npm run build` puis `node mac/test-offline.cjs` sur un Mac provisionné. Le test utilise Qwen, le certificat public, les deux serveurs HTTPS, un client WSS et une base éphémère. Le routeur DNS et le téléphone sont simulés sur la boucle locale. Il n’ouvre pas la base de travail et n’envoie pas d’idées vers Internet.
+
+## Naviguer pendant l’atelier
+
+Les chevrons séparent les séquences du déroulé. Cliquez sur un titre ou utilisez les flèches du clavier quand un onglet a le focus. Le fond coloré suit la projection. Le point repère la séquence ouverte sur les téléphones. Changer d’onglet laisse la collecte ou le vote en cours. Pour changer l’activité sur les téléphones, utilisez « Diffuser sur les téléphones », « Clôturer et diffuser » ou « Ouvrir le vote ». Terminez un vote ouvert avant de diffuser une autre collecte.
+
+Le logo ouvre le déroulé. Le menu à trois points donne accès aux ateliers et aux réglages. Cliquez sur le minuteur pour ajuster ou réinitialiser sa durée. Les minuteurs des consignes projetées sont locaux à la fenêtre et conservés lors d’un changement d’onglet. La collecte et le vote gardent leurs propres minuteurs synchronisés.
+
+En collecte, la barre du bas permet de retrouver la constellation, les proximités entre pops isolés, les groupes et les thèmes. Revoir la constellation ne supprime aucun groupe. Les proximités nécessitent au moins deux pops hors groupe.

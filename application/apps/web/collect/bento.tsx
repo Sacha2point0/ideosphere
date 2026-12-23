@@ -76,7 +76,7 @@ function TileFrame({ tile, open, over }: { tile: Tile; open: (n: number) => void
         type="button"
         className="bento-title"
         onClick={() => open(group.number)}
-        aria-label={groupName(group.number) + " · " + group.ids.length + " pops"}
+        aria-label={groupName(group.number) + " · " + group.ids.length + (group.ids.length===1?" pop":" pops")}
         style={{
           height: bar,
           paddingInline: Math.min(pad, 24),
@@ -88,7 +88,7 @@ function TileFrame({ tile, open, over }: { tile: Tile; open: (n: number) => void
         <span>
           {capsule ? "· " : ""}
           {group.ids.length}
-          {w >= 146 ? " pops" : ""}
+          {w >= 146 ? (group.ids.length===1?" pop":" pops") : ""}
         </span>
         {w > 168 && <ArrowUpRight />}
       </button>

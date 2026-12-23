@@ -421,11 +421,8 @@ const query = new URLSearchParams(location.search);
 if (query.has("participer")) root.render(<Participant code={query.get("participer") || ""} />);
 else {
   // Participant phones do not need the facilitator's layout and comparison tools.
-  const screen = query.has("atelier")
-    ? import("./collect/projection").then(({ Projection }) => (
-        <Projection id={query.get("atelier") || ""} />
-      ))
-    : query.has("jouer")
+  const screen =
+    query.has("atelier") || query.has("jouer")
       ? import("./collect/player").then(({ Player }) => <Player />)
       : api<Bootstrap>("settings").then((data) => <App initial={data} />);
   screen

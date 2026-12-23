@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   Archive,
-  ArrowLeft,
   BookOpen,
   ChevronDown,
   History,
@@ -22,7 +21,7 @@ import { displaySymbols } from "../../../packages/contracts/illustrations";
 import { themeHistory, outdated, type ThemeVersion } from "../../../packages/contracts/themes";
 import { api } from "../api";
 import { HistoryButtons, historyKey, type Direction } from "./theme-history";
-import { Brand, Connection, Dialog, message } from "./shared";
+import { Connection, Dialog, message } from "./shared";
 import { groupPaints, tileColor } from "./bento";
 import { emblems } from "./emblems";
 import { Generate, Editor, Past, Sources, type Topic } from "./theme-dialogs";
@@ -34,8 +33,15 @@ type Modal =
   | { kind: "history-error"; text: string }
   | { kind: "generate" | "history"; number?: number }
   | { kind: "edit" | "read" | "assistant"; topic: Topic }
-  | { kind: "sources"; version: ThemeVersion; bullet?: number; history?: { number?: number } };
+  | {
+      kind: "sources";
+      version: ThemeVersion;
+      bullet?: number;
+      history?: { number?: number };
+    };
 type Props = {
+  context: React.ReactNode;
+  phases: React.ReactNode;
   session: HostSession;
   initialGroup?: number;
   back: () => void;
@@ -55,7 +61,7 @@ function toggled(values: Set<number>, n: number) {
   else result.add(n);
   return result;
 }
-export function Themes({ session, initialGroup, back, reload, offline, animate }: Props) {
+export function Themes({ context, phases, session, initialGroup, back, reload, offline, animate }: Props) {
   const groups = session.board.groups;
   const documents = session.themes ?? {};
   const byId = new Map(session.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
@@ -65,21 +71,30 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
     initialGroup && documents[initialGroup]?.length ? initialGroup : undefined,
   );
   const [modal, open] = useState<Modal | undefined>(
-    initialGroup && !documents[initialGroup]?.length
-      ? { kind: "generate", number: initialGroup }
-      : undefined,
+    initialGroup && !documents[initialGroup]?.length ? { kind: "generate", number: initialGroup } : undefined,
   );
   const [faces, turn] = useState(new Set<number>());
   const [folded, fold] = useState(new Set<number>());
   const [zoom, scale] = useState(1);
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapWidth, measure] = useState(1000);
-  const mapDrag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const mapDrag = useRef<{
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
   const drawings = displaySymbols(groups, documents);
   const topics = groups.flatMap((g) => {
     const t = documents[g.number]?.at(-1);
     return t
-      ? [{ ...t, displaySymbol: drawings.get(g.number) ?? t.symbol, stale: outdated(t, g, byId) }]
+      ? [
+          {
+            ...t,
+            displaySymbol: drawings.get(g.number) ?? t.symbol,
+            stale: outdated(t, g, byId),
+          },
+        ]
       : [];
   });
   const rank = new Map(order.map((n, i) => [n, i]));
@@ -96,13 +111,7 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
   const waiting = pending && documents[pending.group]?.at(-1)?.version === pending.version;
   const sending = useRef(false);
   async function step(t: Topic, direction: Direction) {
-    if (
-      sending.current ||
-      waiting ||
-      offline ||
-      modal ||
-      !themeHistory(documents[t.group] ?? [])[direction]
-    )
+    if (sending.current || waiting || offline || modal || !themeHistory(documents[t.group] ?? [])[direction])
       return;
     sending.current = true;
     setPending({ group: t.group, version: t.version });
@@ -260,36 +269,25 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
       data-animate={animate}
       style={{ ...variables(session.theme), ...groupPaints(session.theme) }}
     >
-      <header className="host-bar">
-        <button className="live-btn return-board" onClick={back}>
-          <ArrowLeft />
-          Constellation
-        </button>
-        <Brand title={session.title} />
-        <div className="host-tools">
-          {archives.length > 0 && (
-            <button
-              className="host-icon"
-              title="Thèmes archivés"
-              aria-label="Thèmes archivés"
-              onClick={() => open({ kind: "history" })}
-            >
-              <Archive />
-            </button>
-          )}
-          {topics.length > 0 && (
-            <button className="live-btn solid" onClick={() => generate()}>
-              <Sparkles />
-              Synthétiser{missing > 0 ? " · " + missing : ""}
-            </button>
-          )}
-        </div>
-      </header>
-      <div className="theme-toolbar">
-        <h1>
-          {topics.length > 0 ? topics.length + " " : ""}
-          {topics.length === 1 ? "Thème" : "Thèmes"}
-        </h1>
+      {context}
+      <div className="theme-toolbar host-footer">
+        {phases}
+        {archives.length > 0 && (
+          <button
+            className="host-icon"
+            title="Thèmes archivés"
+            aria-label="Thèmes archivés"
+            onClick={() => open({ kind: "history" })}
+          >
+            <Archive />
+          </button>
+        )}
+        {topics.length > 0 && (
+          <button className="live-btn solid" onClick={() => generate()}>
+            <Sparkles />
+            Synthétiser{missing > 0 ? " · " + missing : ""}
+          </button>
+        )}
         {topics.length > 0 && (
           <nav aria-label="Vues des thèmes">
             {views.map(([name, Icon]) => (
@@ -343,8 +341,7 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
           </div>
           <h2>
             {groups.length
-              ? groups.length +
-                (groups.length === 1 ? " groupe à synthétiser" : " groupes à synthétiser")
+              ? groups.length + (groups.length === 1 ? " groupe à synthétiser" : " groupes à synthétiser")
               : "Aucun groupe actif"}
           </h2>
           <p>
@@ -412,12 +409,11 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
             }}
           >
             <h2>{root}</h2>
-            {(narrow
-              ? [topics]
-              : [topics.filter((_, i) => !(i % 2)), topics.filter((_, i) => i % 2)]
-            ).map((branch, i) => (
-              <section key={i}>{branch.map((t) => node(t, true))}</section>
-            ))}
+            {(narrow ? [topics] : [topics.filter((_, i) => !(i % 2)), topics.filter((_, i) => i % 2)]).map(
+              (branch, i) => (
+                <section key={i}>{branch.map((t) => node(t, true))}</section>
+              ),
+            )}
           </div>
         </div>
       )}
@@ -484,7 +480,13 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
           session={session}
           number={modal.number}
           close={close}
-          sources={(version) => open({ kind: "sources", version, history: { number: modal.number } })}
+          sources={(version) =>
+            open({
+              kind: "sources",
+              version,
+              history: { number: modal.number },
+            })
+          }
         />
       )}
       {modal?.kind === "read" && (

@@ -28,7 +28,7 @@
     .theme-actions,
     .map-zoom,
     .theme-steps,
-    .theme-toolbar nav
+    .theme-toolbar nav:not(.collect-phases)
   ) {
   display: flex;
   align-items: center;
@@ -52,33 +52,33 @@
   text-transform: uppercase;
   letter-spacing: -0.01em;
 }
-.theme-toolbar nav {
+.theme-toolbar nav:not(.collect-phases) {
   position: absolute;
   left: 50%;
   transform: translateX(-50%);
   white-space: nowrap;
   gap: 4px;
 }
-.theme-toolbar nav button {
+.theme-toolbar nav:not(.collect-phases) button {
   color: var(--paper);
   height: auto;
   min-height: 40px;
 }
-.theme-toolbar nav button[aria-pressed="true"]::after {
+.theme-toolbar nav:not(.collect-phases) button[aria-pressed="true"]::after {
   display: none;
 }
-.theme-toolbar nav button,
+.theme-toolbar nav:not(.collect-phases) button,
 .theme-actions button {
   padding: 0 15px;
   border-radius: 28px;
   line-height: 1.15;
 }
-.themes-view :is(.theme-toolbar nav button, .theme-actions button):not(:disabled):hover {
+.themes-view :is(.theme-toolbar nav:not(.collect-phases) button, .theme-actions button):not(:disabled):hover {
   color: inherit;
   background: color-mix(in srgb, currentColor 10%, transparent);
 }
-.themes-view .theme-toolbar nav button[aria-pressed="true"],
-.themes-view .theme-toolbar nav button[aria-pressed="true"]:hover {
+.themes-view .theme-toolbar nav:not(.collect-phases) button[aria-pressed="true"],
+.themes-view .theme-toolbar nav:not(.collect-phases) button[aria-pressed="true"]:hover {
   color: var(--board);
   background: var(--paper);
 }
@@ -871,7 +871,7 @@
     transform: none;
     gap: 5px;
   }
-  .theme-toolbar nav button {
+  .theme-toolbar nav:not(.collect-phases) button {
     padding: 0 10px;
     font-size: 14px;
     gap: 6px;
@@ -917,14 +917,14 @@
     min-height: 56px;
     padding-block: 6px;
   }
-  .theme-toolbar nav {
+  .theme-toolbar nav:not(.collect-phases) {
     position: static;
     transform: none;
   }
   .theme-toolbar .map-zoom {
     margin-left: 12px;
   }
-  .theme-toolbar nav button {
+  .theme-toolbar nav:not(.collect-phases) button {
     font-size: 13px;
   }
   .theme-reader-tools {
@@ -978,7 +978,7 @@
     gap: 4px;
   }
   .host-bar .themes-entry svg,
-  .theme-toolbar nav svg {
+  .theme-toolbar nav:not(.collect-phases) svg {
     display: none;
   }
   .theme-reader-tools .theme-actions:has(.theme-stale) span {
@@ -1001,10 +1001,10 @@
   .themes-view .theme-toolbar .map-zoom {
     margin: 0 0 0 6px;
   }
-  .theme-toolbar nav {
+  .theme-toolbar nav:not(.collect-phases) {
     gap: 1px;
   }
-  .theme-toolbar nav button {
+  .theme-toolbar nav:not(.collect-phases) button {
     padding: 0 9px;
   }
 }

@@ -2,6 +2,7 @@ import { BadRequestException, ConflictException, NotFoundException } from "@nest
 import { randomUUID } from "node:crypto";
 import {
   remaining,
+  adjustTimer,
   type Pop,
   type Command,
   type PublicSession,
@@ -125,21 +126,8 @@ export function apply(data: SessionData, cmd: Command, actor: Actor, now = Date.
     case "timer": {
       if (!data.minutes || data.status !== "open")
         throw new BadRequestException("Ouvrez une collecte avec minuteur.");
-      if (cmd.action === "pause") data.timer = { remaining: left, until: null };
-      else if (cmd.action === "reset") data.timer = { remaining: data.minutes * 60000, until: null };
-      else if (cmd.action === "start") {
-        if (!left) throw new BadRequestException("Prolongez ou réinitialisez le minuteur.");
-        data.timer = { remaining: left, until: now + left };
-      } else {
-        const amount = Math.max(
-          0,
-          Math.min(24 * 3600000, left + (cmd.action === "plus" ? 60000 : -60000)),
-        );
-        data.timer = {
-          remaining: amount,
-          until: clock.until !== null && left > 0 && amount > 0 ? now + amount : null,
-        };
-      }
+      if (cmd.action === "start" && !left) throw new BadRequestException("Prolongez ou réinitialisez le minuteur.");
+      data.timer = adjustTimer(clock, data.minutes, cmd.action, now);
       return;
     }
     case "write": {

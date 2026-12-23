@@ -1,21 +1,17 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
-  ArrowLeft,
   FileAudio,
   AudioLines,
   CheckCheck,
   ChevronDown,
   Expand,
   List,
-  Maximize,
-  Minimize,
   Pencil,
   Plus,
   QrCode,
   Settings2,
   RefreshCw,
   SlidersHorizontal,
-  UsersRound,
   Volume2,
   VolumeX,
   X,
@@ -26,17 +22,15 @@ import {
   Lasso,
   Group as GroupIcon,
   Link2,
-  Eye,
   LayoutGrid,
-  Layers,
 } from "lucide-react";
 import { providers, type ModelSettings } from "../../../packages/contracts";
 import type { Command, HostSession, Pop } from "../../../packages/contracts/collect";
 import { variables, Atom } from "../preview";
 import { api } from "../api";
-import { useSession, Waiting, Brand, Connection, message, Dialog } from "./shared";
+import { useSession, Waiting, Connection, message, Dialog } from "./shared";
 import { inProgress, type AudioStage } from "../../../packages/contracts/audio";
-import { Player } from "./player";
+import { createPortal } from "react-dom";
 import { AudioImport } from "./audio-import";
 import { Effects, Invite, Settings, TimerControls, PopEditor } from "./controls";
 import { Arrival, useEffects } from "./arrival";
@@ -74,7 +68,11 @@ function AudioProgress({ session, review }: { session: HostSession; review: (id:
   ];
   if (!rows.length && !expanded) return null;
   type Row = (typeof rows)[number];
-  const labels = { ...audioLabels, queued: "En attente", waiting: "Dernier lot traité" };
+  const labels = {
+    ...audioLabels,
+    queued: "En attente",
+    waiting: "Dernier lot traité",
+  };
   const needsAction = (r: Row) => r.stage !== "waiting" && !inProgress(r.stage);
   const issues = rows.filter(needsAction).length;
   const processing = rows.filter(
@@ -85,9 +83,7 @@ function AudioProgress({ session, review }: { session: HostSession; review: (id:
   async function retry(r: Row) {
     if (
       r.stage === "settings" &&
-      !confirm(
-        "Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.",
-      )
+      !confirm("Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.")
     )
       return;
     work(true);
@@ -122,8 +118,7 @@ function AudioProgress({ session, review }: { session: HostSession; review: (id:
       </>
     );
   }
-  const duration = (r: Row) =>
-    Math.floor(r.seconds / 60) + ":" + String(r.seconds % 60).padStart(2, "0");
+  const duration = (r: Row) => Math.floor(r.seconds / 60) + ":" + String(r.seconds % 60).padStart(2, "0");
   const single = rows.length === 1 ? rows[0] : undefined;
   const waiting = rows.filter((r) => r.stage === "waiting").length;
   const throttled = rows.some((r) => r.paused);
@@ -253,7 +248,19 @@ function KeywordStatus({ session }: { session: HostSession }) {
 
 type Panel =
   "audio" | "settings" | "invite" | "effects" | "write" | "nearby" | "compare" | "move" | number | Pop;
-export function Projection({ id }: { id: string }) {
+export function Projection({
+  id,
+  menu,
+  access,
+  refresh,
+  broadcast,
+}: {
+  id: string;
+  menu: HTMLDivElement | null;
+  access: (session: HostSession, reload: () => void) => React.ReactNode;
+  refresh: () => void;
+  broadcast: React.ReactNode;
+}) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
   const [selected, select] = useState(new Set<string>());
@@ -261,7 +268,7 @@ export function Projection({ id }: { id: string }) {
   const [panel, setPanel] = useState<Panel>();
   const [reviewId, review] = useState("");
   const [themes, setThemes] = useState<{ group?: number }>();
-  const [fullscreen, expand] = useState(!!document.fullscreenElement);
+  const [phase, stage] = useState<"cloud" | "groups" | "near">();
   const [showAll, setShowAll] = useState(false);
   const effects = useEffects();
   const [only, setOnly] = useState(false);
@@ -278,9 +285,13 @@ export function Projection({ id }: { id: string }) {
   const groups = board.groups;
   const owner = useMemo(() => membership(groups), [groups]);
   const loose = useMemo(() => active.filter((p) => !owner.has(p.id)), [active, owner]);
-  const near = useProximities(id, snapshot, loose, setError);
-  const projection = near.projection;
-  const onlyGroups = only && groups.length > 0;
+  const near = useProximities(id, snapshot, loose, setError, () => stage("near"));
+  const mode =
+    phase === "near" && loose.length < 2
+      ? "groups"
+      : (phase ?? (groups.length ? "groups" : near.projection ? "near" : "cloud"));
+  const projection = mode === "near" ? near.projection : undefined;
+  const onlyGroups = mode === "groups" && only && groups.length > 0;
   const displayed = useMemo(() => {
     if (onlyGroups) return active.filter((p) => owner.has(p.id));
     if (!projection) return active;
@@ -296,8 +307,7 @@ export function Projection({ id }: { id: string }) {
   }, [ids.length, panel]);
   useEffect(() => {
     if (!groups.length) setOnly(false);
-    if ((typeof panel === "number" && !openedGroup) || (panel === "move" && !ids.length))
-      setPanel(undefined);
+    if ((typeof panel === "number" && !openedGroup) || (panel === "move" && !ids.length)) setPanel(undefined);
   }, [panel, openedGroup, groups.length, ids.length]);
   const detail = active.filter((p) => selected.has(p.id) && p.detail).length;
   const command = useCallback(
@@ -311,6 +321,7 @@ export function Projection({ id }: { id: string }) {
           if (!confirm(e.message)) return false;
           await api(path + "/commands", "POST", { ...cmd, archive: e.archive });
         }
+        if (cmd.type === "status" || cmd.type === "configure") refresh();
         if (cmd.type === "remove") {
           setUndo(cmd.deleted ? cmd.id : undefined);
           select(new Set());
@@ -322,7 +333,7 @@ export function Projection({ id }: { id: string }) {
         return false;
       }
     },
-    [path, reload],
+    [path, reload, refresh],
   );
   function open(next?: Panel) {
     if (next === "invite") reload();
@@ -339,9 +350,9 @@ export function Projection({ id }: { id: string }) {
     setOnly(false);
     select(new Set(active.map((p) => p.id)));
   }
-  const availableUndo = near.canUndo ? "le déplacement" : board.undo;
+  const availableUndo = projection && near.canUndo ? "le déplacement" : board.undo;
   async function apply(action: BoardAction) {
-    if (action.kind === "undo" && near.canUndo) {
+    if (action.kind === "undo" && projection && near.canUndo) {
       near.undoMove();
       return true;
     }
@@ -361,7 +372,12 @@ export function Projection({ id }: { id: string }) {
       )
     )
       return false;
-    const ok = await command({ type: "structure", action, version: board.version, confirmed });
+    const ok = await command({
+      type: "structure",
+      action,
+      version: board.version,
+      confirmed,
+    });
     if (!ok) return false;
     if (panel === "move" || action.kind === "dissolve") close();
     if (
@@ -375,6 +391,7 @@ export function Projection({ id }: { id: string }) {
       else select(new Set());
     }
     if (["group", "transfer", "link"].includes(action.kind)) {
+      stage("groups");
       select(new Set());
       setLasso(false);
     }
@@ -394,19 +411,6 @@ export function Projection({ id }: { id: string }) {
       reload();
     }
   }
-  async function screen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen();
-      else await document.documentElement.requestFullscreen();
-    } catch {
-      setError("Plein écran indisponible sur ce navigateur.");
-    }
-  }
-  useEffect(() => {
-    const on = () => expand(!!document.fullscreenElement);
-    document.addEventListener("fullscreenchange", on);
-    return () => document.removeEventListener("fullscreenchange", on);
-  }, []);
   useEffect(() => {
     if (session) document.title = session.title + " · Collect";
   }, [session?.title]);
@@ -443,13 +447,7 @@ export function Projection({ id }: { id: string }) {
         all();
         return;
       }
-      if (
-        !e.altKey &&
-        !e.ctrlKey &&
-        !e.metaKey &&
-        ids.length &&
-        ["m", "d"].includes(e.key.toLowerCase())
-      ) {
+      if (!e.altKey && !e.ctrlKey && !e.metaKey && ids.length && ["m", "d"].includes(e.key.toLowerCase())) {
         e.preventDefault();
         if (e.repeat) return;
         if (e.shiftKey && e.key.toLowerCase() === "d") open("move");
@@ -460,17 +458,6 @@ export function Projection({ id }: { id: string }) {
     return () => window.removeEventListener("keydown", key);
   });
   if (!session) return <Waiting error={failure} retry={reload} />;
-  if (themes)
-    return (
-      <Themes
-        session={session}
-        initialGroup={themes.group}
-        back={() => setThemes(undefined)}
-        reload={reload}
-        offline={offline}
-        animate={effects.options.animate}
-      />
-    );
   const isOpen = session.status === "open",
     removed = session.pops.filter((p) => p.deleted);
   const pendingAudio = session.recordings?.filter((r) => inProgress(r.processing)).length ?? 0;
@@ -478,8 +465,7 @@ export function Projection({ id }: { id: string }) {
   const first = active.find((p) => p.id === ids[0]);
   const props = { session, command, close, error };
   const groupProps = { board, byId, ids, apply, close, error };
-  const linked =
-    ids.length === 2 && owner.get(ids[0]!)?.links.some((edge) => isLink(edge, ids[0]!, ids[1]!));
+  const linked = ids.length === 2 && owner.get(ids[0]!)?.links.some((edge) => isLink(edge, ids[0]!, ids[1]!));
   const lassoButton = active.length > 0 && (
     <button
       type="button"
@@ -493,142 +479,139 @@ export function Projection({ id }: { id: string }) {
     </button>
   );
   const question = session.question;
-  const state = { ready: "Prêt à ouvrir", open: "Collecte ouverte", closed: "Collecte clôturée" }[
-    session.status
-  ];
+  const state = {
+    ready: "Prêt à ouvrir",
+    open: "Collecte ouverte",
+    closed: "Collecte clôturée",
+  }[session.status];
   const launch = () => void command({ type: "status", open: true });
+  function navigate(next: "cloud" | "near" | "groups" | "themes") {
+    select(new Set());
+    setLasso(false);
+    setOnly(false);
+    setError("");
+    if (next === "themes") {
+      setThemes({});
+      return;
+    }
+    setThemes(undefined);
+    if (next === "near" && !near.projection) {
+      void near.start();
+      return;
+    }
+    stage(next);
+  }
+  const phases = (
+    <nav className="collect-phases" aria-label="Étapes de la collecte">
+      {(["cloud", "near", "groups", "themes"] as const).map((key, i) => (
+        <button
+          key={key}
+          disabled={
+            (key === "near" && (near.pending || loose.length < 2)) ||
+            (key === "themes" && !groups.length && !Object.keys(session.themes ?? {}).length)
+          }
+          title={
+            key === "near"
+              ? "Rapprocher les pops hors groupe par le sens"
+              : key === "groups"
+                ? "Organiser les pops et les groupes"
+                : undefined
+          }
+          aria-pressed={themes ? key === "themes" : mode === key}
+          onClick={() => navigate(key)}
+        >
+          {["Constellation", near.pending ? "Calcul…" : "Proximités", "Groupes", "Thèmes"][i]}
+        </button>
+      ))}
+    </nav>
+  );
+  const context = (
+    <div className="host-meta">
+      <button
+        className={"host-question" + (showAll ? " show" : "")}
+        onClick={() => setShowAll(!showAll)}
+        title={question || session.title}
+      >
+        <span>{question || session.title}</span>
+        {question.length > 60 && <ChevronDown />}
+      </button>
+      {broadcast ?? (
+        <span className="status-live" data-live={isOpen}>
+          {isOpen ? "En direct" : state}
+        </span>
+      )}
+      {session.minutes > 0 && <TimerControls session={session} command={command} offset={offset} />}
+    </div>
+  );
+  const options =
+    menu &&
+    createPortal(
+      <>
+        <button onClick={() => effects.enable(!effects.options.enabled)}>
+          {effects.options.enabled ? <Volume2 /> : <VolumeX />}
+          {effects.options.enabled ? "Couper le son" : "Activer le son"}
+        </button>
+        <button onClick={() => open("effects")}>
+          <SlidersHorizontal />
+          Apparition des pops
+        </button>
+        {isOpen && !themes && (
+          <button
+            onClick={() => {
+              review("");
+              open("audio");
+            }}
+          >
+            <FileAudio />
+            Audios reçus et import
+          </button>
+        )}
+        <button onClick={() => open("settings")}>
+          <Settings2 />
+          Réglages de la collecte
+        </button>
+        {isOpen && (
+          <button onClick={() => void command({ type: "status", open: false })}>
+            <CircleStop />
+            Clôturer la collecte
+          </button>
+        )}
+      </>,
+      menu,
+    );
+  const settings = (
+    <>
+      {panel === "settings" && <Settings {...props} />}
+      {panel === "effects" && <Effects {...effects} close={close} />}
+    </>
+  );
+  if (themes)
+    return (
+      <>
+        {access(session, reload)}
+        {options}
+        <Themes
+          session={session}
+          initialGroup={themes.group}
+          back={() => setThemes(undefined)}
+          reload={reload}
+          offline={offline}
+          animate={effects.options.animate}
+          context={context}
+          phases={phases}
+        />
+        {settings}
+        {near.dialog}
+      </>
+    );
   return (
     <main
       className="collect-host live-theme"
       style={{ ...variables(session.theme), ...groupPaints(session.theme) }}
     >
-      <header className="host-bar">
-        <a
-          className="host-icon"
-          href="/#ateliers"
-          aria-label="Retour aux ateliers"
-          title="Retour aux ateliers"
-        >
-          <ArrowLeft />
-        </a>
-        <Brand title={session.title} />
-        <a
-          className="live-btn agenda-link"
-          aria-label="Déroulé"
-          title="Déroulé"
-          href={
-            "/deroule.html?id=" + (session.agendaId ?? id) + "&activity=" + (session.activityId ?? id)
-          }
-        >
-          <List />
-          Déroulé
-        </a>
-        {(groups.length > 0 || Object.keys(session.themes ?? {}).length > 0) && (
-          <button className="live-btn themes-entry" onClick={() => setThemes({})}>
-            <Layers />
-            Thèmes
-          </button>
-        )}
-        <div className="host-tools">
-          {availableUndo && (
-            <button
-              className="host-icon board-undo"
-              aria-label="Annuler"
-              title={"Annuler " + availableUndo + " (⌘/Ctrl Z)"}
-              onClick={() => apply({ kind: "undo" })}
-            >
-              <Undo2 />
-            </button>
-          )}
-          <button
-            className="host-icon"
-            aria-label={effects.options.enabled ? "Couper le son" : "Activer le son"}
-            title={effects.options.enabled ? "Couper le son" : "Activer le son"}
-            onClick={() => effects.enable(!effects.options.enabled)}
-          >
-            {effects.options.enabled ? <Volume2 /> : <VolumeX />}
-          </button>
-          <button
-            className="host-icon"
-            title="Apparition des pops"
-            aria-label="Apparition des pops"
-            onClick={() => open("effects")}
-          >
-            <SlidersHorizontal />
-          </button>
-          <button
-            className="host-icon"
-            title="Réglages de l’atelier"
-            aria-label="Réglages de l’atelier"
-            onClick={() => open("settings")}
-          >
-            <Settings2 />
-          </button>
-          {document.fullscreenEnabled && (
-            <button
-              className="host-icon fullscreen"
-              title="Plein écran"
-              aria-label="Plein écran"
-              onClick={screen}
-            >
-              {fullscreen ? <Minimize /> : <Maximize />}
-            </button>
-          )}
-          <button
-            className="live-btn invite"
-            aria-label="Inviter les participants"
-            disabled={!isOpen && !session.sharing}
-            onClick={() => open("invite")}
-          >
-            <QrCode />
-            <span>{session.sharing ? "QR code" : "Inviter"}</span>
-          </button>
-        </div>
-      </header>
-      <div className="host-meta">
-        <Player compact />
-        <h1>
-          {groups.length
-            ? groups.length + " groupe" + (groups.length > 1 ? "s" : "")
-            : active.length + " pop" + (active.length === 1 ? "" : "s")}
-        </h1>
-        {groups.length > 0 && (
-          <span className="group-count">
-            {owner.size} sur {active.length} pops
-          </span>
-        )}
-        <span className="people">
-          <UsersRound />
-          {session.participants}
-        </span>
-        {question && (
-          <button
-            className={"host-question" + (showAll ? " show" : "")}
-            onClick={() => setShowAll(!showAll)}
-            title={question}
-          >
-            <span>{question}</span>
-            {question.length > 60 && <ChevronDown />}
-          </button>
-        )}
-        {session.minutes > 0 && <TimerControls session={session} command={command} offset={offset} />}
-        {groups.length > 0 && (
-          <button className="live-btn group-filter" aria-pressed={onlyGroups} onClick={toggleGroups}>
-            {onlyGroups ? (
-              <>
-                <Eye />
-                Tous les pops
-              </>
-            ) : (
-              <>
-                <LayoutGrid />
-                Groupes seuls
-              </>
-            )}
-          </button>
-        )}
-        {!onlyGroups && near.controls}
-      </div>
+      {access(session, reload)}
+      {options}
+      {context}
       <Connection offline={offline} />
       <KeywordStatus session={session} />
       <AudioProgress
@@ -641,7 +624,7 @@ export function Projection({ id }: { id: string }) {
       <div className="live-stage" aria-label={projection ? "Proximités" : "Constellation"}>
         {active.length ? (
           <Constellation
-            groups={groups}
+            groups={mode === "cloud" ? emptyBoard.groups : groups}
             freeze={(state) => setHeld(state ? session : undefined)}
             finishLasso={() => setLasso(false)}
             lasso={lasso}
@@ -674,7 +657,7 @@ export function Projection({ id }: { id: string }) {
                   ? "Ouvrez la collecte pour accueillir les participants."
                   : "Vous pouvez rouvrir cet atelier à tout moment."}
             </p>
-            {!isOpen ? (
+            {!isOpen && broadcast ? null : !isOpen ? (
               <button className="live-btn solid" onClick={launch}>
                 <LockKeyholeOpen />
                 {session.status === "ready" ? "Ouvrir la collecte" : "Rouvrir la collecte"}
@@ -729,7 +712,14 @@ export function Projection({ id }: { id: string }) {
               </button>
             )}
             {ids.length === 2 && !linked && (
-              <button onClick={() => apply({ kind: "link", ids: [selection[0]!.id, selection[1]!.id] })}>
+              <button
+                onClick={() =>
+                  apply({
+                    kind: "link",
+                    ids: [selection[0]!.id, selection[1]!.id],
+                  })
+                }
+              >
                 <Link2 />
                 Relier
               </button>
@@ -766,26 +756,59 @@ export function Projection({ id }: { id: string }) {
                 Tout sélectionner
               </button>
             )}
-            <button
-              className="footer-end"
-              aria-label="Tout désélectionner"
-              onClick={() => select(new Set())}
-            >
+            <button className="footer-end" aria-label="Tout désélectionner" onClick={() => select(new Set())}>
               <X />
             </button>
           </>
         ) : (
           <>
-            <span className="status-live" data-live={isOpen}>
-              {state}
-            </span>
-            {isOpen && (
+            {phases}
+            <strong className="phase-total">
+              {mode === "groups" && groups.length > 0
+                ? groups.length +
+                  " groupe" +
+                  (groups.length > 1 ? "s" : "") +
+                  " · " +
+                  owner.size +
+                  "/" +
+                  active.length
+                : active.length}{" "}
+              pop{active.length !== 1 ? "s" : ""}
+            </strong>
+            {availableUndo && (
+              <button
+                className="board-undo"
+                title={"Annuler " + availableUndo + " (⌘/Ctrl Z)"}
+                aria-label="Annuler"
+                onClick={() => apply({ kind: "undo" })}
+              >
+                <Undo2 />
+              </button>
+            )}
+            {mode === "groups" && groups.length > 0 && (
+              <button aria-pressed={onlyGroups} onClick={toggleGroups}>
+                <LayoutGrid />
+                {onlyGroups ? "Tous les pops" : "Groupes seuls"}
+              </button>
+            )}
+            {projection && (
+              <button
+                title={"Recalculer les proximités · " + projection.method}
+                aria-label="Recalculer les proximités"
+                onClick={near.start}
+                disabled={near.pending || loose.length < 2}
+              >
+                <RefreshCw />
+                {projection.stale && "Actualiser"}
+              </button>
+            )}
+            {isOpen && mode === "cloud" && (
               <button aria-label="Ajouter un pop" onClick={() => open("write")}>
                 <Plus />
                 Ajouter un pop
               </button>
             )}
-            {isOpen && (
+            {isOpen && (mode === "cloud" || pendingAudio > 0) && (
               <button
                 onClick={() => {
                   review("");
@@ -794,8 +817,7 @@ export function Projection({ id }: { id: string }) {
               >
                 <FileAudio />
                 {session.recordings?.some((r) => !inProgress(r.processing))
-                  ? "Audios reçus · " +
-                    session.recordings.filter((r) => !inProgress(r.processing)).length
+                  ? "Audios reçus · " + session.recordings.filter((r) => !inProgress(r.processing)).length
                   : pendingAudio
                     ? "Audios en cours · " + pendingAudio
                     : session.mobileAudio
@@ -824,30 +846,11 @@ export function Projection({ id }: { id: string }) {
                 {near.hint}
               </span>
             )}
-            <button
-              className="footer-end"
-              onClick={() => {
-                if (!isOpen) launch();
-                else if (
-                  confirm(
-                    "Clôturer la collecte ? Les contributions restent disponibles et vous pourrez rouvrir l’atelier.",
-                  )
-                )
-                  void command({ type: "status", open: false });
-              }}
-            >
-              {isOpen ? (
-                <>
-                  <CircleStop />
-                  Clôturer
-                </>
-              ) : (
-                <>
-                  <LockKeyholeOpen />
-                  {session.status === "ready" ? "Ouvrir" : "Rouvrir"}
-                </>
-              )}
-            </button>
+            {mode === "cloud" && loose.length >= 2 && (
+              <button className="phase-next" disabled={near.pending} onClick={() => navigate("near")}>
+                Rapprocher
+              </button>
+            )}
           </>
         )}
       </footer>
@@ -900,8 +903,7 @@ export function Projection({ id }: { id: string }) {
           refresh={reload}
         />
       )}
-      {panel === "settings" && <Settings {...props} />}
-      {panel === "effects" && <Effects {...effects} close={close} />}
+      {settings}
       {(panel === "write" || typeof panel === "object") && (
         <PopEditor {...props} pop={typeof panel === "object" ? panel : undefined} />
       )}

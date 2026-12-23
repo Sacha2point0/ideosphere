@@ -97,10 +97,10 @@ function state(root: Row, rows: Row[], shared?: string): AgendaState {
   const agenda = root.data.agenda;
   const active = agenda ? agenda.active : root.id;
   const isShared = (r: Row) => shared === root.id && active === (r.data.activityId ?? r.id);
-  const { background, ink, highlight } = root.data.theme;
+
   return {
     revision: agenda?.revision ?? 0,
-    colors: { background, ink, highlight },
+    colors: root.data.theme,
     plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
     active,
     pollActivities: [...new Set(root.data.polls?.map((p) => p.activity))],

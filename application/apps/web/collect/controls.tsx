@@ -570,9 +570,9 @@ export function TimerControls({
   offset,
   command,
 }: {
-  session: HostSession;
+  session: Pick<HostSession,"status"|"minutes"|"timer">;
   offset: number;
-  command: Base["command"];
+  command: (cmd:Extract<Command,{type:"timer"}>)=>Promise<boolean>;
 }) {
   const [, force] = useState(0);
   const left = remaining(session.timer, Date.now() + offset);
@@ -586,36 +586,53 @@ export function TimerControls({
     void command({ type: "timer", action: a }).then(() => force((x) => x + 1));
   return (
     <div className="clock-tools">
-      <Clock session={session} offset={offset} />
-      {session.status === "open" && (
+      {session.status !== "open" ? (
+        <Clock session={session} offset={offset} />
+      ) : (
         <>
+          <details
+            className="timer-menu"
+            onKeyDown={(e) => {
+              if (e.key === "Escape") e.currentTarget.open = false;
+            }}
+            onBlur={(e) => {
+              if (!e.currentTarget.contains(e.relatedTarget)) e.currentTarget.open = false;
+            }}
+          >
+            <summary aria-label="Régler le minuteur">
+              <Clock session={session} offset={offset} />
+              <ChevronDown />
+            </summary>
+            <div onMouseDown={(e) => e.preventDefault()}>
+              <button
+                aria-label="Retirer une minute"
+                title="Retirer une minute"
+                onClick={() => action("minus")}
+              >
+                <Minus />
+              </button>
+              <button
+                aria-label="Ajouter une minute"
+                title="Ajouter une minute"
+                onClick={() => action("plus")}
+              >
+                <Plus />
+              </button>
+              <button
+                aria-label="Réinitialiser le minuteur"
+                title="Réinitialiser"
+                onClick={() => action("reset")}
+              >
+                <RotateCcw />
+              </button>
+            </div>
+          </details>
           <button
             aria-label={running ? "Mettre en pause" : "Démarrer le minuteur"}
             title={running ? "Pause" : "Démarrer"}
             onClick={() => action(running ? "pause" : "start")}
           >
             {running ? <Pause /> : <Play />}
-          </button>
-          <button
-            aria-label="Retirer une minute"
-            title="Retirer une minute"
-            onClick={() => action("minus")}
-          >
-            <Minus />
-          </button>
-          <button
-            aria-label="Ajouter une minute"
-            title="Ajouter une minute"
-            onClick={() => action("plus")}
-          >
-            <Plus />
-          </button>
-          <button
-            aria-label="Réinitialiser le minuteur"
-            title="Réinitialiser"
-            onClick={() => action("reset")}
-          >
-            <RotateCcw />
           </button>
         </>
       )}

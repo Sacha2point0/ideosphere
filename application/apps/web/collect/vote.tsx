@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { Check, Eye, EyeOff, Play, QrCode, RotateCcw, Square } from "lucide-react";
+import { Check, Eye, EyeOff, Play, RotateCcw, Square } from "lucide-react";
 import { VoteResults } from "./vote-results";
 import { PopSounds } from "./sounds";
 import { groupPaints } from "./tile-color";
@@ -11,7 +11,7 @@ import { variables } from "../preview";
 import { Clock, Connection, message, useSession } from "./shared";
 import { Invite } from "./controls";
 
-function Invitation({ id, close }: { id: string; close: () => void }) {
+export function Invitation({ id, close }: { id: string; close: () => void }) {
   const path = "workshops/" + id;
   const { session, reload, failure } = useSession<HostSession>(path, "host:" + id);
   const [error, warn] = useState("");
@@ -53,23 +53,23 @@ export function Vote({
   const [ideas, chooseIdeas] = useState<Record<string, number[]>>({});
   const [prepare, setup] = useState(false);
   const [previous, select] = useState("");
-  const [invite, show] = useState(false);
+
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
   if (!data) return <p role="status">{failure || "Chargement des thèmes…"}</p>;
   const latest = data.rounds.at(-1);
   const live = latest?.state === "open";
   const pick = !latest || (prepare && !live);
-  const round = pick
-    ? undefined
-    : !live
-      ? (data.rounds.find((x) => x.id === previous) ?? latest)
-      : latest;
+  const round = pick ? undefined : !live ? (data.rounds.find((x) => x.id === previous) ?? latest) : latest;
   const signature = JSON.stringify(data.options.map((o) => [o.group, o.version]));
   const stale = basis !== undefined && basis !== signature;
   const choices = data.options
     .filter((o) => !excluded.includes(o.group))
-    .map(({ group, version }) => ({ group, version, ideas: ideas[group + "-" + version] }));
+    .map(({ group, version }) => ({
+      group,
+      version,
+      ideas: ideas[group + "-" + version],
+    }));
   const entries = choices.reduce((n, x) => n + (x.ideas?.length ?? 1), 0);
   const maximum = Math.min(entries, activity.points);
   const budget = Math.min(maximum, limit ?? maximum);
@@ -94,12 +94,18 @@ export function Vote({
         path,
         "POST",
         action === "open"
-          ? { action, revision, replace: data.openCollection, options: choices, budget }
+          ? {
+              action,
+              revision,
+              replace: data.openCollection,
+              options: choices,
+              budget,
+            }
           : { action, id: round?.id },
       );
       if (action === "open") select("");
       setup(false);
-      show(false);
+
       refresh();
     } catch (e) {
       warn(message(e));
@@ -111,19 +117,18 @@ export function Vote({
 
   return (
     <>
-      <div
-        className="vote-stage live-theme"
-        style={{ ...variables(data.theme), ...groupPaints(data.theme) }}
-      >
+      <div className="vote-stage live-theme" style={{ ...variables(data.theme), ...groupPaints(data.theme) }}>
         <Connection offline={offline} />
-        <div className="vote-line">
-          <strong>
-            Gommettes · Tour {round ? data.rounds.indexOf(round) + 1 : data.rounds.length + 1}
-          </strong>
+        <div className="vote-line vote-heading">
+          <h1>{round?.question || activity.prompt || activity.title}</h1>
+          <strong>Gommettes · Tour {round ? data.rounds.indexOf(round) + 1 : data.rounds.length + 1}</strong>
           {live && round?.until && (
             <Clock
               offset={offset}
-              session={{ minutes: round.minutes, timer: { remaining: 0, until: round.until } }}
+              session={{
+                minutes: round.minutes,
+                timer: { remaining: 0, until: round.until },
+              }}
             />
           )}
           {!live && !pick && data.rounds.length > 1 && (
@@ -136,7 +141,6 @@ export function Vote({
             </select>
           )}
         </div>
-        <h1>{round?.question || activity.prompt || activity.title}</h1>
         {pick ? (
           <>
             <div
@@ -176,9 +180,7 @@ export function Vote({
                         type="button"
                         aria-pressed={selected}
                         onClick={() =>
-                          exclude(
-                            selected ? [...excluded, o.group] : excluded.filter((x) => x !== o.group),
-                          )
+                          exclude(selected ? [...excluded, o.group] : excluded.filter((x) => x !== o.group))
                         }
                       >
                         <span>{selected && <Check />}</span>
@@ -217,9 +219,7 @@ export function Vote({
                               type="checkbox"
                               checked={indices.includes(i)}
                               onChange={() =>
-                                change(
-                                  indices.includes(i) ? indices.filter((x) => x !== i) : [...indices, i],
-                                )
+                                change(indices.includes(i) ? indices.filter((x) => x !== i) : [...indices, i])
                               }
                             />
                             {text}
@@ -295,9 +295,7 @@ export function Vote({
               {latest && <button onClick={() => setup(false)}>Retour aux résultats</button>}
               <button
                 className="dot-primary"
-                disabled={
-                  disabled || stale || incomplete || mismatch || !!data.problem || !choices.length
-                }
+                disabled={disabled || stale || incomplete || mismatch || !!data.problem || !choices.length}
                 onClick={() => send("open")}
               >
                 <Play />
@@ -308,14 +306,9 @@ export function Vote({
         ) : (
           round && (
             <>
+              <VoteResults key={round.id} round={round} />
               <div className="vote-actions poll-bar">
                 <strong>{live ? "Vote ouvert" : "Vote clôturé"}</strong>
-                {live && (
-                  <button className="vote-secondary" onClick={() => show(true)}>
-                    <QrCode />
-                    QR code
-                  </button>
-                )}
                 <button
                   className="dot-primary"
                   disabled={disabled}
@@ -356,13 +349,11 @@ export function Vote({
                   </button>
                 )}
               </div>
-              <VoteResults key={round.id} round={round} />
             </>
           )
         )}
         {(error || failure) && <p role="alert">{error || failure}</p>}
       </div>
-      {live && invite && <Invitation id={id} close={() => show(false)} />}
     </>
   );
 }

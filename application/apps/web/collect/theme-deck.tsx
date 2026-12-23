@@ -47,7 +47,7 @@ function Paper({
   const meta = (
     <div className="paper-meta">
       <b>{num(t.group)}</b>
-      <span>{t.stale ? "À actualiser" : t.sources.length + " pops"}</span>
+      <span>{t.stale ? "À actualiser" : t.sources.length + (t.sources.length === 1 ? " pop" : " pops")}</span>
       {!reader && <ArrowUpRight />}
     </div>
   );

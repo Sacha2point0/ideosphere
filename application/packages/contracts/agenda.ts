@@ -160,7 +160,7 @@ export function move(plan: Plan, from: number, to: number) {
 }
 
 export type AgendaState = {
-  colors: Pick<import("./index").Theme, "background" | "ink" | "highlight">;
+  colors: import("./index").Theme;
   revision: number;
   plan: Plan;
   sessions: {

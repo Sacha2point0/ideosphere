@@ -294,3 +294,17 @@ test(
     assert.equal((await app.get(Store).query("SELECT id FROM collect_participants")).length, 0);
   },
 );
+
+test("Chemin de fer • le minuteur conserve son échéance et peut être réglé après une pause", () => {
+  const { adjustTimer, remaining } = require("../dist/packages/contracts/collect");
+  const ready = { remaining: 60000, until: null };
+  const started = adjustTimer(ready, 1, "start", 1000);
+  assert.equal(remaining(started, 11000), 50000);
+  const added = adjustTimer(started, 1, "plus", 11000);
+  assert.equal(added.until, 121000);
+  const paused = adjustTimer(added, 1, "pause", 31000);
+  assert.equal(remaining(paused, 95000), 90000);
+  assert.deepEqual(adjustTimer(paused, 1, "minus", 96000), { remaining: 30000, until: null });
+  assert.deepEqual(adjustTimer(added, 1, "reset", 99000), ready);
+  assert.deepEqual(adjustTimer(started, 1, "plus", 70000), ready);
+});

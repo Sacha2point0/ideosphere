@@ -151,6 +151,14 @@ export type SessionItem = Pick<
 export function remaining(timer: Timer, now: number) {
   return Math.max(0, timer.until === null ? timer.remaining : timer.until - now);
 }
+export function adjustTimer(timer:Timer, minutes:number, action:Extract<Command,{type:"timer"}>["action"], now:number):Timer {
+  const left=remaining(timer,now);
+  if(action==="reset")return {remaining:minutes*60000,until:null}
+  if(action==="pause")return {remaining:left,until:null}
+  if(action==="start")return {remaining:left,until:left?now+left:null}
+  const amount=Math.max(0,Math.min(24*3600000,left+(action==="plus"?60000:-60000)))
+  return {remaining:amount,until:timer.until!==null&&left>0&&amount>0?now+amount:null}
+}
 export function timeLabel(ms: number) {
   const seconds = Math.ceil(Math.max(0, ms) / 1000);
   if (!seconds) return "Temps écoulé";
