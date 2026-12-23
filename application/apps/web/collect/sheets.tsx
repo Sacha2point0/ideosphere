@@ -1,3 +1,4 @@
+import { ZoomBar } from "./shortcuts";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutGrid,
@@ -333,6 +334,8 @@ export function SheetHost({
   useEffect(() => {
     function step(e: KeyboardEvent) {
       if (
+        e.defaultPrevented ||
+        e.shiftKey ||
         view !== 1 ||
         editingField ||
         !data ||
@@ -734,6 +737,7 @@ export function SheetHost({
         </>
       )}
       <div className="sh-row sh-bar">
+        <ZoomBar />
         {preparing ? (
           <span>
             {ready(data.sets ?? [], assignment, n)

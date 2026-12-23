@@ -1,3 +1,4 @@
+import { WorkshopTools, ToolMenu } from "./shortcuts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -152,6 +153,7 @@ function Rail({
         ref={ref}
         onScroll={scroll}
         onKeyDown={(e) => {
+          if (e.defaultPrevented || e.shiftKey) return;
           const to = (
             {
               ArrowLeft: index - 1,
@@ -378,7 +380,13 @@ export function Player() {
       </button>
     ) : null;
   return (
-    <div className="workshop live-theme" style={variables(agenda.colors)}>
+    <WorkshopTools
+      style={variables(agenda.colors)}
+      move={(delta) => {
+        const target = items[index + delta];
+        if (target) move(target);
+      }}
+    >
       <header className="workshop-head">
         <a
           className="workshop-logo"
@@ -410,6 +418,7 @@ export function Player() {
               <List />
               Modifier le déroulé
             </a>
+            <ToolMenu />
             <div ref={slot} />
             {document.fullscreenEnabled && (
               <button
@@ -507,6 +516,6 @@ export function Player() {
           )}
         </main>
       )}
-    </div>
+    </WorkshopTools>
   );
 }

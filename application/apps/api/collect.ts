@@ -426,7 +426,13 @@ export class CollectController {
       "SELECT count(*)::int AS n FROM collect_participants WHERE session_id=$1",
       [workshop.id],
     );
-    const pops = row.data.pops.map(({ requestId, history, authorId, ...pop }) => pop);
+    // Keep device identifiers private. Only the host sees the number in this collection.
+    const phones = new Map<string, number>();
+    const pops = row.data.pops.map(({ requestId, history, authorId, ...pop }) => {
+      if (!authorId || authorId === "host" || authorId === "audio") return pop;
+      if (!phones.has(authorId)) phones.set(authorId, phones.size + 1);
+      return { ...pop, phone: phones.get(authorId) };
+    });
     const active = this.live.sharedWorkshop;
     let otherShare = null;
     if (active && active.id !== workshop.id) {

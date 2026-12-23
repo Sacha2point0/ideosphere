@@ -1,3 +1,4 @@
+import { useZoom, ZoomBar, shortcut } from "./shortcuts";
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   Archive,
@@ -6,13 +7,11 @@ import {
   History,
   Layers,
   List,
-  Minus,
   Network,
   Pencil,
   Plus,
   Quote,
   RefreshCw,
-  Scan,
   Sparkles,
 } from "lucide-react";
 import { variables } from "../preview";
@@ -78,7 +77,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
   );
   const [faces, turn] = useState(new Set<number>());
   const [folded, fold] = useState(new Set<number>());
-  const [zoom, scale] = useState(1);
+  const zoom = useZoom();
   const [reveal, setReveal] = useState<number>();
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapWidth, measure] = useState(1000);
@@ -243,11 +242,22 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
   }, [zoom, mapWidth, view, !!topics.length]);
   useEffect(() => {
     const key = (e: KeyboardEvent) => {
+      if (
+        shortcut(e) &&
+        !onDeck &&
+        !modal &&
+        view === "Cartes" &&
+        e.key.toLowerCase() === "r" &&
+        !e.repeat
+      ) {
+        e.preventDefault();
+        turn(topics.every((t) => faces.has(t.group)) ? new Set() : new Set(topics.map((t) => t.group)));
+      }
       if (e.key === "Escape" && !modal && !onDeck && !document.querySelector("dialog[open]")) back();
     };
     window.addEventListener("keydown", key);
     return () => window.removeEventListener("keydown", key);
-  }, [modal, onDeck, back]);
+  }, [modal, onDeck, back, topics, faces, view]);
   useLayoutEffect(() => {
     if (!reveal || !documents[reveal]) return;
     document
@@ -336,36 +346,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
             ))}
           </nav>
         )}
-        {view === "Carte mentale" && !!topics.length && (
-          <div className="map-zoom">
-            <button
-              className="host-icon"
-              aria-label="Réduire"
-              disabled={zoom <= 0.6}
-              onClick={() => scale(Math.max(0.6, zoom - 0.2))}
-            >
-              <Minus />
-            </button>
-            <button
-              className="host-icon"
-              aria-label="Recentrer"
-              onClick={() => {
-                scale(1);
-                center();
-              }}
-            >
-              <Scan />
-            </button>
-            <button
-              className="host-icon"
-              aria-label="Agrandir"
-              disabled={zoom >= 1.8}
-              onClick={() => scale(Math.min(1.8, zoom + 0.2))}
-            >
-              <Plus />
-            </button>
-          </div>
-        )}
+        <ZoomBar />
       </div>
       <Connection offline={offline} />
       {!topics.length ? (

@@ -1,3 +1,4 @@
+import { shortcut, ZoomBar } from "./shortcuts";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   FileAudio,
@@ -83,7 +84,9 @@ function AudioProgress({ session, review }: { session: HostSession; review: (id:
   async function retry(r: Row) {
     if (
       r.stage === "settings" &&
-      !confirm("Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.")
+      !confirm(
+        "Utiliser les réglages IA actuels pour les lots en attente ? Les appels peuvent être payants.",
+      )
     )
       return;
     work(true);
@@ -263,6 +266,7 @@ export function Projection({
 }) {
   const path = "workshops/" + encodeURIComponent(id);
   const { session, offline, failure, reload, offset } = useSession<HostSession>(path, "host:" + id);
+  const [phone, filterPhone] = useState(0);
   const [selected, select] = useState(new Set<string>());
   const [error, setError] = useState("");
   const [panel, setPanel] = useState<Panel>();
@@ -280,6 +284,8 @@ export function Projection({
     () => snapshot?.pops.flatMap((p, index) => (p.deleted ? [] : [{ ...p, ordinal: index + 1 }])) ?? [],
     [snapshot?.pops],
   );
+  const phones = new Map(active.filter((p) => p.phone).map((p) => [p.phone!, p.author]));
+  const filter = phone === -1 || phones.has(phone) ? phone : 0;
   const ids = active.filter((p) => selected.has(p.id)).map((p) => p.id);
   const board = snapshot?.board ?? emptyBoard;
   const groups = board.groups;
@@ -307,7 +313,8 @@ export function Projection({
   }, [ids.length, panel]);
   useEffect(() => {
     if (!groups.length) setOnly(false);
-    if ((typeof panel === "number" && !openedGroup) || (panel === "move" && !ids.length)) setPanel(undefined);
+    if ((typeof panel === "number" && !openedGroup) || (panel === "move" && !ids.length))
+      setPanel(undefined);
   }, [panel, openedGroup, groups.length, ids.length]);
   const detail = active.filter((p) => selected.has(p.id) && p.detail).length;
   const command = useCallback(
@@ -426,6 +433,18 @@ export function Projection({
         e.target instanceof HTMLTextAreaElement
       )
         return;
+      if (shortcut(e) && !e.shiftKey && ["g", "r"].includes(e.key.toLowerCase())) {
+        if (e.repeat) return;
+        if (e.key.toLowerCase() === "g") {
+          if (selection.length < 2) return;
+          void apply({ kind: "group", ids: selection.map((p) => p.id) });
+        } else {
+          const targets = ids.length ? ids : displayed.map((p) => p.id);
+          if (targets.length) void command({ type: "read", ids: targets, detail: "toggle" });
+        }
+        e.preventDefault();
+        return;
+      }
       if (e.key === "Escape") {
         if (lasso) setLasso(false);
         else select(new Set());
@@ -465,7 +484,8 @@ export function Projection({
   const first = active.find((p) => p.id === ids[0]);
   const props = { session, command, close, error };
   const groupProps = { board, byId, ids, apply, close, error };
-  const linked = ids.length === 2 && owner.get(ids[0]!)?.links.some((edge) => isLink(edge, ids[0]!, ids[1]!));
+  const linked =
+    ids.length === 2 && owner.get(ids[0]!)?.links.some((edge) => isLink(edge, ids[0]!, ids[1]!));
   const lassoButton = active.length > 0 && (
     <button
       type="button"
@@ -532,6 +552,26 @@ export function Projection({
         <span>{question || session.title}</span>
         {question.length > 60 && <ChevronDown />}
       </button>
+      {!themes && phones.size > 0 && (
+        <select
+          className="phone-filter"
+          aria-label="Filtrer par téléphone"
+          data-active={!!filter || undefined}
+          value={filter}
+          onChange={(e) => {
+            filterPhone(Number(e.target.value));
+            e.currentTarget.blur();
+          }}
+        >
+          <option value={0}>Toutes les contributions</option>
+          <option value={-1}>Tous les téléphones</option>
+          {Array.from(phones, ([num, name]) => (
+            <option key={num} value={num}>
+              {name} · Tél. {num}
+            </option>
+          ))}
+        </select>
+      )}
       {broadcast ?? (
         <span className="status-live" data-live={isOpen}>
           {isOpen ? "En direct" : state}
@@ -630,6 +670,7 @@ export function Projection({
             options={effects.options}
             onlyGroups={onlyGroups}
             theme={session.theme}
+            phone={filter}
             pops={displayed}
             projection={projection}
             inspect={near.inspect}
@@ -702,6 +743,8 @@ export function Projection({
             {ids.length >= 2 && (
               <button
                 className="make-group"
+                title="Regrouper (G)"
+                aria-keyshortcuts="G"
                 onClick={() => apply({ kind: "group", ids: selection.map((p) => p.id) })}
               >
                 <GroupIcon />
@@ -753,7 +796,11 @@ export function Projection({
                 Tout sélectionner
               </button>
             )}
-            <button className="footer-end" aria-label="Tout désélectionner" onClick={() => select(new Set())}>
+            <button
+              className="footer-end"
+              aria-label="Tout désélectionner"
+              onClick={() => select(new Set())}
+            >
               <X />
             </button>
           </>
@@ -850,6 +897,7 @@ export function Projection({
             )}
           </>
         )}
+        <ZoomBar />
       </footer>
       {near.dialog}
       {openedGroup && (

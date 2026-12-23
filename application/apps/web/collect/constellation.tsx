@@ -1,3 +1,4 @@
+import { shortcut, useZoom } from "./shortcuts";
 import {
   Fragment,
   useCallback,
@@ -26,6 +27,7 @@ import { boardState } from "./movement-model";
 import type { Options } from "./arrival";
 
 type Props = {
+  phone: number;
   options: Options;
   onlyGroups: boolean;
   theme: Theme;
@@ -44,6 +46,7 @@ type Props = {
 };
 
 export function Constellation({
+  phone,
   options,
   onlyGroups,
   theme,
@@ -60,6 +63,7 @@ export function Constellation({
   projection,
   inspect,
 }: Props) {
+  const zoom = useZoom();
   const palette = tones(theme);
   const viewport = useRef<HTMLDivElement>(null),
     board = useRef<HTMLDivElement>(null);
@@ -132,6 +136,30 @@ export function Constellation({
       return { id, back: !!back, swap: !!last && !last.leaving, touch };
     });
   }
+  useEffect(() => {
+    function flip(e: KeyboardEvent) {
+      if (reading && shortcut(e) && e.shiftKey && e.key.toLowerCase() === "r" && !e.repeat) {
+        show(reading.id, !preview?.back);
+        e.preventDefault();
+      }
+    }
+    window.addEventListener("keydown", flip);
+    return () => window.removeEventListener("keydown", flip);
+  });
+  useLayoutEffect(() => {
+    const el = viewport.current!,
+      root = board.current!;
+    const size = () => {
+      root.style.width = el.clientWidth + "px";
+      root.style.minHeight = el.clientHeight + "px";
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    el.scrollTop = Math.max(0, (el.clientHeight * (zoom - 1)) / 2);
+    return () => ro.disconnect();
+  }, [zoom]);
   function hover(id: string) {
     if (gesture.current || lasso || movement.busy) return;
     stay();
@@ -148,10 +176,7 @@ export function Constellation({
   }
   useEffect(() => {
     if (!preview?.leaving) return;
-    const finish = window.setTimeout(
-      () => setPreview((last) => (last?.leaving ? undefined : last)),
-      190,
-    );
+    const finish = window.setTimeout(() => setPreview((last) => (last?.leaving ? undefined : last)), 190);
     return () => clearTimeout(finish);
   }, [preview?.leaving]);
   useEffect(() => {
@@ -284,27 +309,14 @@ export function Constellation({
       active = false;
       observer.disconnect();
     };
-  }, [
-    pops,
-    groups,
-    theme.heading,
-    theme.body,
-    projection,
-    onlyGroups,
-    movement,
-    motion,
-    options,
-    close,
-  ]);
+  }, [pops, groups, theme.heading, theme.body, projection, onlyGroups, movement, motion, options, close]);
   useLayoutEffect(reposition, [pop, preview?.touch]);
   useEffect(() => {
     function escape(e: KeyboardEvent) {
       if (e.key === "Escape" && (gesture.current || tooltip.current || timer.current)) {
         e.preventDefault();
         if (tooltip.current?.contains(document.activeElement))
-          document
-            .getElementById("pop-" + tooltip.current.dataset.anchor)
-            ?.focus({ preventScroll: true });
+          document.getElementById("pop-" + tooltip.current.dataset.anchor)?.focus({ preventScroll: true });
         close();
       }
     }
@@ -329,6 +341,7 @@ export function Constellation({
     <div className="space" data-motion={motion} ref={viewport} onScroll={scroll}>
       <div
         ref={board}
+        style={{ zoom, marginInline: "auto" }}
         className={"word-surface" + (reading ? " reading-pop" : "")}
         data-lasso={lasso || undefined}
         {...handlers}
@@ -346,6 +359,7 @@ export function Constellation({
               }
               id={"pop-" + item.id}
               data-word={item.id}
+              data-dim={(phone === -1 ? !item.phone : phone !== 0 && item.phone !== phone) || undefined}
               data-member={owner.get(item.id)?.number}
               data-anchor-target={feedback?.anchor === item.id || undefined}
               style={
@@ -360,9 +374,7 @@ export function Constellation({
                   "--tone": palette[toneIndex(item.ordinal)],
                 } as CSSProperties
               }
-              aria-label={
-                item.keyword + " · Pop " + item.ordinal + (item.detail ? " · " + item.text : "")
-              }
+              aria-label={item.keyword + " · Pop " + item.ordinal + (item.detail ? " · " + item.text : "")}
               aria-keyshortcuts="ArrowDown Enter"
               aria-expanded={reading === item}
               aria-controls={reading === item ? "pop-bubble" : undefined}
@@ -445,9 +457,7 @@ export function Constellation({
       </div>
       {feedback && (
         <div
-          className={
-            "gesture-note" + (feedback.exit ? " exit" : "") + (feedback.target ? " joining" : "")
-          }
+          className={"gesture-note" + (feedback.exit ? " exit" : "") + (feedback.target ? " joining" : "")}
           role="status"
         >
           {feedback.text}

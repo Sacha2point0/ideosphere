@@ -87,7 +87,8 @@ export function placeSelection(root: HTMLElement, ids: string[], u: number, v: n
 }
 function surface(root: HTMLElement, screen: Point): Point {
   const rect = root.getBoundingClientRect();
-  return { x: screen.x - rect.left, y: screen.y - rect.top };
+  const scale=rect.width/root.offsetWidth||1;
+  return { x: (screen.x - rect.left)/scale, y: (screen.y - rect.top)/scale };
 }
 function clean(g: Gesture, keepPosition = false) {
   if (g.frame !== undefined) cancelAnimationFrame(g.frame);

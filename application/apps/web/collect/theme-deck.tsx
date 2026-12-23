@@ -1,3 +1,4 @@
+import { useZoom, shortcut } from "./shortcuts";
 import {
   useState,
   useRef,
@@ -143,6 +144,7 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
   const n = topics.length,
     index = topics.findIndex((t) => t.group === active),
     current = topics[index];
+  const zoom = useZoom();
   const area = useRef<HTMLDivElement>(null);
   const [bounds, resize] = useState({ w: 1000, h: 700 });
   const drag = useRef<
@@ -163,26 +165,35 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
   useLayoutEffect(() => {
     if (!current && area.current) area.current.scrollTop = oldScroll.current;
   }, [!!current]);
+  useLayoutEffect(() => {
+    const el = area.current!;
+    el.scrollLeft = (el.scrollWidth - el.clientWidth) / 2;
+    if (current) el.scrollTop = (el.scrollHeight - el.clientHeight) / 2;
+  }, [zoom, !!current]);
   const width = bounds.w,
     height = bounds.h;
   // Balance the rows so a final card never gets stranded by a long first row.
   const capacity = width < 600 ? (width < 320 ? 1 : 2) : Math.min(8, Math.floor(width / 166));
   const rows = Math.ceil(n / capacity);
   const cols = Math.ceil(n / rows);
-  const w = Math.min(
-    335,
-    (width / (cols + 0.22)) * 0.9,
-    Math.max(width < 600 ? 132 : 142, (height - 12) / (rows * 1.74)),
-  );
+  const w =
+    zoom *
+    Math.min(
+      335,
+      (width / (cols + 0.22)) * 0.9,
+      Math.max(width < 600 ? 132 : 142, (height - 12) / (rows * 1.74)),
+    );
   const h = w * 1.52;
-  const readW = Math.min(
-    540,
-    Math.max(
-      Math.min(275, width * 0.89),
-      Math.min(width * (width < 620 ? 0.91 : 0.58), (height - 28) / 1.22),
-    ),
-  );
-  const readH = Math.min(readW * 1.37, Math.max(210, height - 22));
+  const readW =
+    zoom *
+    Math.min(
+      540,
+      Math.max(
+        Math.min(275, width * 0.89),
+        Math.min(width * (width < 620 ? 0.91 : 0.58), (height - 28) / 1.22),
+      ),
+    );
+  const readH = Math.min(readW * 1.37, zoom * Math.max(210, height - 22));
   const open = (num: number) => {
     oldScroll.current = area.current?.scrollTop ?? 0;
     focus(num);
@@ -193,11 +204,11 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
   useEffect(() => {
     if (!current || blocked) return;
     function key(e: KeyboardEvent) {
-      if (e.metaKey || e.ctrlKey || e.altKey || e.defaultPrevented) return;
+      if (!shortcut(e) || e.shiftKey) return;
       if (e.key === "Escape") focus(undefined);
       else if (e.key === "ArrowLeft") step(-1);
       else if (e.key === "ArrowRight") step(1);
-      else if (e.key.toLowerCase() === "r") flip(current!.group);
+      else if (!e.repeat && e.key.toLowerCase() === "r") flip(current!.group);
       else return;
       e.preventDefault();
     }
@@ -275,7 +286,14 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
         ref={area}
         className={"theme-deck" + (current ? " reading" : "")}
         onWheel={(e) => {
-          if (!current || blocked || n === 1 || e.ctrlKey) return;
+          if (
+            !current ||
+            blocked ||
+            n === 1 ||
+            e.ctrlKey ||
+            (zoom > 1 && Math.abs(e.deltaY) > Math.abs(e.deltaX))
+          )
+            return;
           const target = (e.target as Element).closest<HTMLElement>(
             ".paper-ideas,.paper-prose,.paper-title",
           );
@@ -295,7 +313,10 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
         {!current ? (
           <div
             className="theme-fan"
-            style={{ minHeight: Math.max(height, (h + Math.max(w * 0.22, 30)) * rows + 10) }}
+            style={{
+              width: width * zoom,
+              minHeight: Math.max(height, (h + Math.max(w * 0.22, 30)) * rows + 10),
+            }}
           >
             {Array.from({ length: rows }, (_, r) => {
               const line = topics.slice(r * cols, (r + 1) * cols);
@@ -332,7 +353,11 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
           <div
             className="theme-depth"
             data-sliding={!!shift}
-            style={{ perspective: readW * 2.7 }}
+            style={{
+              width: width * zoom,
+              height: Math.max(height, height * zoom),
+              perspective: readW * 2.7,
+            }}
             onPointerDown={(e) => down(e, current.group)}
             {...events}
           >

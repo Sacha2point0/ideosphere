@@ -1,0 +1,126 @@
+.workshop[data-triangle],
+.workshop[data-triangle] * {
+  cursor:
+    url("/triangle.svg") 5 5,
+    auto !important;
+}
+.workshop[data-triangle] [data-tool="triangle"] {
+  background: var(--hi);
+  color: var(--board);
+}
+.work-confetti {
+  position: fixed;
+  inset: 0;
+  width: 100vw;
+  height: 100dvh;
+  pointer-events: none;
+  z-index: 2147483647;
+}
+.work-help p {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  padding-block: 10px;
+  border-bottom: 1px solid var(--line);
+  margin: 0;
+}
+.workshop kbd {
+  font: 650 13px var(--ui);
+  border: 1px solid currentColor;
+  border-radius: 6px;
+  padding: 3px 7px;
+  white-space: nowrap;
+  margin-left: auto;
+}
+.workshop .work-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 0;
+  flex: none;
+  flex-wrap: nowrap;
+  order: 10;
+  color: var(--board);
+  border-radius: 24px;
+  background: color-mix(in srgb, var(--board) 7%, var(--paper));
+  padding: 2px;
+}
+.workshop .work-zoom button {
+  font: 720 14px var(--ui);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 36px;
+  width: 36px;
+  padding: 0;
+  border-radius: 22px;
+  color: inherit;
+  white-space: nowrap;
+}
+.workshop .work-zoom button:nth-child(2) {
+  width: 56px;
+  font-variant-numeric: tabular-nums;
+}
+.workshop .work-zoom button:not(:disabled):hover {
+  background: var(--board);
+  color: var(--paper);
+}
+.workshop .work-zoom svg {
+  width: 17px;
+  height: 17px;
+}
+.workshop .work-zoom button:disabled {
+  opacity: 0.35;
+}
+.work-fallback {
+  display: flex;
+  justify-content: flex-end;
+  background: var(--paper);
+  padding: 10px var(--edge);
+}
+.workshop:has(:is(.host-footer, .vote-launch, .poll-bar, .sh-bar) .work-zoom) .work-fallback {
+  display: none;
+}
+.workshop .sequence-screen > section,
+.workshop .vote-stage > :not(.vote-actions, .vote-heading, .network-note),
+.workshop .sh-host > :is(.sh-grid, .sh-carousel, .sh-distribution, .sh-origin, .sh-no-source),
+.workshop .theme-list > section,
+.workshop .empty-live,
+.workshop .theme-empty {
+  zoom: var(--work-zoom);
+}
+.workshop .space {
+  overflow: auto;
+}
+.workshop .phone-filter {
+  max-width: clamp(155px, 17vw, 310px);
+  border: 1px solid var(--rule);
+  padding: 7px 10px;
+  border-radius: 22px;
+  color: var(--paper);
+  background: var(--board);
+  font:
+    650 15px var(--reading),
+    sans-serif;
+}
+.workshop .phone-filter[data-active] {
+  background: var(--hi);
+  color: var(--board);
+}
+.workshop .live-word[data-dim]:not(:hover):not(:focus-visible) {
+  filter: grayscale(1);
+  opacity: 0.28 !important;
+}
+.workshop .theme-deck.reading {
+  overflow: auto;
+}
+.workshop .theme-deck.reading .theme-depth {
+  overflow: hidden;
+}
+.workshop .theme-deck :is(.theme-fan, .theme-depth) {
+  margin-inline: auto;
+}
+.workshop .workshop-more .menu-list {
+  max-height: calc(100dvh - 94px);
+  overflow: auto;
+}

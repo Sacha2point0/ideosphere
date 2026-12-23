@@ -8,6 +8,18 @@ Le serveur écoute sur 127.0.0.1, port 4317, en HTTPS. La fenêtre valide le cer
 
 L’application requiert Ollama et les deux modèles locaux déjà téléchargés. Le contrôle lance une demande fictive sur chaque modèle de Collect et de réécriture configuré dans Ollama. Aucune API distante n’est testée au démarrage. La base conserve les contributions même si le calcul d’un mot-clé doit être réessayé. Le Mac doit rester éveillé et alimenté.
 
+## Raccourcis en atelier
+
+Dans l’écran d’animation, **?** ou le menu **…** affiche les raccourcis. Les champs de saisie gardent le clavier.
+
+- **G** regroupe au moins deux pops sélectionnés. **L** bascule le lasso, **⌘ A** sélectionne tout.
+- **R** alterne mot-clé et détail sur la sélection ou, par défaut, sur les pops affichés. **Maj + R** retourne la bulle survolée pour consulter sa source. Dans la vue Cartes, **R** retourne la carte en lecture ou l’ensemble des cartes.
+- **Maj + ←** et **Maj + →** naviguent entre les séquences sans changer la diffusion sur les téléphones.
+- **C** lance des confettis. **T** active ou désactive un grand pointeur triangulaire, sans caméra ni reconnaissance de gestes.
+- **+**, **−** et **0** règlent le zoom de 60 à 180 % ou reviennent à 100 %. Les mêmes commandes restent dans le bandeau inférieur.
+
+Le filtre de collecte distingue chaque session participante par son prénom et un numéro local à la collecte. Les contributions écrites et audio d’une même session restent ensemble. Sélectionner un téléphone ou tous les téléphones atténue les autres pops sans les déplacer. Le filtre est visuel et conserve la sélection en cours.
+
 ## Dicter une modification de thème
 
 Dans **Modifier le thème**, cliquez sur le micro du titre ou d’une idée clé. Autorisez l’accès au microphone si macOS le demande. Parlez dès que le niveau sonore s’affiche. Cliquez sur **Terminer** ou attendez l’arrêt automatique après une minute. Whisper transcrit la prise sur le Mac, même si les collectes utilisent une API distante.

@@ -130,6 +130,8 @@ test(
     assert.equal(publicData.charterId, undefined);
     const current = await published(() => call(path), 2);
     assert.equal(current.pops.length, 2);
+    assert.deepEqual(current.pops.map(p=>p.phone),[1,2]);
+    assert(current.pops.every(p=>p.author==="Alex"&&!p.authorId));
     assert.equal(current.pops[0].source, message.text);
     assert.equal(current.participants, 2);
     assert.equal(current.sharing, null);

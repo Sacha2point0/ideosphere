@@ -1,3 +1,4 @@
+import {ZoomBar} from "./shortcuts";
 import { useState } from "react";
 import { Check, Eye, EyeOff, Play, RotateCcw, Square } from "lucide-react";
 import { VoteResults } from "./vote-results";
@@ -316,7 +317,7 @@ export function Vote({
             {data.openCollection && (
               <p className="vote-rule">L’ouverture du vote clôturera la collecte en cours.</p>
             )}
-            <div className="vote-actions vote-launch">
+            <div className="vote-actions vote-launch"><ZoomBar/>
               <strong>{entries} choix sur le bulletin</strong>
               {latest && <button onClick={() => setup(false)}>Retour aux résultats</button>}
               <button
@@ -333,7 +334,7 @@ export function Vote({
           round && (
             <>
               <VoteResults key={round.id} round={round} />
-              <div className="vote-actions poll-bar">
+              <div className="vote-actions poll-bar"><ZoomBar/>
                 <strong>{live ? "Vote ouvert" : "Vote clôturé"}</strong>
                 <button
                   className="dot-primary"

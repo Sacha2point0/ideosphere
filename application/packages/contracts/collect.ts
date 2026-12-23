@@ -97,6 +97,7 @@ export type Pop = {
   id: string;
   keyword: string;
   text: string;
+  phone?: number;
   author: string;
   source: string;
   recording?: {
