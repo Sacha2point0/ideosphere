@@ -1,7 +1,7 @@
 import { BadRequestException, ConflictException, ForbiddenException } from "@nestjs/common";
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
-import type { Poll, Option, Round } from "../../packages/contracts/poll";
+import type { Candidate, Poll, Option, Round } from "../../packages/contracts/poll";
 import { displaySymbols } from "../../packages/contracts/illustrations";
 import { outdated } from "../../packages/contracts/themes";
 import type { SessionData } from "./collect-domain";
@@ -19,18 +19,22 @@ export function activePoll(data: SessionData) {
   const latest = data.polls?.at(-1);
   return latest && latest.activity === data.agenda?.active ? latest : undefined;
 }
-export function available(data?: SessionData): Option[] {
+export function available(data?: SessionData): Candidate[] {
   if (!data) return [];
   const pops = new Map(data.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
   const groups = data.board?.groups ?? [];
   const drawings = displaySymbols(groups, data.themes ?? {});
-  return groups.flatMap((group) => {
-    const theme = data.themes?.[group.number]?.at(-1);
-    if (!theme || outdated(theme, group, pops)) return [];
+  const active = new Map(groups.map((g) => [g.number, g]));
+  const numbers = new Set([...active.keys(), ...Object.keys(data.themes ?? {}).map(Number)]);
+  return [...numbers].flatMap<Candidate>((number) => {
+    const theme = data.themes?.[number]?.at(-1);
+    if (!theme) return [];
+    const group = active.get(number);
     return [
       {
-        group: group.number,
-        symbol: drawings.get(group.number),
+        group: number,
+        availability: !group ? "archived" : outdated(theme, group, pops) ? "outdated" : undefined,
+        symbol: drawings.get(number) ?? theme.symbol,
         version: theme.version,
         title: theme.title,
         bullets: theme.bullets.map((b) => b.text),
@@ -68,6 +72,7 @@ export function hostRound(p: StoredPoll): Round {
   };
 }
 const ref = z.strictObject({
+  availability: z.enum(["archived", "outdated"]).optional(),
   group: z.number().int().positive(),
   version: z.number().int().positive(),
   ideas: z.array(z.number().int().nonnegative()).min(1).optional(),
@@ -84,7 +89,7 @@ export const control = z.discriminatedUnion("action", [
 ]);
 export function startPoll(
   activity: Activity,
-  available: Option[],
+  available: Candidate[],
   selected: z.infer<typeof ref>[],
   budget?: number,
 ): StoredPoll {
@@ -93,9 +98,10 @@ export function startPoll(
   const byGroup = new Map(available.map((o) => [o.group, o]));
   const options: Option[] = [];
   for (const ref of selected) {
-    const theme = byGroup.get(ref.group);
-    if (!theme || theme.version !== ref.version)
+    const candidate = byGroup.get(ref.group);
+    if (!candidate || candidate.version !== ref.version || candidate.availability !== ref.availability)
       throw new ConflictException("La sélection a changé. Vérifiez les thèmes avant de lancer le vote.");
+    const { availability, ...theme } = candidate;
     byGroup.delete(ref.group);
     if (!ref.ideas) {
       options.push(theme);

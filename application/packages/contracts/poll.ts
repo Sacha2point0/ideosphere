@@ -19,13 +19,14 @@ export type Poll = {
   until: number | null;
 };
 export type Round = Poll & { count: number; scores?: number[] };
+export type Candidate = Option & { availability?: "archived" | "outdated" };
 export type Voting = {
   channel: string;
   revision: number;
   now: number;
   theme: Theme;
   planRevision: number;
-  options: Option[];
+  options: Candidate[];
   rounds: Round[];
   openCollection?: string;
   problem: string;
@@ -74,3 +75,19 @@ export function pollCards(options: Option[]) {
   return [...cards.values()];
 }
 export type PollCard = ReturnType<typeof pollCards>[number];
+
+// Only restore an entire matching selection. A newer edit may have reordered the ideas.
+export function previousSelection(options: Candidate[], round: Round) {
+  const selected = new Set<number>();
+  const ideas: Record<string, number[]> = {};
+  for (const item of round.options) {
+    const theme = options.find((o) => o.group === item.group && o.version === item.version);
+    if (!theme || theme.title !== (item.parent ?? item.title)) return;
+    if (item.idea !== undefined) {
+      if (theme.bullets[item.idea] !== item.title) return;
+      (ideas[item.group + "-" + item.version] ??= []).push(item.idea);
+    } else if (JSON.stringify(theme.bullets) !== JSON.stringify(item.bullets)) return;
+    selected.add(item.group);
+  }
+  return { ideas, excluded: options.filter((o) => !selected.has(o.group)).map((o) => o.group) };
+}

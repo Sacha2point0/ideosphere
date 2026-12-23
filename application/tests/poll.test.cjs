@@ -5,7 +5,7 @@ const { makeApp } = require("../dist/apps/api/main");
 const { Store } = require("../dist/apps/api/store");
 const { guestPath } = require("../dist/apps/api/live");
 const { activity } = require("../dist/packages/contracts/agenda");
-const { ranking, pollCards } = require("../dist/packages/contracts/poll");
+const { ranking, pollCards, previousSelection } = require("../dist/packages/contracts/poll");
 
 test("Gommettes • sélection mixte, gel des contenus, confidentialité, concurrence et nouveau tour", async (t) => {
   delete process.env.DATABASE_URL;
@@ -192,7 +192,32 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await call(poll, { action: "close", id: next.poll.id });
   assert.deepEqual((await call(poll)).rounds[1].scores, [0]);
   await call(poll, { action: "close", id: next.poll.id }, 409);
-  await call(agenda + "/open", { revision: 4, activity: second.id });
+  // Regrouping archives one theme and changes another after the second round.
+  data.board.groups.shift();
+  data.board.groups[0].ids.push(data.pops[0].id);
+  await persist();
+  const saved = await call(poll);
+  assert.deepEqual(saved.options.map((o) => [o.group, o.availability]), [
+    [2, "outdated"], [3, undefined], [1, "archived"],
+  ]);
+  assert.equal(previousSelection(saved.options, result), undefined);
+  assert.deepEqual(previousSelection(saved.options, saved.rounds[1]), {
+    excluded: [3, 1], ideas: { "2-1": [2] },
+  });
+  const repeat = { ...open, revision: 4, replace: undefined };
+  await call(poll, repeat, 409);
+  await call(poll, {
+    ...repeat,
+    options: [
+      { group: 1, version: 1, availability: "archived" },
+      { group: 2, version: 1, availability: "outdated", ideas: [2] },
+    ],
+  });
+  const replay = (await call(guest)).poll;
+  assert.deepEqual(replay.options, [phone.poll.options[0], next.poll.options[0]]);
+  assert.deepEqual((await call(poll)).rounds.slice(0, 2), saved.rounds);
+  await call(poll, { action: "close", id: replay.id });
+  await call(agenda + "/open", { revision: 5, activity: second.id });
   assert.equal((await call(guest)).poll, undefined);
   assert.equal((await call(guest)).mobileText, true);
 });

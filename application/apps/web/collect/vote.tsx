@@ -3,7 +3,7 @@ import { Check, Eye, EyeOff, Play, RotateCcw, Square } from "lucide-react";
 import { VoteResults } from "./vote-results";
 import { PopSounds } from "./sounds";
 import { groupPaints } from "./tile-color";
-import { type Voting } from "../../../packages/contracts/poll";
+import { previousSelection, type Voting } from "../../../packages/contracts/poll";
 import type { Activity } from "../../../packages/contracts/agenda";
 import type { HostSession } from "../../../packages/contracts/collect";
 import { api } from "../api";
@@ -49,7 +49,7 @@ export function Vote({
   const { session: data, offline, failure, offset, reload } = useSession<Voting>(path, "host:" + id);
   const [limit, setLimit] = useState<number>();
   const [basis, setBasis] = useState<string>();
-  const [excluded, exclude] = useState<number[]>([]);
+  const [custom, exclude] = useState<number[]>();
   const [ideas, chooseIdeas] = useState<Record<string, number[]>>({});
   const [prepare, setup] = useState(false);
   const [previous, select] = useState("");
@@ -61,11 +61,16 @@ export function Vote({
   const live = latest?.state === "open";
   const pick = !latest || (prepare && !live);
   const round = pick ? undefined : !live ? (data.rounds.find((x) => x.id === previous) ?? latest) : latest;
-  const signature = JSON.stringify(data.options.map((o) => [o.group, o.version]));
+  const prior = data.rounds.find((x) => x.id === previous) ?? latest;
+  const restore = pick && prior ? previousSelection(data.options, prior) : undefined;
+  const saved = data.options.filter((o) => o.availability);
+  const excluded = custom ?? saved.map((o) => o.group);
+  const signature = JSON.stringify(data.options.map((o) => [o.group, o.version, o.availability]));
   const stale = basis !== undefined && basis !== signature;
   const choices = data.options
     .filter((o) => !excluded.includes(o.group))
-    .map(({ group, version }) => ({
+    .map(({ group, version, availability }) => ({
+      availability,
       group,
       version,
       ideas: ideas[group + "-" + version],
@@ -150,10 +155,21 @@ export function Vote({
             >
               <div className="vote-line">
                 <span>
-                  {choices.length} thème{choices.length > 1 ? "s" : ""} sélectionné
+                  {choices.length} sur {data.options.length} thème{data.options.length > 1 ? "s" : ""} sélectionné
                   {choices.length > 1 ? "s" : ""} · {budget} point
                   {budget > 1 ? "s" : ""} par personne
                 </span>
+                {prior && restore && (
+                  <button
+                    onClick={() => {
+                      exclude(restore.excluded);
+                      chooseIdeas(restore.ideas);
+                      setLimit(prior.points);
+                    }}
+                  >
+                    Reprendre les choix du tour {data.rounds.indexOf(prior) + 1}
+                  </button>
+                )}
                 <button
                   disabled={!data.options.length}
                   onClick={() => exclude(excluded.length ? [] : data.options.map((o) => o.group))}
@@ -161,6 +177,12 @@ export function Vote({
                   {excluded.length ? "Tout sélectionner" : "Tout désélectionner"}
                 </button>
               </div>
+              {prior && !restore && (
+                <p>Les thèmes ont changé depuis ce tour. Choisissez les éléments à soumettre au vote.</p>
+              )}
+              {!!saved.length && (
+                <p>Les thèmes archivés ou dont le groupe a changé restent disponibles dans leur dernière version enregistrée.</p>
+              )}
               {data.options.map((o) => {
                 const key = o.group + "-" + o.version;
                 const selected = !excluded.includes(o.group);
@@ -185,6 +207,9 @@ export function Vote({
                       >
                         <span>{selected && <Check />}</span>
                         {o.title}
+                        {o.availability && (
+                          <small>{o.availability === "archived" ? "Archivé" : "Groupe modifié"}</small>
+                        )}
                       </button>
                       {selected && (
                         <div className="vote-level" role="group" aria-label={"Voter sur " + o.title}>
@@ -240,7 +265,7 @@ export function Vote({
                 <button
                   onClick={() => {
                     setBasis(signature);
-                    exclude([]);
+                    exclude(undefined);
                     chooseIdeas({});
                   }}
                 >
@@ -335,12 +360,13 @@ export function Vote({
                   <button
                     className="vote-secondary"
                     disabled={disabled}
-                    onClick={() => {
+                    onClick={(event) => {
+                      event.currentTarget.closest(".sequence-screen")?.scrollTo(0, 0);
+                      reload();
                       setup(true);
                       setLimit(undefined);
                       setBasis(undefined);
-                      select("");
-                      exclude([]);
+                      exclude(undefined);
                       chooseIdeas({});
                     }}
                   >
