@@ -60,7 +60,7 @@ export function activity(kind: Kind, id = crypto.randomUUID() as string): Activi
     game: games[0]!,
     method: "points",
     points: 3,
-    scale: "Très prioritaire\nPrioritaire\nPeu prioritaire\nPas prioritaire",
+    scale: "Tout à fait prioritaire\nTrès prioritaire\nAssez prioritaire\nPeu prioritaire\nPas du tout prioritaire",
     source: "",
     groups: 6,
     fields: ["Action proposée", "Responsable", "Première étape", "Échéance"],

@@ -13,12 +13,13 @@ export type Poll = {
   title: string;
   question: string;
   points: number;
+  scale?: string[];
   minutes: number;
   options: Option[];
   state: "open" | "closed" | "revealed";
   until: number | null;
 };
-export type Round = Poll & { count: number; scores?: number[] };
+export type Round = Poll & { count: number; scores?: number[]; distributions?: number[][] };
 export type Candidate = Option & { availability?: "archived" | "outdated" };
 export type Voting = {
   channel: string;

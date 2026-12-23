@@ -17,7 +17,7 @@ export async function playWorkshop(id: string, target?: string, expectedRevision
   const nav = "&jouer=" + id + "&sequence=" + encodeURIComponent(item.id);
   if (state.voting && state.voting !== item.id)
     throw Error("Clôturez le vote avant de changer d’activité.");
-  if (item.kind === "vote" && item.method === "points") {
+  if (item.kind === "vote") {
     location.assign("/?" + nav.slice(1));
     return;
   }

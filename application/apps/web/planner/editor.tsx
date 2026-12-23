@@ -429,7 +429,7 @@ function Editor({
             <div>
               <span className="label">Méthode de vote</span>
               <div className="segments" role="group" aria-label="Méthode de vote">
-                <Segment selected={a.method === "points"} onSelect={() => patch({ method: "points" })}>
+                <Segment disabled={sync?.state?.pollActivities?.includes(a.id)} selected={a.method === "points"} onSelect={() => patch({ method: "points" })}>
                   Gommettes
                 </Segment>
                 <Segment
@@ -648,7 +648,7 @@ function Phone({ a, plan, theme }: { a: Activity; plan: Plan; theme?: Session["i
         </div>
       ) : a.kind === "vote" ? (
         <p>
-          {a.method === "points" ? a.points + " points à répartir" : "Une mention par thématique"}
+          {a.method === "points" ? a.points + " points à répartir" : "Une mention par choix"}
           <br />
           <br />
           Les thématiques de la collecte seront affichées ici.
@@ -1060,11 +1060,11 @@ export function Planner({ session }: { session?: Session }) {
                           </p>
                         )}
                       </>
-                    ) : current.kind === "vote" && current.method === "points" ? (
+                    ) : current.kind === "vote" ? (
                       <>
                         <div className="flex">
                           <span>
-                            {current.points} point{current.points > 1 ? "s" : ""} par personne
+                            {current.method === "mentions" ? "Jugement majoritaire" : current.points + " point" + (current.points > 1 ? "s" : "") + " par personne"}
                           </span>
                           <button
                             className="primary"

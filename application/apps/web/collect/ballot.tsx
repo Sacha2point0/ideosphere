@@ -3,6 +3,7 @@ import { Check } from "lucide-react";
 import { CardIcon, PollDeck } from "./poll-deck";
 import { PopSounds } from "./sounds";
 import { pollCards, type Poll } from "../../../packages/contracts/poll";
+import { gradeColor } from "../../../packages/contracts/majority";
 import { api } from "../api";
 import { message } from "./shared";
 import "./poll.css";
@@ -20,6 +21,8 @@ export function Ballot({
   reset: () => void;
   reload: () => void;
 }) {
+  const { scale } = poll;
+  const [grades, grade] = useState(() => poll.options.map(() => -1));
   const [points, set] = useState(() => poll.options.map(() => 0));
   const [status, change] = useState<"checking" | "ready" | "sending" | "done" | "failed">("checking");
   const [error, warn] = useState("");
@@ -45,14 +48,16 @@ export function Ballot({
       active = false;
     };
   }, [poll.id, token, base, attempt]);
-  const remaining = poll.points - points.reduce((a, b) => a + b, 0);
+  const remaining = scale
+    ? grades.filter((g) => g < 0).length
+    : poll.points - points.reduce((a, b) => a + b, 0);
   const locked = status !== "ready";
   async function submit() {
     if (remaining || locked) return;
     change("sending");
     warn("");
     try {
-      await api(base + "/ballot", "POST", { token, id: poll.id, points });
+      await api(base + "/ballot", "POST", { token, id: poll.id, ...(scale ? { grades } : { points }) });
       change("done");
     } catch (e) {
       if ((e as { status?: number }).status === 403) reset();
@@ -80,6 +85,24 @@ export function Ballot({
       </div>
     );
   const cards = pollCards(poll.options);
+  function gradeButtons(index: number, label: string) {
+    return (
+      <div className="grade-buttons" role="group" aria-label={label}>
+        {scale?.map((text, i) => (
+          <button
+            key={i}
+            disabled={locked}
+            aria-pressed={grades[index] === i}
+            onClick={() => grade((values) => values.map((value, j) => (index === j ? i : value)))}
+          >
+            <i style={{ background: gradeColor(i, scale.length) }} />
+            {text}
+            {grades[index] === i && <Check size={18} />}
+          </button>
+        ))}
+      </div>
+    );
+  }
   function toggle(i: number) {
     if (locked || (!points[i] && !remaining)) return;
     set((values) => values.map((v, k) => (k === i ? 1 - v : v)));
@@ -108,21 +131,32 @@ export function Ballot({
   return (
     <div className="dot-ballot">
       <div className="dot-balance" role="status">
-        <strong>
-          {remaining
-            ? remaining + " point" + (remaining > 1 ? "s" : "") + " à placer"
-            : "Tous les points sont placés"}
-        </strong>
-        {poll.points <= 10 ? (
-          <span aria-hidden="true">
-            {Array.from({ length: poll.points }, (_, i) => (
-              <i key={i} data-free={i < remaining} />
-            ))}
-          </span>
+        {scale ? (
+          <>
+            <strong>
+              {grades.length - remaining} / {grades.length} évalués
+            </strong>
+            <span>{remaining ? "Une mention par choix" : "Bulletin complet"}</span>
+          </>
         ) : (
-          <span>
-            {poll.points - remaining} / {poll.points}
-          </span>
+          <>
+            <strong>
+              {remaining
+                ? remaining + " point" + (remaining > 1 ? "s" : "") + " à placer"
+                : "Tous les points sont placés"}
+            </strong>
+            {poll.points <= 10 ? (
+              <span aria-hidden="true">
+                {Array.from({ length: poll.points }, (_, i) => (
+                  <i key={i} data-free={i < remaining} />
+                ))}
+              </span>
+            ) : (
+              <span>
+                {poll.points - remaining} / {poll.points}
+              </span>
+            )}
+          </>
         )}
       </div>
       <PollDeck
@@ -135,6 +169,32 @@ export function Ballot({
               <strong className="ballot-title">{card.title}</strong>
             </>
           );
+          if (scale)
+            return (
+              <div className="ballot-ideas grade-card">
+                {heading}
+                {whole !== undefined ? (
+                  <>
+                    {card.items.length > 0 && (
+                      <details>
+                        <summary>Voir les idées du thème</summary>
+                        {card.items.map(({ text }, i) => (
+                          <p key={i}>{text}</p>
+                        ))}
+                      </details>
+                    )}
+                    {gradeButtons(whole, card.title)}
+                  </>
+                ) : (
+                  card.items.map(({ index, text }) => (
+                    <div key={index}>
+                      <p>{text}</p>
+                      {gradeButtons(index!, text)}
+                    </div>
+                  ))
+                )}
+              </div>
+            );
           if (whole !== undefined)
             return (
               <button className="ballot-whole" {...props(whole)}>
@@ -167,7 +227,11 @@ export function Ballot({
           <Check />
           {status === "sending" ? "Envoi…" : "Valider mon vote"}
         </button>
-        <small>Touchez pour voter, retouchez pour retirer le point.</small>
+        <small>
+          {scale
+            ? "Vous pouvez modifier vos mentions avant de valider."
+            : "Touchez pour voter, retouchez pour retirer le point."}
+        </small>
       </div>
     </div>
   );

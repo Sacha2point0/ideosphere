@@ -188,7 +188,7 @@ export class AgendaController {
       const old = state(root, rows, this.live.sharedWorkshop?.id);
       for (const poll of root.data.polls ?? []) {
         if (
-          !plan.items.some((x) => x.id === poll.activity && x.kind === "vote" && x.method === "points")
+          !plan.items.some((x) => x.id === poll.activity && x.kind === "vote" && x.method === (poll.scale ? "mentions" : "points"))
         )
           throw new ConflictException("Conservez les activités de vote qui ont déjà des résultats.");
       }
@@ -226,8 +226,8 @@ export class AgendaController {
     const { root, rows } = await group(this.store.query.bind(this.store), id);
     const agenda = root.data.agenda;
     const a = agenda?.plan.items.find((x) => x.id === activity);
-    if (!agenda || !a || a.kind !== "vote" || a.method !== "points")
-      throw new NotFoundException("Vote par gommettes introuvable.");
+    if (!agenda || !a || a.kind !== "vote")
+      throw new NotFoundException("Vote introuvable.");
     const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
     const other = activePoll(root.data);
     return {
@@ -258,8 +258,8 @@ export class AgendaController {
       const { root, rows } = await group(q, id, true);
       const agenda = root.data.agenda;
       const a = agenda?.plan.items.find((x) => x.id === activity);
-      if (!agenda || !a || a.kind !== "vote" || a.method !== "points")
-        throw new NotFoundException("Vote par gommettes introuvable.");
+      if (!agenda || !a || a.kind !== "vote")
+        throw new NotFoundException("Vote introuvable.");
       const rounds = (root.data.polls ??= []);
       const latest = rounds.filter((p) => p.activity === activity).at(-1);
       const changed = new Set([root]);

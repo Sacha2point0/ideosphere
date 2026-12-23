@@ -57,6 +57,7 @@ export function Vote({
   const [error, warn] = useState("");
   const [busy, lock] = useState(false);
   if (!data) return <p role="status">{failure || "Chargement des thèmes…"}</p>;
+  const mentions = activity.method === "mentions";
   const latest = data.rounds.at(-1);
   const live = latest?.state === "open";
   const pick = !latest || (prepare && !live);
@@ -104,7 +105,7 @@ export function Vote({
               revision,
               replace: data.openCollection,
               options: choices,
-              budget,
+              budget: mentions ? undefined : budget,
             }
           : { action, id: round?.id },
       );
@@ -126,7 +127,7 @@ export function Vote({
         <Connection offline={offline} />
         <div className="vote-line vote-heading">
           <h1>{round?.question || activity.prompt || activity.title}</h1>
-          <strong>Gommettes · Tour {round ? data.rounds.indexOf(round) + 1 : data.rounds.length + 1}</strong>
+          <strong>{mentions ? "Jugement majoritaire" : "Gommettes"} · Tour {round ? data.rounds.indexOf(round) + 1 : data.rounds.length + 1}</strong>
           {live && round?.until && (
             <Clock
               offset={offset}
@@ -156,8 +157,7 @@ export function Vote({
               <div className="vote-line">
                 <span>
                   {choices.length} sur {data.options.length} thème{data.options.length > 1 ? "s" : ""} sélectionné
-                  {choices.length > 1 ? "s" : ""} · {budget} point
-                  {budget > 1 ? "s" : ""} par personne
+                  {choices.length > 1 ? "s" : ""} · {mentions ? "Une mention par choix" : budget + " point" + (budget > 1 ? "s" : "") + " par personne"}
                 </span>
                 {prior && restore && (
                   <button
@@ -289,7 +289,8 @@ export function Vote({
                 Actualiser le déroulé
               </button>
             )}
-            {entries > 0 && (
+            {mentions && <p className="vote-rule">{activity.scale.split("\n").filter(Boolean).join(" · ")}</p>}
+            {!mentions && entries > 0 && (
               <div className="vote-line vote-budget">
                 <label>
                   Points par personne pour ce tour{" "}
@@ -337,9 +338,9 @@ export function Vote({
                 <button
                   className="dot-primary"
                   disabled={disabled}
-                  onClick={() => send(round.scores ? "hide" : "reveal")}
+                  onClick={() => send((round.scores || round.distributions) ? "hide" : "reveal")}
                 >
-                  {round.scores ? (
+                  {(round.scores || round.distributions) ? (
                     <>
                       <EyeOff />
                       Masquer les votes

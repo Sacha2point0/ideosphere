@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { ChartNoAxesColumn, Layers, List, Network, LayoutGrid, EyeOff } from "lucide-react";
 import { pollCards, ranking, type Round, type PollCard } from "../../../packages/contracts/poll";
 import { CardIcon, PollDeck } from "./poll-deck";
+import { MajorityChart } from "./majority-chart";
 import { tileColor } from "./tile-color";
 import { PopSounds } from "./sounds";
 import { read } from "./shared";
@@ -131,6 +132,11 @@ export function VoteResults({ round }: { round: Round }) {
   const [view, setView] = useState<View>("Cartes");
   const [focus, open] = useState<number>();
 
+  if (round.scale && round.distributions)
+    return <div className="vote-scene">
+      <MajorityChart options={round.options} labels={round.scale} rows={round.distributions} count={round.count}/>
+      <div className="vote-curtain" aria-hidden="true"><i/><i/></div>
+    </div>;
   if (!round.scores)
     return (
       <div className="vote-scene">

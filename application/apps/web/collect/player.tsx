@@ -447,7 +447,7 @@ export function Player() {
         />
       ) : (
         <main className="sequence-screen" key={activity}>
-          {current?.kind === "vote" && current.method === "points" ? (
+          {current?.kind === "vote" ? (
             <Vote id={id} activity={current} revision={agenda.revision} refresh={refresh} />
           ) : current ? (
             <>
@@ -490,7 +490,6 @@ export function Player() {
                     ))}
                   </ul>
                 )}
-                {current.kind === "vote" && <p>{current.scale.split("\n").join(" · ")}</p>}
                 {action ? (
                   <>
                     {open && (

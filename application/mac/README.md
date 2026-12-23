@@ -38,6 +38,16 @@ L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles d
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
+## Voter par jugement majoritaire
+
+Dans **Déroulé**, ajoutez une **Priorisation** après une collecte. Choisissez la collecte, puis **Jugement majoritaire**. Saisissez une mention par ligne, de la plus favorable à la moins favorable. Une activité ayant déjà servi à voter garde sa méthode. Dupliquez-la pour en changer.
+
+Cliquez sur **Accéder au vote**, choisissez les thèmes entiers ou les idées à évaluer, puis ouvrez le vote. Sur le téléphone, balayez les cartes et donnez une mention à chaque choix. La même mention peut être utilisée plusieurs fois. **Valider mon vote** s’active une fois le bulletin complet.
+
+**Afficher les votes** révèle les distributions en colonnes. **En %** bascule des effectifs aux pourcentages. La courbe relie les mentions majoritaires sur une échelle séparée. Le détail sous la courbe donne tous les effectifs et les pourcentages, même pour les segments étroits. Le rang est calculé par médiane, en prenant la moins favorable des deux mentions centrales pour un effectif pair. Les égalités sont départagées par retrait successif des médianes. Les distributions identiques sont ex æquo.
+
+Chaque tour conserve ses mentions, son bulletin et ses résultats agrégés. Le scrutin peut être masqué, clôturé ou relancé comme les gommettes.
+
 ## Voter par gommettes
 
 1. Dans le **Déroulé**, ajoutez une **Priorisation** après une collecte, choisissez la collecte source, la méthode **Gommettes** et le nombre de points par personne.

@@ -183,6 +183,7 @@ function CollectionForm({
           ))}
         {session.poll && open && identity && (
           <Ballot
+            key={session.poll.id}
             poll={session.poll}
             base={base}
             token={identity.token}

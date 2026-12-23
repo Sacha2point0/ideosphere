@@ -14,6 +14,7 @@ export type StoredPoll = Poll & {
   visible?: boolean;
   voters: string[];
   totals: number[];
+  distributions?: number[][];
 };
 export function activePoll(data: SessionData) {
   const latest = data.polls?.at(-1);
@@ -49,6 +50,7 @@ export function publicPoll({
   points,
   minutes,
   options,
+  scale,
   state,
   until,
 }: StoredPoll): Poll {
@@ -60,6 +62,7 @@ export function publicPoll({
     points: state === "open" ? Math.min(points, options.length) : points,
     minutes,
     options,
+    ...(scale && { scale }),
     state,
     until,
   };
@@ -68,7 +71,11 @@ export function hostRound(p: StoredPoll): Round {
   return {
     ...publicPoll(p),
     count: p.voters.length,
-    ...((p.visible ?? p.state === "revealed") ? { scores: p.totals } : {}),
+    ...((p.visible ?? p.state === "revealed")
+      ? p.distributions
+        ? { distributions: p.distributions }
+        : { scores: p.totals }
+      : {}),
   };
 }
 const ref = z.strictObject({
@@ -123,7 +130,16 @@ export function startPoll(
         });
     });
   }
-  const maximum = Math.min(options.length, activity.points);
+  const scale =
+    activity.method === "mentions"
+      ? activity.scale
+          .split("\n")
+          .map((label) => label.trim())
+          .filter(Boolean)
+      : undefined;
+  if (scale && (scale.length < 2 || budget !== undefined))
+    throw new BadRequestException("Vérifiez les mentions du scrutin.");
+  const maximum = scale ? 0 : Math.min(options.length, activity.points);
   if (budget !== undefined && budget > maximum)
     throw new BadRequestException("Vérifiez le nombre de points du tour.");
   return {
@@ -138,12 +154,14 @@ export function startPoll(
     state: "open",
     until: activity.timer ? Date.now() + activity.minutes * 60000 : null,
     voters: [],
-    totals: options.map(() => 0),
+    totals: scale ? [] : options.map(() => 0),
+    ...(scale && { scale, distributions: options.map(() => scale.map(() => 0)) }),
   };
 }
 export const ballot = z.strictObject({
   token: z.string().regex(/^[a-f0-9]{48}$/),
   id: z.uuid(),
+  grades: z.array(z.number().int().nonnegative()).optional(),
   points: z.array(z.number().int().min(0).max(100)).optional(),
 });
 export async function recordVote(store: Store, code: string, body: z.infer<typeof ballot>) {
@@ -156,17 +174,29 @@ export async function recordVote(store: Store, code: string, body: z.infer<typeo
     const poll = activePoll(row.data);
     if (!poll || poll.id !== body.id || poll.state !== "open")
       throw new ConflictException("Ce vote n’est plus ouvert.");
-    const points = body.points;
-    if (!points || poll.voters.includes(row.actor)) return { recorded: poll.voters.includes(row.actor) };
-    const budget = publicPoll(poll).points;
-    if (points.some((n) => n > 1))
-      throw new BadRequestException("Un seul point par choix est autorisé.");
-    if (points.length !== poll.options.length || points.reduce((n, p) => n + p, 0) !== budget)
-      throw new BadRequestException(
-        "Répartissez exactement " + budget + " point(s) entre les choix proposés.",
-      );
+    const { points, grades } = body;
+    const recorded = poll.voters.includes(row.actor);
+    if ((!points && !grades) || recorded) return { recorded };
+    if (poll.scale) {
+      const size = poll.scale.length;
+      if (points || !grades || grades.length !== poll.options.length || grades.some((g) => g >= size))
+        throw new BadRequestException("Choisissez une mention pour chaque proposition.");
+      const counts = poll.distributions;
+      if (!counts) throw new ConflictException("Distribution des mentions introuvable.");
+      grades.forEach((g, i) => {
+        counts[i]![g] = counts[i]![g]! + 1;
+      });
+    } else {
+      const budget = publicPoll(poll).points;
+      if (grades || !points || points.some((n) => n > 1))
+        throw new BadRequestException("Un seul point par choix est autorisé.");
+      if (points.length !== poll.options.length || points.reduce((n, p) => n + p, 0) !== budget)
+        throw new BadRequestException(
+          "Répartissez exactement " + budget + " point(s) entre les choix proposés.",
+        );
+      poll.totals = poll.totals.map((n, i) => n + points[i]!);
+    }
     poll.voters.push(row.actor);
-    poll.totals = poll.totals.map((n, i) => n + points[i]!);
     await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
       row.id,
       JSON.stringify(row.data),

@@ -7,7 +7,7 @@ const { guestPath } = require("../dist/apps/api/live");
 const { activity } = require("../dist/packages/contracts/agenda");
 const { ranking, pollCards, previousSelection } = require("../dist/packages/contracts/poll");
 
-test("Gommettes • sélection mixte, gel des contenus, confidentialité, concurrence et nouveau tour", async (t) => {
+async function fixture(t, method = "points") {
   delete process.env.DATABASE_URL;
   process.env.NODE_ENV = "test";
   process.env.PGLITE_DIR = "memory://";
@@ -22,11 +22,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
       body: JSON.stringify(body),
     });
     const data = await res.json();
-    assert.equal(
-      res.status,
-      status ?? (method === "POST" ? 201 : 200),
-      JSON.stringify(data).slice(0, 200),
-    );
+    assert.equal(res.status, status ?? (method === "POST" ? 201 : 200), JSON.stringify(data).slice(0, 200));
     return data;
   }
   const store = app.get(Store);
@@ -41,7 +37,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
     agenda = path + "/agenda";
   const first = await call(agenda);
   const second = activity("collect");
-  const vote = { ...activity("vote"), source: second.id, points: 2 };
+  const vote = { ...activity("vote"), source: second.id, points: 2, method };
   const plan = { ...first.plan, items: [...first.plan.items, second, vote] };
   await call(agenda, { plan, revision: 0 }, 200, "PUT");
   const poll = agenda + "/vote/" + vote.id;
@@ -86,6 +82,28 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
       JSON.stringify(data),
     ]);
   await persist();
+  return {
+    call,
+    poll,
+    path,
+    agenda,
+    guest,
+    register,
+    token,
+    second,
+    id,
+    options,
+    open,
+    data,
+    persist,
+    plan,
+    vote,
+  };
+}
+
+test("Gommettes • sélection mixte, gel des contenus, confidentialité, concurrence et nouveau tour", async (t) => {
+  const { call, poll, path, agenda, guest, register, token, second, id, options, open, data, persist } =
+    await fixture(t);
   const before = await call(poll);
   assert.equal(before.options.length, 3);
   for (const ideas of [[], [-1], [3], [0, 0]])
@@ -197,12 +215,18 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   data.board.groups[0].ids.push(data.pops[0].id);
   await persist();
   const saved = await call(poll);
-  assert.deepEqual(saved.options.map((o) => [o.group, o.availability]), [
-    [2, "outdated"], [3, undefined], [1, "archived"],
-  ]);
+  assert.deepEqual(
+    saved.options.map((o) => [o.group, o.availability]),
+    [
+      [2, "outdated"],
+      [3, undefined],
+      [1, "archived"],
+    ],
+  );
   assert.equal(previousSelection(saved.options, result), undefined);
   assert.deepEqual(previousSelection(saved.options, saved.rounds[1]), {
-    excluded: [3, 1], ideas: { "2-1": [2] },
+    excluded: [3, 1],
+    ideas: { "2-1": [2] },
   });
   const repeat = { ...open, revision: 4, replace: undefined };
   await call(poll, repeat, 409);
@@ -220,4 +244,69 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await call(agenda + "/open", { revision: 5, activity: second.id });
   assert.equal((await call(guest)).poll, undefined);
   assert.equal((await call(guest)).mobileText, true);
+});
+
+test("Jugement majoritaire • échelle figée, sélection mixte, bulletin complet, secret et tours", async (t) => {
+  const { call, poll, agenda, guest, register, token, open, plan, vote } = await fixture(t, "mentions");
+  await call(poll, { ...open, budget: 1 }, 400);
+  await call(poll, open);
+  const phone = (await call(guest)).poll;
+  assert.deepEqual(phone.scale, vote.scale.split("\n"));
+  const id = phone.id;
+  const cast = (token, grades, status) => call(guest + "/ballot", { token, id, grades }, status);
+  for (const grades of [[], [0, 1], [0, 1, 2, 3], [0, -1, 2], [5, 1, 2], [0.5, 2, 1]])
+    await cast(token, grades, 400);
+  await call(guest + "/ballot", { id, token, points: [1, 0, 1] }, 400);
+  const other = await register("Jules");
+  await Promise.all([cast(token, [0, 0, 4]), cast(token, [0, 0, 4]), cast(other, [1, 0, 2])]);
+  const hidden = (await call(poll)).rounds[0];
+  assert.equal(hidden.count, 2);
+  assert(!hidden.distributions && !hidden.scores);
+  await call(poll, { action: "reveal", id });
+  const shown = (await call(poll)).rounds[0];
+  assert.deepEqual(shown.distributions, [
+    [1, 1, 0, 0, 0],
+    [2, 0, 0, 0, 0],
+    [0, 0, 1, 0, 1],
+  ]);
+  assert.doesNotMatch(JSON.stringify(await call(guest)), /"(grades|distributions|voters|totals|scores)"/);
+  await call(poll, { action: "hide", id });
+  assert.equal((await call(poll)).rounds[0].distributions, undefined);
+  await call(poll, { action: "close", id });
+  await cast(token, [1, 1, 1], 409);
+  vote.method = "points";
+  await call(agenda, { plan, revision: 3 }, 409, "PUT");
+  vote.method = "mentions";
+  vote.scale = "Oui\nNon";
+  await call(agenda, { plan, revision: 3 }, 200, "PUT");
+  await call(poll, { ...open, replace: undefined, revision: 4 });
+  const rounds = (await call(poll)).rounds;
+  assert.deepEqual(rounds[0].scale, phone.scale);
+  assert.deepEqual(rounds[1].scale, ["Oui", "Non"]);
+  assert.equal(rounds[1].count, 0);
+});
+
+test("Médiane inférieure et départage par retraits successifs, toutes répartitions de 1 à 12 voix sur 4 mentions", () => {
+  const { majority } = require("../dist/packages/contracts/majority");
+  for (let n = 1; n <= 12; n++) {
+    const rows = [];
+    for (let a = 0; a <= n; a++)
+      for (let b = 0; b <= n - a; b++)
+        for (let c = 0; c <= n - a - b; c++) rows.push([a, b, c, n - a - b - c]);
+    rows.push([...rows[0]]);
+    const reference = rows.map((row) => {
+      const votes = row.flatMap((count, i) => Array(count).fill(i)).reverse();
+      let order = "";
+      while (votes.length) order += votes.splice(Math.floor((votes.length - 1) / 2), 1)[0];
+      return order;
+    });
+    assert.deepEqual(
+      majority(rows),
+      reference.map((k) => ({
+        grade: Number(k[0]),
+        rank: 1 + reference.filter((v) => v < k).length,
+        tied: reference.filter((v) => v === k).length > 1,
+      })),
+    );
+  }
 });
