@@ -49,9 +49,13 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   const { code } = await call(path),
     guest = "participate/" + code;
   assert(guestPath("POST", "/api/" + guest + "/sheet", code));
+  const pendingLink = (await call(route)).info.linkId;
+  assert.ok(pendingLink);
+  assert.equal((await call(route)).info.linkId, pendingLink);
   await call(route, { revision: 1, open: true }, 409);
   await call(route, { revision: 1, open: true, replace: id });
-  const { run } = (await call(guest)).sheet;
+  const { run, linkId } = (await call(guest)).sheet;
+  assert.equal(linkId, pendingLink);
   const register = async (alias) => (await call(guest + "/identity", { alias })).token;
   const token = await register("Ana"),
     other = await register("Bob");
@@ -135,6 +139,7 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   await call(route + "/groups", { revision: 4, change: { action: "remove", index: 0 } }, 409);
   await saveGroup({ action: "remove", index: 0 });
   assert.notEqual((await call(route)).info.run, old);
+  assert.notEqual((await call(route)).info.linkId, pendingLink);
   await saveGroup({ action: "restore" });
   assert.equal((await call(route)).groups[2].cells[0].text, "Essai vendredi");
   const prev = await call(agenda);

@@ -34,6 +34,34 @@ export function Participant({ code }: { code: string }) {
   const [identity, setIdentity] = useState<Identity | null>(() => read(prefix + "user", null));
   const drafts = useRef(new Map<string, Draft>());
   if (!session) return <Waiting error={failure} retry={reload} />;
+  const params = new URLSearchParams(location.hash.slice(1));
+  const pending = params.get("fiche");
+  const number = Number(params.get("groupe"));
+  if (
+    pending &&
+    params.has("attente") &&
+    number > 0 &&
+    number <= 60 &&
+    Number.isInteger(number) &&
+    (!session.sheet?.open ||
+      (session.sheet.linkId !== pending && session.sheet.activity !== params.get("attente")))
+  ) {
+    return (
+      <main className="guest-page live-theme" style={variables(session.theme)}>
+        <div className="guest-inner">
+          <Brand title="Approfondissement" />
+          <Connection offline={offline} />
+          <div className="guest-message" role="status">
+            <h2>Groupe {String(number).padStart(2, "0")}</h2>
+            <p>Gardez cet écran ouvert. Votre fiche apparaîtra dès que l’animateur ouvrira les fiches.</p>
+            <a style={{ color: "inherit" }} href={location.pathname + location.search}>
+              Rejoindre l’activité en cours
+            </a>
+          </div>
+        </div>
+      </main>
+    );
+  }
   return (
     <CollectionForm
       key={session.channel}

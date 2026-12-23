@@ -27,6 +27,7 @@ export type Book = {
   draft?: boolean;
   archived?: { group: StoredGroup; title: string }[];
   activity: string;
+  linkId?: string;
   run: string;
   open: boolean;
   until: number | null;
@@ -68,6 +69,8 @@ export function info(a: Activity, b: Book): SheetInfo {
     audio,
     groups,
     people,
+    activity: a.id,
+    linkId: b.linkId ?? a.id,
     run: b.run,
     open: b.open,
     until: b.until,

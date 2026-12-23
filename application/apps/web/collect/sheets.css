@@ -72,7 +72,7 @@
 .sh button:not(:disabled):hover {
   background: #a780ba35;
 }
-.sh svg:not(.theme-emblem) {
+.sh svg:not(.theme-emblem, .join-code) {
   width: 19px;
   height: 19px;
   flex: none;
@@ -393,24 +393,11 @@
   color: var(--board);
 }
 
-.sh .sh-codes .sh-tile {
-  gap: 8px;
-  padding: 14px 20px;
-  text-align: center;
-  font-size: clamp(16px, 1.3vw, 24px);
-}
-.sh .sh-codes > button > svg.join-code,
-.sh .sh-large-code svg.join-code {
-  display: block;
-  width: min(100%, clamp(170px, 23vh, 360px));
-  height: auto;
-  margin: auto;
-  border-radius: 8px;
-}
 .sh-large-code {
   text-align: center;
 }
 .sh .sh-large-code svg.join-code {
+  height: auto;
   width: min(100%, 56vh);
   margin: 0 auto 12px;
 }
@@ -591,16 +578,38 @@
 .sh .sh-manage .sh-add-group:hover {
   background: var(--paper);
 }
+
 .sh .sh-group-card {
-  gap: 6px;
-  padding-top: 12px;
+  background: #fffefa;
+  color: #2b1833;
+  display: flex;
+  flex-direction: column;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #e1dce4;
+  min-width: 0;
+}
+.sh-group-card > .sh-row {
+  padding: 5px 12px 5px 20px;
+  background: var(--tile-fill);
+  color: var(--tile-ink);
+  border-radius: 12px 12px 0 0;
+}
+.sh-group-card > .sh-row b {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 18px;
 }
 .sh-group-card > .sh-row button {
   width: 40px;
   padding: 0;
 }
-.sh-group-card > .sh-row button:not(:disabled):hover {
-  background: color-mix(in srgb, currentColor 14%, transparent);
+.sh .sh-group-card button:not(:disabled):hover {
+  color: inherit;
+  background: transparent;
+}
+.sh .sh-group-card > .sh-row button:not(:disabled):hover {
+  background: color-mix(in srgb, currentColor 12%, transparent);
 }
 .sh .sh-read-group {
   display: flex;
@@ -608,12 +617,123 @@
   align-items: stretch;
   flex-direction: column;
   text-align: left;
-  padding: 4px;
-  gap: 14px;
-  border-radius: 12px;
+  justify-content: flex-start;
+  padding: 18px 20px 10px;
+  gap: 10px;
+  border-radius: 0;
 }
-.sh .sh-read-group:hover:not(:disabled) {
-  background: color-mix(in srgb, currentColor 6%, transparent);
+.sh .sh-group-card h2 {
+  font:
+    760 clamp(21px, 1.65vw, 34px)/1.13 var(--reading),
+    sans-serif;
+  letter-spacing: -0.03em;
+  text-transform: none;
+  text-wrap: pretty;
+}
+.sh .sh-group-card .sh-excerpt {
+  min-height: 0;
+  font-size: 16px;
+  font-weight: 500;
+  color: #584b60;
+}
+.sh .sh-lines {
+  display: grid;
+  gap: 0;
+  margin-top: auto;
+}
+.sh .sh-lines > span {
+  min-width: 0;
+  border-bottom: 1px solid #e6e1e6;
+  padding: 6px 0;
+  gap: 10px;
+  font-size: 15px;
+}
+.sh .sh-lines i {
+  color: #766b7d;
+  font:
+    600 12px/1.3 var(--reading),
+    sans-serif;
+  min-width: 19px;
+}
+.sh .sh-lines strong {
+  font-weight: 620;
+}
+.sh .sh-lines em {
+  flex: 1;
+  min-width: 32px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 480;
+  font-style: normal;
+  text-align: right;
+}
+.sh .sh-lines [data-filled="true"] i {
+  background: var(--tile-fill);
+  color: var(--tile-ink);
+  display: flex;
+  border-radius: 4px;
+}
+.sh .sh-lines i svg {
+  padding: 2px;
+  stroke-width: 3;
+}
+.sh-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px 10px;
+}
+.sh-foot > div {
+  flex: 1;
+  min-width: 104px;
+  max-width: 55%;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+.sh-foot .sh-progress i[data-done="true"] {
+  background: var(--tile-fill);
+}
+.sh .sh-group-card .sh-scan {
+  padding: 0;
+  position: relative;
+  border-radius: 6px;
+  gap: 0;
+}
+.sh .sh-scan svg.join-code {
+  margin: 0;
+  display: block;
+  width: clamp(112px, 9vw, 172px);
+  height: auto;
+  border-radius: 6px;
+}
+.sh .sh-scan svg:last-child {
+  position: absolute;
+  left: -22px;
+  bottom: 8px;
+  width: 16px;
+  height: 16px;
+}
+.sh .sh-group-card .sh-share {
+  font-size: 14px;
+  border: 1px solid #d6cedb;
+  border-radius: 9px;
+}
+@media (hover: hover) and (prefers-reduced-motion: no-preference) {
+  .sh .sh-group-card {
+    transition:
+      transform 0.23s ease,
+      box-shadow 0.23s ease;
+  }
+  .sh .sh-group-card:has(.sh-read-group:hover) {
+    transform: translateY(-5px) rotate(-0.35deg);
+    box-shadow:
+      0 3px 0 #e1dce4,
+      0 13px 22px #13001c45;
+  }
 }
 .sh-description {
   white-space: pre-wrap;

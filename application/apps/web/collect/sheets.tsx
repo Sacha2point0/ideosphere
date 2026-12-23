@@ -4,6 +4,8 @@ import {
   Plus,
   Trash2,
   QrCode,
+  Maximize2,
+  FileText,
   PanelsTopLeft,
   Columns3,
   Users,
@@ -293,9 +295,9 @@ export function SheetHost({
   const [large, enlarge] = useState<number>();
   const [invite, setInvite] = useState(false);
   useEffect(() => {
-    if (data?.sharing || !data?.info.open) setInvite(false);
-    if (!data?.sharing || !data.info.open) enlarge(undefined);
-  }, [data?.sharing, data?.info.open]);
+    if (data?.sharing) setInvite(false);
+    enlarge(undefined);
+  }, [data?.sharing, data?.info.linkId, data?.info.open]);
   const touch = useRef(0);
   function present(j: number) {
     pick(j);
@@ -394,9 +396,16 @@ export function SheetHost({
       />
     );
   }
-  const tabs = [LayoutGrid, PanelsTopLeft, Columns3, QrCode];
-  const sharing = info.open && !offline ? data.sharing : null;
-  const code = (j: number) => <QR value={sheetLink(sharing!, info.run, j)} />;
+  const tabs = [LayoutGrid, PanelsTopLeft, Columns3];
+  const sharing = !offline ? data.sharing : null;
+  const code = (j: number) => (
+    <QR
+      value={
+        sheetLink(sharing!, info.linkId, j) +
+        (info.open ? "" : "&attente=" + encodeURIComponent(info.activity))
+      }
+    />
+  );
   const icon = (j: number) => emblems[[12, 1, 6, 14, 3, 11][j % 6]!];
   return (
     <div className="sh sh-host" style={groupPaints(agenda.colors)}>
@@ -422,7 +431,7 @@ export function SheetHost({
               }}
             >
               <Icon />
-              {["Mosaïque", "Présentation", "Comparaison", "QR par groupe"][k]}
+              {["Mosaïque", "Présentation", "Comparaison"][k]}
             </button>
           ))}
         </div>
@@ -487,54 +496,24 @@ export function SheetHost({
               ))}
             </select>
           )}
-          {view === 3 ? (
-            !info.open ? (
-              <p>Ouvrez les fiches pour afficher les QR codes des groupes.</p>
-            ) : offline ? (
-              <p>Reconnexion en cours…</p>
-            ) : !sharing ? (
-              <div className="sh-row">
-                <p>Activez le partage de l’atelier pour inviter les groupes.</p>
-                <button className="sh-main" onClick={() => setInvite(true)}>
-                  <QrCode />
-                  Activer le partage
-                </button>
-                {invite && (
-                  <Invitation
-                    id={id}
-                    close={() => {
-                      setInvite(false);
-                      reload();
-                    }}
-                  />
-                )}
+          {invite && (
+            <Invitation
+              id={id}
+              close={() => {
+                setInvite(false);
+                reload();
+              }}
+            />
+          )}
+          {sharing && large !== undefined && large < n && (
+            <Dialog title={label(large)} close={() => enlarge(undefined)}>
+              <div className="sh-large-code">
+                {code(large)}
+                {info.subjects?.[large]?.trim() && <strong>{subject(info, large)}</strong>}
               </div>
-            ) : (
-              <div className="sh-grid sh-codes">
-                {groups.map((_, j) => (
-                  <button
-                    key={j}
-                    className="sh-tile"
-                    style={tileColor(j + 1)}
-                    onClick={() => enlarge(j)}
-                    aria-label={"Agrandir le QR code · " + label(j)}
-                  >
-                    <Cap info={info} j={j} />
-                    {code(j)}
-                    {info.subjects?.[j]?.trim() && <strong>{subject(info, j)}</strong>}
-                  </button>
-                ))}
-                {large !== undefined && (
-                  <Dialog title={label(large)} close={() => enlarge(undefined)}>
-                    <div className="sh-large-code">
-                      {code(large)}
-                      {info.subjects?.[large]?.trim() && <strong>{subject(info, large)}</strong>}
-                    </div>
-                  </Dialog>
-                )}
-              </div>
-            )
-          ) : view === 1 ? (
+            </Dialog>
+          )}
+          {view === 1 ? (
             <>
               <div className="sh-row">
                 <button onClick={() => pick((i + n - 1) % n)}>
@@ -596,9 +575,12 @@ export function SheetHost({
               <div className="sh-grid">
                 {groups.map((g, j) =>
                   view === 0 ? (
-                    <div className="sh-tile sh-group-card" key={j} style={tileColor(j + 1)}>
+                    <div className="sh-group-card" key={j} style={tileColor(j + 1)}>
                       <div className="sh-row">
-                        <b>{label(j)}</b>
+                        <b>
+                          <FileText />
+                          {label(j)}
+                        </b>
                         <div>
                           <span>
                             <Users />
@@ -623,15 +605,45 @@ export function SheetHost({
                         </div>
                       </div>
                       <button className="sh-read-group" onClick={() => present(j)}>
-                        <div className="sh-headline">
-                          <h2>{subject(info, j)}</h2>
-                          {icon(j)}
-                        </div>
-                        <div className="sh-excerpt">
-                          {g.cells[0]?.text || g.description || "En attente d’une première réponse"}
-                        </div>
-                        <Progress g={g} />
+                        <h2>{info.subjects?.[j]?.trim() || info.template || "Fiche de groupe"}</h2>
+                        {g.description && <div className="sh-excerpt">{g.description}</div>}
+                        <span className="sh-lines">
+                          {info.fields.map((name, k) => (
+                            <span key={k} data-filled={!!g.cells[k]?.text}>
+                              <i>{g.cells[k]?.text ? <Check /> : String(k + 1).padStart(2, "0")}</i>
+                              <strong>{name}</strong>
+                              {g.cells[k]?.text && <em>{g.cells[k]?.text}</em>}
+                            </span>
+                          ))}
+                        </span>
                       </button>
+                      <div className="sh-foot">
+                        <div>
+                          <Progress g={g} />
+                          <strong>
+                            {filled(g) === g.cells.length
+                              ? "Fiche complète"
+                              : filled(g)
+                                ? "En cours"
+                                : "À compléter"}
+                          </strong>
+                        </div>
+                        {sharing ? (
+                          <button
+                            className="sh-scan"
+                            aria-label={"Agrandir le QR code · " + label(j)}
+                            onClick={() => enlarge(j)}
+                          >
+                            {code(j)}
+                            <Maximize2 />
+                          </button>
+                        ) : (
+                          <button className="sh-share" disabled={offline} onClick={() => setInvite(true)}>
+                            <QrCode />
+                            {offline ? "Reconnexion…" : "Activer le partage"}
+                          </button>
+                        )}
+                      </div>
                     </div>
                   ) : (
                     <div className="sh-tile" key={j} style={tileColor(j + 1)}>
@@ -914,7 +926,10 @@ export function SheetPhone(props: Access & { revision: number; reset: () => void
     [busy, lock] = useState(false),
     [blocked, block] = useState(false);
   const serial = useRef(0);
-  const direct = useRef(linkedGroup(location.hash, info.run, info.groups));
+  const direct = useRef(
+    linkedGroup(location.hash, info.linkId, info.groups) ??
+      linkedGroup(location.hash, info.run, info.groups),
+  );
   useEffect(() => {
     const j = direct.current;
     if (j === undefined) return;
@@ -948,6 +963,8 @@ export function SheetPhone(props: Access & { revision: number; reset: () => void
     lock(true);
     try {
       await send(j, { action: "join" });
+      if (location.hash.startsWith("#fiche="))
+        history.replaceState(null, "", location.pathname + location.search);
       choose(j);
     } catch (e) {
       warn(message(e));
@@ -986,7 +1003,10 @@ export function SheetPhone(props: Access & { revision: number; reset: () => void
             <button
               disabled={blocked}
               onClick={() => {
-                if (linkedGroup(location.hash, info.run, info.groups) !== undefined)
+                if (
+                  (linkedGroup(location.hash, info.linkId, info.groups) ??
+                    linkedGroup(location.hash, info.run, info.groups)) !== undefined
+                )
                   history.replaceState(null, "", location.pathname + location.search);
                 ++serial.current;
                 choose(undefined);

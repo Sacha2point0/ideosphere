@@ -2,7 +2,14 @@ import type { Activity } from "./agenda";
 export type SheetInfo = Pick<
   Activity,
   "fields" | "hints" | "subjects" | "groups" | "audio" | "text" | "title" | "prompt" | "template"
-> & { run: string; open: boolean; people: number[]; until: number | null };
+> & {
+  activity: string;
+  linkId: string;
+  run: string;
+  open: boolean;
+  people: number[];
+  until: number | null;
+};
 export type Entry = { text: string; source?: string; author: string; at: number };
 export type Cell = Entry & { version: number; undo: boolean; redo: boolean };
 export type Proposal = { id: string; field: number; text: string; source: string; version: number };

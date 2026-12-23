@@ -307,7 +307,7 @@ export class AgendaController {
       planRevision: root.data.agenda?.revision ?? 0,
       removed: b.archived?.at(-1)?.title,
       sets: a.source ? topicSets(root, rows, a) : undefined,
-      sharing: b.open ? this.live.url(root.code) : null,
+      sharing: this.live.url(root.code),
       revision: root.revision,
       now: Date.now(),
       info: info(a, b),

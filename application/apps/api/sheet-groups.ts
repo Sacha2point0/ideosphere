@@ -35,6 +35,7 @@ export function modifyGroup(
     if (!b.groups[i] || b.groups.length === 1) throw new BadRequestException("Gardez au moins un groupe.");
     archived.push({ group: b.groups.splice(i, 1)[0]!, title: titles.splice(i, 1)[0]! });
     // Numeric slots changed. Invalidate old QR links and pending writes before reusing a slot.
+    b.linkId = randomUUID();
     b.run = randomUUID();
     b.members = {};
   } else {
@@ -85,6 +86,7 @@ export function changeTemplate(b: Book, prev: Activity, next: Activity) {
     });
     g.retired = pool.filter((x) => x.field.version || x.suggestions.length);
   }
+  b.linkId = randomUUID();
   b.run = randomUUID();
   b.members = {};
 }

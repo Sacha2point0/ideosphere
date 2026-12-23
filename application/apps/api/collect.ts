@@ -730,7 +730,8 @@ export class CollectController {
       enabled &&
       row.data.status !== "open" &&
       activePoll(row.data)?.state !== "open" &&
-      !bookFor(row.data)?.open
+      !bookFor(row.data)?.open &&
+      !row.data.agenda?.plan.items.some((a) => a.kind === "sheet")
     )
       throw new ConflictException("Ouvrez d’abord la collecte.");
     const workshop = await this.invitation(row);
