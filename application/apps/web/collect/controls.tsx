@@ -109,7 +109,7 @@ export function Settings({ session, command, close, error }: Base) {
             .
           </p>
         ) : (
-          <SetupFields fields={fields} onChange={setFields} showQuestion />
+          <SetupFields fields={fields} onChange={setFields} showSequenceSettings />
         )}
         {session.minutes !== fields.minutes && (
           <p>Changer la durée réinitialise le minuteur pour tout le monde.</p>

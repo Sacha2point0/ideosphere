@@ -219,11 +219,11 @@ export function Dialog({
 export function SetupFields({
   fields,
   onChange,
-  showQuestion = false,
+  showSequenceSettings = false,
 }: {
   fields: Fields;
   onChange: (value: Fields) => void;
-  showQuestion?: boolean;
+  showSequenceSettings?: boolean;
 }) {
   const set = (v: Partial<Fields>) => onChange({ ...fields, ...v });
   return (
@@ -237,7 +237,7 @@ export function SetupFields({
         value={fields.title}
         onChange={(e) => set({ title: e.target.value })}
       />
-      {showQuestion && (
+      {showSequenceSettings && (
         <>
           <label htmlFor="question">
             Question aux participants <span>Facultatif</span>
@@ -268,41 +268,43 @@ export function SetupFields({
           Ce contexte guide les synthèses et les reformulations. Il reste masqué sur les téléphones.
         </small>
       </details>
-      <div className="line duration">
-        <label htmlFor="minutes">
-          <Clock3 /> Minuteur
-        </label>
-        <div className="duration-value">
-          <button
-            type="button"
-            className="duration-toggle"
-            aria-label="Activer le minuteur"
-            role="switch"
-            aria-checked={fields.minutes > 0}
-            onClick={() => set({ minutes: fields.minutes ? 0 : 10 })}
-          >
-            <span className="switch" />
-          </button>
-          {fields.minutes > 0 ? (
-            <>
-              <input
-                id="minutes"
-                type="number"
-                defaultValue={fields.minutes}
-                min={1}
-                max={240}
-                required
-                onChange={(e) => {
-                  if (e.target.valueAsNumber >= 1) set({ minutes: e.target.valueAsNumber });
-                }}
-              />
-              <span>min</span>
-            </>
-          ) : (
-            <span>Sans limite</span>
-          )}
+      {showSequenceSettings && (
+        <div className="line duration">
+          <label htmlFor="minutes">
+            <Clock3 /> Minuteur
+          </label>
+          <div className="duration-value">
+            <button
+              type="button"
+              className="duration-toggle"
+              aria-label="Activer le minuteur"
+              role="switch"
+              aria-checked={fields.minutes > 0}
+              onClick={() => set({ minutes: fields.minutes ? 0 : 10 })}
+            >
+              <span className="switch" />
+            </button>
+            {fields.minutes > 0 ? (
+              <>
+                <input
+                  id="minutes"
+                  type="number"
+                  defaultValue={fields.minutes}
+                  min={1}
+                  max={240}
+                  required
+                  onChange={(e) => {
+                    if (e.target.valueAsNumber >= 1) set({ minutes: e.target.valueAsNumber });
+                  }}
+                />
+                <span>min</span>
+              </>
+            ) : (
+              <span>Sans limite</span>
+            )}
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 }

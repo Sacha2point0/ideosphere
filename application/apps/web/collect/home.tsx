@@ -285,9 +285,7 @@ export function Workshops({
           <div className="example-board" style={variables(charter.theme)}>
             <div className="example-top">
               <Brand title={fields.title.trim() || "Collect"} />
-              <span>
-                {fields.minutes > 0 ? String(fields.minutes).padStart(2, "0") + ":00" : "Constellation"}
-              </span>
+              <span>Constellation</span>
             </div>
             <div className="example-words" data-condensed={charter.theme.heading === "anton"}>
               <div>
