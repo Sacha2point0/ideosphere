@@ -12,6 +12,7 @@ import {
 } from "@nestjs/common";
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
+import { bookFor, makeBook, info, snapshot } from "./sheet";
 import { activePoll, available, control, hostRound, startPoll } from "./poll";
 import type { Voting } from "../../packages/contracts/poll";
 import { activity, issue, type AgendaState, type Plan } from "../../packages/contracts/agenda";
@@ -42,6 +43,9 @@ const item = z
     scale: text(1200),
     source: z.union([key, z.literal("")]),
     groups: z.number().int().min(1).max(60),
+    hints: z.array(text(500)).max(50).optional(),
+    subjects: z.array(text(240)).max(60).optional(),
+    template: text(120).optional(),
     fields: z.array(text(240)).min(1).max(50),
   })
   .refine((a) => a.text || a.audio !== "off");
@@ -104,6 +108,8 @@ function state(root: Row, rows: Row[], shared?: string): AgendaState {
     plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
     active,
     pollActivities: [...new Set(root.data.polls?.map((p) => p.activity))],
+    sheet: bookFor(root.data)?.open ? active : undefined,
+    usedSheets: root.data.books?.map((b) => b.activity),
     voting: activePoll(root.data)?.state === "open" ? active : undefined,
     sessions: rows.map((r) => ({
       id: r.id,
@@ -158,9 +164,7 @@ export class AgendaController {
       )
         throw new ConflictException("L’atelier ou son partage a changé. Actualisez la liste.");
       for (const row of rows) await q("DELETE FROM collect_participants WHERE session_id=$1", [row.id]);
-      await q("DELETE FROM collect_sessions WHERE id=$1::uuid OR data->>'parentId'=($1::uuid)::text", [
-        id,
-      ]);
+      await q("DELETE FROM collect_sessions WHERE id=$1::uuid OR data->>'parentId'=($1::uuid)::text", [id]);
       return { code: root.code, ids: rows.map((r) => r.id) };
     });
     for (const key of removed.ids) this.live.notify(key, removed.code, key === id);
@@ -175,8 +179,7 @@ export class AgendaController {
     const { revision, plan } = parsed.data;
     if (
       plan.items.some(
-        (a) =>
-          a.kind === "collect" && [plan.context, a.context].filter(Boolean).join("\n\n").length > 3000,
+        (a) => a.kind === "collect" && [plan.context, a.context].filter(Boolean).join("\n\n").length > 3000,
       )
     )
       throw new BadRequestException(
@@ -186,9 +189,28 @@ export class AgendaController {
       const { root, rows } = await group(query, id, true);
       verify(root, revision);
       const old = state(root, rows, this.live.sharedWorkshop?.id);
+      for (const b of root.data.books ?? []) {
+        const prev = old.plan.items.find((a) => a.id === b.activity),
+          next = plan.items.find((a) => a.id === b.activity);
+        if (
+          !prev ||
+          !next ||
+          next.kind !== "sheet" ||
+          prev.groups !== next.groups ||
+          JSON.stringify(prev.fields) !== JSON.stringify(next.fields)
+        )
+          throw new ConflictException(
+            "Conservez les champs et groupes des fiches ouvertes. Dupliquez l’activité pour changer de structure.",
+          );
+      }
       for (const poll of root.data.polls ?? []) {
         if (
-          !plan.items.some((x) => x.id === poll.activity && x.kind === "vote" && x.method === (poll.scale ? "mentions" : "points"))
+          !plan.items.some(
+            (x) =>
+              x.id === poll.activity &&
+              x.kind === "vote" &&
+              x.method === (poll.scale ? "mentions" : "points"),
+          )
         )
           throw new ConflictException("Conservez les activités de vote qui ont déjà des résultats.");
       }
@@ -218,16 +240,83 @@ export class AgendaController {
       return state(root, rows, this.live.sharedWorkshop?.id);
     });
   }
-  @Get("vote/:activity")
-  async poll(
+  @Get("sheet/:activity")
+  async sheets(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string) {
+    const { root } = await group(this.store.query.bind(this.store), id);
+    const a = root.data.agenda?.plan.items.find((a) => a.id === activity && a.kind === "sheet");
+    if (!a) throw new NotFoundException("Fiche introuvable.");
+    const b = bookFor(root.data, activity) ?? makeBook(a);
+    return {
+      channel: activity,
+      revision: root.revision,
+      now: Date.now(),
+      info: info(a, b),
+      groups: b.groups.map(snapshot),
+      started: !!bookFor(root.data, activity),
+    };
+  }
+  @Post("sheet/:activity")
+  async launchSheet(
     @Param("id", ParseUUIDPipe) id: string,
     @Param("activity") activity: string,
-  ): Promise<Voting> {
+    @Body() body: unknown,
+  ) {
+    const cmd = z
+      .strictObject({ revision: version, open: z.boolean(), replace: z.uuid().optional() })
+      .safeParse(body);
+    if (!cmd.success) throw new BadRequestException();
+    const result = await this.store.transaction(async (q) => {
+      const { root, rows } = await group(q, id, true);
+      verify(root, cmd.data.revision);
+      const agenda = root.data.agenda,
+        a = agenda?.plan.items.find((x) => x.kind === "sheet" && x.id === activity);
+      if (!agenda || !a || issue(a, agenda.plan.items))
+        throw new BadRequestException("Vérifiez la fiche dans le déroulé.");
+      if (
+        activePoll(root.data)?.state === "open" ||
+        (bookFor(root.data)?.open && agenda.active !== activity)
+      )
+        throw new ConflictException("Clôturez l’activité en cours.");
+      let b = bookFor(root.data, activity);
+      if (cmd.data.open) {
+        if (b?.open) throw new ConflictException("Fiches déjà ouvertes.");
+        for (const r of rows) {
+          if (r.data.status === "open") {
+            if (r.id !== cmd.data.replace) throw new ConflictException("La collecte a changé.");
+            apply(r.data, { type: "status", open: false }, operator);
+          }
+          r.data.inactive = true;
+        }
+        if (!b) {
+          b = makeBook(a);
+          (root.data.books ??= []).push(b);
+        }
+        b.run = randomUUID();
+        b.open = true;
+        b.until = a.timer ? Date.now() + a.minutes * 60000 : null;
+        agenda.active = activity;
+      } else {
+        if (!b?.open || agenda.active !== activity) throw new ConflictException("Fiches déjà fermées.");
+        b.open = false;
+        b.until = null;
+      }
+      agenda.revision++;
+      for (const r of rows)
+        await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+          r.id,
+          JSON.stringify(r.data),
+        ]);
+      return { ids: rows.map((r) => r.id), code: root.code };
+    });
+    for (const key of result.ids) this.live.notify(key, result.code, key === id);
+    return { ok: true };
+  }
+  @Get("vote/:activity")
+  async poll(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string): Promise<Voting> {
     const { root, rows } = await group(this.store.query.bind(this.store), id);
     const agenda = root.data.agenda;
     const a = agenda?.plan.items.find((x) => x.id === activity);
-    if (!agenda || !a || a.kind !== "vote")
-      throw new NotFoundException("Vote introuvable.");
+    if (!agenda || !a || a.kind !== "vote") throw new NotFoundException("Vote introuvable.");
     const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
     const other = activePoll(root.data);
     return {
@@ -258,13 +347,13 @@ export class AgendaController {
       const { root, rows } = await group(q, id, true);
       const agenda = root.data.agenda;
       const a = agenda?.plan.items.find((x) => x.id === activity);
-      if (!agenda || !a || a.kind !== "vote")
-        throw new NotFoundException("Vote introuvable.");
+      if (!agenda || !a || a.kind !== "vote") throw new NotFoundException("Vote introuvable.");
       const rounds = (root.data.polls ??= []);
       const latest = rounds.filter((p) => p.activity === activity).at(-1);
       const changed = new Set([root]);
       if (request.action === "open") {
         verify(root, request.revision);
+        if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant le vote.");
         const problem = issue(a, agenda.plan.items);
         if (problem) throw new BadRequestException(problem);
         if (rounds.some((p) => p.state === "open"))
@@ -316,6 +405,7 @@ export class AgendaController {
     const result = await this.store.transaction(async (query) => {
       const { root, rows } = await group(query, id, true);
       verify(root, request.revision);
+      if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant la collecte.");
       if (activePoll(root.data)?.state === "open")
         throw new ConflictException("Clôturez le vote en cours avant de lancer une collecte.");
       const previous = root.data.agenda;

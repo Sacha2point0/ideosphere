@@ -1,9 +1,4 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Injectable,
-  type OnModuleDestroy,
-} from "@nestjs/common";
+import { BadRequestException, ConflictException, Injectable, type OnModuleDestroy } from "@nestjs/common";
 import { randomUUID, randomBytes } from "node:crypto";
 import { createServer as createTLS } from "node:https";
 import { directIdentity } from "./public-lan";
@@ -51,6 +46,7 @@ export function guestPath(method: string, url: string, code: string) {
     method === "POST" &&
     (path === base + "/identity" ||
       path === base + "/ideas" ||
+      path === base + "/sheet" ||
       path === base + "/ballot" ||
       path === base + "/audio")
   );
@@ -176,15 +172,11 @@ export class LiveHub implements OnModuleDestroy {
       const host = this.onlineHost ?? (direct?.host ?? address) + ":" + port;
       const encrypted = !!this.localHome;
       if (!this.onlineHost && !encrypted && address !== "127.0.0.1")
-        throw new BadRequestException(
-          "Pour partager sur le Wi-Fi, lancez la version HTTPS d’Idéosphère.",
-        );
+        throw new BadRequestException("Pour partager sur le Wi-Fi, lancez la version HTTPS d’Idéosphère.");
       const invitation = lan ? randomBytes(12).toString("base64url") : code;
       if (active) {
         if (active.guest.host !== host || active.guest.address !== address)
-          throw new ConflictException(
-            "Le réseau a changé. Arrêtez le partage précédent puis réessayez.",
-          );
+          throw new ConflictException("Le réseau a changé. Arrêtez le partage précédent puis réessayez.");
         // The HTTP filter and Socket.IO both consult this object. Change the
         // allowlist in place so the old and new workshops are never exposed together.
         active.guest.code = code;

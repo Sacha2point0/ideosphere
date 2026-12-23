@@ -70,13 +70,11 @@ export function useAgenda(session: Session | undefined, plan: Plan) {
         location.assign("/#ateliers");
         return;
       }
-      if (activity.kind === "vote") {
+      if (activity.kind === "vote" || activity.kind === "sheet") {
         location.assign("/?jouer=" + session.id + "&sequence=" + encodeURIComponent(activity.id));
         return;
       }
-      const other = saved.current?.sessions.find(
-        (x) => x.status === "open" && x.activity !== activity.id,
-      );
+      const other = saved.current?.sessions.find((x) => x.status === "open" && x.activity !== activity.id);
       if (other) {
         const name = plan.items.find((x) => x.id === other.activity)?.title || "Collecte en cours";
         if (

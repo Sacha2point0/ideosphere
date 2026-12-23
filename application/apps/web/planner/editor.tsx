@@ -1,3 +1,4 @@
+import { SheetEditor } from "./sheet-editor";
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { useAgenda, type Session } from "./use-agenda";
 import {
@@ -70,15 +71,7 @@ function Mark({ kind }: { kind: Kind }) {
       {kind === "ice" ? (
         <g>
           {Array.from({ length: 12 }, (_, i) => (
-            <rect
-              key={i}
-              x="21"
-              y="2"
-              width="6"
-              height="44"
-              rx="3"
-              transform={`rotate(${i * 30} 24 24)`}
-            />
+            <rect key={i} x="21" y="2" width="6" height="44" rx="3" transform={`rotate(${i * 30} 24 24)`} />
           ))}
           <circle cx="24" cy="24" r="13" />
           <circle cx="24" cy="24" r="6.8" fill="var(--base)" />
@@ -403,10 +396,12 @@ function Editor({
                 : audio
                   ? "Seul l’enregistrement est proposé."
                   : "Seule la saisie écrite est proposée."}
-              {audio &&
-                (a.audio === "later"
-                  ? " Transcription et publication automatiques après l’envoi."
-                  : " Transcription en direct.")}
+              {audio && a.kind === "sheet"
+                ? " Les propositions issues de la transcription sont à relire avant application."
+                : audio &&
+                  (a.audio === "later"
+                    ? " Transcription et publication automatiques après l’envoi."
+                    : " Transcription en direct.")}
             </p>
           </div>
         )}
@@ -429,7 +424,11 @@ function Editor({
             <div>
               <span className="label">Méthode de vote</span>
               <div className="segments" role="group" aria-label="Méthode de vote">
-                <Segment disabled={sync?.state?.pollActivities?.includes(a.id)} selected={a.method === "points"} onSelect={() => patch({ method: "points" })}>
+                <Segment
+                  disabled={sync?.state?.pollActivities?.includes(a.id)}
+                  selected={a.method === "points"}
+                  onSelect={() => patch({ method: "points" })}
+                >
                   Gommettes
                 </Segment>
                 <Segment
@@ -444,12 +443,7 @@ function Editor({
             {a.method === "points" ? (
               <div className="flex">
                 <span>Points par participant</span>
-                <Stepper
-                  label="Points"
-                  n={a.points}
-                  max={100}
-                  onChange={(points) => patch({ points })}
-                />
+                <Stepper label="Points" n={a.points} max={100} onChange={(points) => patch({ points })} />
               </div>
             ) : (
               <label>
@@ -476,43 +470,18 @@ function Editor({
           <>
             <div className="flex">
               <span>Nombre de sous-groupes</span>
-              <Stepper
-                label="Nombre de groupes"
-                max={60}
-                n={a.groups}
-                onChange={(groups) => patch({ groups })}
-              />
+              {sync?.state?.usedSheets?.includes(a.id) ? (
+                <b>{a.groups}</b>
+              ) : (
+                <Stepper
+                  label="Nombre de groupes"
+                  max={60}
+                  n={a.groups}
+                  onChange={(groups) => patch({ groups })}
+                />
+              )}
             </div>
-            <div>
-              <span className="label">Champs de la fiche</span>
-              {a.fields.map((field, i) => (
-                <div className="fieldRow" key={i}>
-                  <input
-                    aria-label={"Champ " + (i + 1)}
-                    maxLength={240}
-                    value={field}
-                    onChange={(e) =>
-                      patch({ fields: a.fields.map((f, j) => (i === j ? e.target.value : f)) })
-                    }
-                  />
-                  <Btn
-                    label="Retirer ce champ"
-                    disabled={a.fields.length === 1}
-                    onClick={() => patch({ fields: a.fields.filter((_, j) => i !== j) })}
-                  >
-                    <X />
-                  </Btn>
-                </div>
-              ))}
-              <button
-                className="link"
-                disabled={a.fields.length >= 50}
-                onClick={() => patch({ fields: [...a.fields, ""] })}
-              >
-                <Plus />
-                Ajouter un champ
-              </button>
-            </div>
+            <SheetEditor a={a} patch={patch} locked={!!sync?.state?.usedSheets?.includes(a.id)} />
           </>
         )}
         {issue(a, plan.items) && (
@@ -696,8 +665,11 @@ export function Planner({ session }: { session?: Session }) {
     index = list.indexOf(current);
   const bound = sync.state?.sessions.find((s) => s.activity === current?.id);
   const hasRounds = !!current && sync.state?.pollActivities?.includes(current.id);
+  const hasSheets = !!current && sync.state?.usedSheets?.includes(current.id);
   const protectedItems =
-    !!sync.state?.pollActivities?.length || sync.state?.sessions.some((s) => s.protected);
+    !!sync.state?.usedSheets?.length ||
+    !!sync.state?.pollActivities?.length ||
+    sync.state?.sessions.some((s) => s.protected);
   const times = [0];
   for (const a of list) times.push(times[times.length - 1]! + a.minutes);
   const duration = times[times.length - 1]!;
@@ -1043,15 +1015,14 @@ export function Planner({ session }: { session?: Session }) {
                         </div>
                         {current.audio === "live" && (
                           <p className="hint">
-                            Le téléphone envoie le son toutes les 30 secondes. L’IA publie les pops au
-                            fil de la discussion. Selon vos réglages, chaque lot peut entraîner des frais
-                            d’API.
+                            Le téléphone envoie le son toutes les 30 secondes. L’IA publie les pops au fil
+                            de la discussion. Selon vos réglages, chaque lot peut entraîner des frais d’API.
                           </p>
                         )}
                         {current.audio === "later" && (
                           <p className="hint">
-                            Après chaque envoi, l’IA transcrit l’audio et publie automatiquement les
-                            pops. Selon vos réglages, ces traitements peuvent utiliser des API payantes.
+                            Après chaque envoi, l’IA transcrit l’audio et publie automatiquement les pops.
+                            Selon vos réglages, ces traitements peuvent utiliser des API payantes.
                           </p>
                         )}
                         {bound?.status === "open" && (
@@ -1060,11 +1031,30 @@ export function Planner({ session }: { session?: Session }) {
                           </p>
                         )}
                       </>
+                    ) : current.kind === "sheet" ? (
+                      <div className="flex">
+                        <span>
+                          {current.groups} groupes · {current.fields.length} champs
+                        </span>
+                        <button
+                          className="primary"
+                          disabled={sync.busy}
+                          onClick={() => void sync.goTo(current)}
+                        >
+                          <Play />
+                          Accéder aux fiches
+                        </button>
+                      </div>
                     ) : current.kind === "vote" ? (
                       <>
                         <div className="flex">
                           <span>
-                            {current.method === "mentions" ? "Jugement majoritaire" : current.points + " point" + (current.points > 1 ? "s" : "") + " par personne"}
+                            {current.method === "mentions"
+                              ? "Jugement majoritaire"
+                              : current.points +
+                                " point" +
+                                (current.points > 1 ? "s" : "") +
+                                " par personne"}
                           </span>
                           <button
                             className="primary"
@@ -1184,15 +1174,14 @@ export function Planner({ session }: { session?: Session }) {
             </button>
             <button
               className="danger"
-              disabled={hasRounds || bound?.protected}
+              disabled={hasRounds || hasSheets || bound?.protected}
               onClick={() => show("remove")}
             >
               <Trash2 />
               Retirer du déroulé
             </button>
-            {hasRounds && (
-              <p className="hint">Cette activité est conservée avec ses résultats de vote.</p>
-            )}
+            {hasSheets && <p className="hint">Cette activité est conservée avec les fiches des groupes.</p>}
+            {hasRounds && <p className="hint">Cette activité est conservée avec ses résultats de vote.</p>}
             {bound?.protected && (
               <p className="hint">
                 Une collecte ouverte, partagée ou contenant des contributions est conservée.
@@ -1228,10 +1217,7 @@ export function Planner({ session }: { session?: Session }) {
                 {session ? (
                   <input value={session.initial.plan.theme} readOnly />
                 ) : (
-                  <select
-                    value={plan.theme}
-                    onChange={(e) => change({ ...plan, theme: e.target.value })}
-                  >
+                  <select value={plan.theme} onChange={(e) => change({ ...plan, theme: e.target.value })}>
                     {chars.map((x) => (
                       <option key={x}>{x}</option>
                     ))}

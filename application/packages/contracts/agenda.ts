@@ -22,6 +22,9 @@ export type Activity = {
   source: string;
   groups: number;
   fields: string[];
+  hints?: string[];
+  subjects?: string[];
+  template?: string;
 };
 export type Plan = { title: string; start: string; context: string; theme: string; items: Activity[] };
 export const games = [
@@ -60,10 +63,23 @@ export function activity(kind: Kind, id = crypto.randomUUID() as string): Activi
     game: games[0]!,
     method: "points",
     points: 3,
-    scale: "Tout à fait prioritaire\nTrès prioritaire\nAssez prioritaire\nPeu prioritaire\nPas du tout prioritaire",
+    scale:
+      "Tout à fait prioritaire\nTrès prioritaire\nAssez prioritaire\nPeu prioritaire\nPas du tout prioritaire",
     source: "",
     groups: 6,
-    fields: ["Action proposée", "Responsable", "Première étape", "Échéance"],
+    fields: ["Action proposée", "Première étape", "Responsable", "Échéance", "Indicateur de réussite"],
+    ...(kind === "sheet"
+      ? {
+          template: "Fiche action",
+          hints: [
+            "Formulez votre proposition en une phrase.",
+            "Décrivez le premier geste concret.",
+            "Indiquez les personnes volontaires.",
+            "Précisez une date ou une fréquence.",
+            "Choisissez un signe observable.",
+          ],
+        }
+      : {}),
   };
 }
 export function example(): Plan {
@@ -71,8 +87,7 @@ export function example(): Plan {
     title: "Réinventer nos réunions",
     start: "09:00",
     theme: "Idéosphère",
-    context:
-      "Faire émerger les irritants des réunions d’équipe et choisir les changements à expérimenter.",
+    context: "Faire émerger les irritants des réunions d’équipe et choisir les changements à expérimenter.",
     items: [
       activity("ice", "weather"),
       {
@@ -148,8 +163,7 @@ export function issue(a: Activity, list: Activity[]) {
         return "Prévois au moins deux mentions distinctes, sans doublon.";
     }
   }
-  if (a.kind === "sheet" && a.fields.some((x) => !x.trim()))
-    return "Complète les intitulés de la fiche.";
+  if (a.kind === "sheet" && a.fields.some((x) => !x.trim())) return "Complète les intitulés de la fiche.";
   return "";
 }
 export function move(plan: Plan, from: number, to: number) {
@@ -173,5 +187,7 @@ export type AgendaState = {
   }[];
   pollActivities?: string[];
   voting?: string;
+  sheet?: string;
+  usedSheets?: string[];
   active?: string;
 };

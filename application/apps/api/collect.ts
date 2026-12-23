@@ -40,6 +40,7 @@ import {
   type Actor,
   type SessionData,
 } from "./collect-domain";
+import { assistSheet, bookFor, info, parseEdit } from "./sheet";
 import { activePoll, publicPoll, recordVote, ballot } from "./poll";
 import { LiveHub } from "./live";
 import { Store } from "./store";
@@ -160,7 +161,7 @@ export class CollectController {
     await expire();
     await this.direct.start();
     await this.automatic.start();
-    this.pool.start(this.direct, this.automatic);
+    this.pool.start(this.direct, this.automatic, { claim: async () => this.sheetJobs.shift() });
     this.cleanup = setInterval(
       () => void expire().catch(() => console.error("Nettoyage des audios différé.")),
       15 * 60000,
@@ -212,17 +213,13 @@ export class CollectController {
       .filter((p) => (approved ? !!p.issue && approved.ids.includes(p.id) : !p.issue))
       .slice(0, 8);
     if (!batch.length) {
-      if (approved)
-        throw new ConflictException("Ces idées ont déjà été traitées. Actualisez la collecte.");
+      if (approved) throw new ConflictException("Ces idées ont déjà été traitées. Actualisez la collecte.");
       return;
     }
     const models = await this.store.getModels();
     const route = models?.ai.routes.suggest_keyword;
     const external = !!route && !providers[route.provider].local;
-    if (
-      approved &&
-      (approved.ids.length !== batch.length || approved.modelRevision !== models?.revision)
-    )
+    if (approved && (approved.ids.length !== batch.length || approved.modelRevision !== models?.revision))
       throw new ConflictException("La collecte ou les réglages IA ont changé. Réessayez.");
     if (approved && external && !approved.confirmRemote)
       throw new BadRequestException("Confirmez l’envoi externe.");
@@ -298,9 +295,7 @@ export class CollectController {
             cmd.minutes !== data.minutes ||
             (cmd.context !== undefined && cmd.context !== workshopContext(data).context))
         )
-          throw new ConflictException(
-            "Modifiez la question, le contexte et la durée depuis le déroulé.",
-          );
+          throw new ConflictException("Modifiez la question, le contexte et la durée depuis le déroulé.");
         if (cmd.type === "configure" && cmd.charter) {
           const charter = await this.store.get(cmd.charter.id);
           if (!charter || charter.revision !== cmd.charter.revision)
@@ -373,7 +368,7 @@ export class CollectController {
     >(
       `SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName",
       coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title, data->>'question' AS question,
-      CASE WHEN data#>>'{polls,-1,state}'='open' THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
+      CASE WHEN data#>>'{polls,-1,state}'='open' OR data->'books' @> '[{"open":true}]'::jsonb THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
       data#>>'{agenda,active}' AS active,data->>'activityId' AS activity,
       jsonb_array_length(data#>'{agenda,plan,items}') AS activities,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
@@ -408,10 +403,12 @@ export class CollectController {
       throw new ConflictException("La charte a changé. Rechargez la page pour voir ses couleurs.");
     const id = randomUUID(),
       code = randomBytes(12).toString("base64url");
-    await this.store.query(
-      "INSERT INTO collect_sessions(id,code,charter_id,data) VALUES ($1,$2,$3,$4)",
-      [id, code, charter.id, JSON.stringify(initialSession(charter, fields, fields.open))],
-    );
+    await this.store.query("INSERT INTO collect_sessions(id,code,charter_id,data) VALUES ($1,$2,$3,$4)", [
+      id,
+      code,
+      charter.id,
+      JSON.stringify(initialSession(charter, fields, fields.open)),
+    ]);
     return { id };
   }
   @Get("workshops/:id")
@@ -692,7 +689,12 @@ export class CollectController {
       body,
     );
     const row = await this.find(id);
-    if (enabled && row.data.status !== "open" && activePoll(row.data)?.state !== "open")
+    if (
+      enabled &&
+      row.data.status !== "open" &&
+      activePoll(row.data)?.state !== "open" &&
+      !bookFor(row.data)?.open
+    )
       throw new ConflictException("Ouvrez d’abord la collecte.");
     const workshop = await this.invitation(row);
     await this.live.share(workshop.id, workshop.code, enabled, replace, { address });
@@ -701,6 +703,22 @@ export class CollectController {
   @Get("participate/:code")
   async participant(@Param("code") code: string) {
     const row = await this.participating(code);
+    const b = bookFor(row.data),
+      a = row.data.agenda?.plan.items.find((x) => x.id === b?.activity);
+    if (b && a)
+      return {
+        ...participantView(row),
+        channel: b.run,
+        sheet: info(a, b),
+        title: a.title,
+        question: a.prompt,
+        status: b.open ? "open" : "closed",
+        mobileText: false,
+        mobileAudio: false,
+        mobileLive: false,
+        minutes: b.open && a.timer ? a.minutes : 0,
+        timer: { remaining: 0, until: b.until },
+      };
     const poll = activePoll(row.data);
     if (!poll) return participantView(row);
     return {
@@ -717,6 +735,45 @@ export class CollectController {
       timer: { remaining: 0, until: poll.until },
     };
   }
+  private sheetJobs: (() => Promise<void>)[] = [];
+  private async updateSheet(ref: { id: string } | { code: string }, body: unknown, req?: Request) {
+    const e = parseEdit(body);
+    if ((e.action === "audio") !== !!req) throw new BadRequestException();
+    const process = () => assistSheet(this.store, this.ai, ref, e, req);
+    if (req && this.sheetJobs.length >= 60)
+      throw new ConflictException("Trop de prises en attente. Réessayez.");
+    const result = req
+      ? await new Promise<Awaited<ReturnType<typeof process>>>((resolve, reject) => {
+          const task = async () => {
+            clearTimeout(timer);
+            try {
+              resolve(await process());
+            } catch (err) {
+              reject(err);
+            }
+          };
+          const timer = setTimeout(() => {
+            const i = this.sheetJobs.indexOf(task);
+            if (i !== -1) {
+              this.sheetJobs.splice(i, 1);
+              reject(new ConflictException("File audio occupée. Réessayez."));
+            }
+          }, 60000);
+          this.sheetJobs.push(task);
+          this.pool.schedule(0);
+        })
+      : await process();
+    if (result.changed) this.live.notify(result.row.id, result.row.code, true);
+    return result.group;
+  }
+  @Post("workshops/:id/sheet")
+  hostSheet(@Param("id", ParseUUIDPipe) id: string, @Body() body: unknown) {
+    return this.updateSheet({ id }, body);
+  }
+  @Post("participate/:code/sheet")
+  guestSheet(@Param("code") code: string, @Body() body: unknown) {
+    return this.updateSheet({ code }, body);
+  }
   @Post("participate/:code/ballot")
   async vote(@Param("code") code: string, @Body() body: unknown) {
     const result = await recordVote(this.store, code, check(ballot, body));
@@ -727,7 +784,7 @@ export class CollectController {
   async register(@Param("code") code: string, @Body() body: unknown) {
     const { alias } = check(identify, body);
     const row = await this.participating(code);
-    if (row.data.status !== "open" && activePoll(row.data)?.state !== "open")
+    if (row.data.status !== "open" && activePoll(row.data)?.state !== "open" && !bookFor(row.data)?.open)
       throw new ConflictException("Cette activité n’est pas ouverte.");
     const token = randomBytes(24).toString("hex");
     await this.store.query(
@@ -754,6 +811,18 @@ export class CollectController {
   @Post("participate/:code/audio")
   async mobileAudio(@Param("code") code: string, @Req() req: Request) {
     const token = check(z.string().regex(/^[a-f0-9]{48}$/), req.get("x-participant-token"));
+    if (req.get("x-sheet-run"))
+      return this.updateSheet(
+        { code },
+        {
+          action: "audio",
+          token,
+          field: req.get("x-sheet-field") === undefined ? undefined : Number(req.get("x-sheet-field")),
+          run: req.get("x-sheet-run"),
+          group: Number(req.get("x-sheet-group")),
+        },
+        req,
+      );
     const { actor, row } = await this.sender(code, token, req.get("x-collection") ?? "");
     if (row.data.mobileLive && row.data.status === "open")
       return this.direct.receive(req, row.id, actor.id);

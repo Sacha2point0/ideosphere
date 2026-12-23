@@ -18,6 +18,7 @@ import { api } from "../api";
 import { createPortal } from "react-dom";
 import { Atom, variables } from "../preview";
 import { message, useSession, Waiting } from "./shared";
+import { SheetHost } from "./sheets";
 import { Vote, Invitation } from "./vote";
 import { Projection } from "./projection";
 import "./navigation.css";
@@ -320,7 +321,7 @@ export function Player() {
     index = items.findIndex((a) => a.id === activity),
     current = items[index];
   const open = agenda.sessions.find((s) => s.status === "open");
-  const live = agenda.voting ?? open?.activity;
+  const live = agenda.voting ?? agenda.sheet ?? open?.activity;
   const session = agenda.sessions.find((s) => s.activity === current?.id);
   const sharedSession = current?.kind === "collect" && session?.id === (open?.id ?? id);
   const plan = "/deroule.html?id=" + id + "&activity=" + encodeURIComponent(activity ?? "");
@@ -447,7 +448,9 @@ export function Player() {
         />
       ) : (
         <main className="sequence-screen" key={activity}>
-          {current?.kind === "vote" ? (
+          {current?.kind === "sheet" ? (
+            <SheetHost id={id} activity={current} agenda={agenda} refresh={refresh} />
+          ) : current?.kind === "vote" ? (
             <Vote id={id} activity={current} revision={agenda.revision} refresh={refresh} />
           ) : current ? (
             <>
@@ -483,13 +486,6 @@ export function Player() {
                 <strong>{current.minutes} min</strong>
                 <h1>{current.title}</h1>
                 <p>{current.prompt}</p>
-                {current.kind === "sheet" && (
-                  <ul>
-                    {current.fields.map((f, i) => (
-                      <li key={i}>{f}</li>
-                    ))}
-                  </ul>
-                )}
                 {action ? (
                   <>
                     {open && (

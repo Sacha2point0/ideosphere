@@ -38,6 +38,16 @@ L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles d
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
 
+## Approfondir en sous-groupes
+
+Dans **Déroulé**, ajoutez une activité **Approfondissement**. Préparez les sujets des groupes et les champs. **Enregistrer le modèle** conserve le nom, les champs et leurs consignes dans le stockage local du navigateur utilisé. Les fiches de l’atelier sont enregistrées dans la base du Mac. Une fois les fiches ouvertes, dupliquez la séquence pour changer les champs ou le nombre de groupes sans perdre de réponses.
+
+Choisissez **Accéder aux fiches**, puis **Ouvrir les fiches**. Sur le même QR code, chacun choisit son groupe. Les effectifs comptent les personnes affectées, même après déconnexion. Les participants peuvent changer de groupe. Cette activité est conçue pour un atelier partagé, sans confidentialité entre groupes. Un changement simultané sur le même champ est signalé avant enregistrement.
+
+Avec l’audio activé, choisissez une discussion ou une dictée ciblée. Le direct traite des segments autonomes de 30 secondes, le différé une prise de 10 minutes maximum et la dictée une minute. La discussion utilise les réglages de transcription et de reformulation. Les services distants reçoivent les contenus concernés lorsqu’ils sont sélectionnés. Obtenez l’accord du groupe avant la prise. Les propositions restent à valider ou écarter, avec leur source. Gardez le téléphone ouvert jusqu’à la fin du traitement et réessayez les envois en échec avant de fermer les fiches. Les prises en attente sont en mémoire sur le téléphone. Elles ne survivent pas à un rechargement.
+
+La mosaïque ouvre la présentation. Dans **Comparaison**, sélectionnez une question pour afficher les réponses côte à côte. En édition, saisissez une consigne IA sur une réponse enregistrée pour la reformuler. L’historique permet d’annuler ou rétablir les modifications par champ. **Exporter** télécharge un fichier texte des réponses validées et des extraits associés. Après **Fermer les fiches**, le facilitateur peut continuer à les modifier et les rouvrir.
+
 ## Voter par jugement majoritaire
 
 Dans **Déroulé**, ajoutez une **Priorisation** après une collecte. Choisissez la collecte, puis **Jugement majoritaire**. Saisissez une mention par ligne, de la plus favorable à la moins favorable. Une activité ayant déjà servi à voter garde sa méthode. Dupliquez-la pour en changer.

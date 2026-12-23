@@ -1,3 +1,4 @@
+import { SheetPhone } from "./sheets";
 import { groupPaints } from "./tile-color";
 import { Ballot } from "./ballot";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
@@ -162,9 +163,12 @@ function CollectionForm({
     <main
       ref={page}
       className="guest-page live-theme"
-      data-writing={identity && open && !session.poll && !recording ? "" : undefined}
+      data-writing={identity && open && !session.poll && !session.sheet && !recording ? "" : undefined}
       data-voice={identity && recording ? "" : undefined}
-      style={{ ...variables(session.theme), ...(session.poll ? groupPaints(session.theme) : {}) }}
+      style={{
+        ...variables(session.theme),
+        ...(session.poll || session.sheet ? groupPaints(session.theme) : {}),
+      }}
     >
       <div className="guest-inner">
         <div className="guest-top">
@@ -181,6 +185,18 @@ function CollectionForm({
           ) : (
             <h1 className="guest-question">{session.question}</h1>
           ))}
+        {session.sheet && open && identity && (
+          <SheetPhone
+            info={session.sheet}
+            base={base}
+            token={identity.token}
+            revision={session.revision}
+            reset={() => {
+              remember(prefix + "user", null);
+              setIdentity(null);
+            }}
+          />
+        )}
         {session.poll && open && identity && (
           <Ballot
             key={session.poll.id}
@@ -197,11 +213,13 @@ function CollectionForm({
         {!open && (
           <div className="guest-message" role="status">
             <h2>
-              {session.poll
-                ? "Vote clôturé"
-                : session.status === "closed"
-                  ? "Collecte terminée"
-                  : "La collecte va commencer"}
+              {session.sheet
+                ? "Fiches fermées"
+                : session.poll
+                  ? "Vote clôturé"
+                  : session.status === "closed"
+                    ? "Collecte terminée"
+                    : "La collecte va commencer"}
             </h2>
             <p>
               {session.status === "closed"
@@ -224,9 +242,11 @@ function CollectionForm({
               onChange={(e) => setAlias(e.target.value)}
             />
             <p>
-              {session.poll
-                ? "Votre nom ne sera pas affiché dans les résultats."
-                : "Ce nom accompagne vos idées quand le facilitateur en consulte la source."}
+              {session.sheet
+                ? "Vos contributions sont partagées avec le groupe choisi et le facilitateur."
+                : session.poll
+                  ? "Votre nom ne sera pas affiché dans les résultats."
+                  : "Ce nom accompagne vos idées quand le facilitateur en consulte la source."}
             </p>
             <button className="send-btn" disabled={!alias.trim() || busy}>
               Rejoindre l’atelier <ArrowRight />
@@ -242,11 +262,7 @@ function CollectionForm({
             >
               {recording ? <Pencil /> : <Check />}Écrire
             </button>
-            <button
-              aria-pressed={recording}
-              disabled={voiceBusy || busy}
-              onClick={() => chooseVoice(true)}
-            >
+            <button aria-pressed={recording} disabled={voiceBusy || busy} onClick={() => chooseVoice(true)}>
               {recording ? <Check /> : <Mic />}Enregistrer
             </button>
           </div>
