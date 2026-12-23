@@ -81,6 +81,13 @@ export type ThemeVersion = Content & {
   sources: { id: string; text: string }[];
 };
 export type Themes = Record<number, ThemeVersion[]>;
+// Undo and redo copy an existing step, whereas an explicit restore starts a new branch.
+export function themeStep(version: ThemeVersion) {
+  return version.method === "undo" || version.method === "redo"
+    ? (version.restoredFrom ?? version.version)
+    : version.version;
+}
+
 // The version log is append-only. Replay cursor movements without treating them
 // as new edits, including after a restart or a change of facilitator.
 export function themeHistory(versions: readonly ThemeVersion[]) {

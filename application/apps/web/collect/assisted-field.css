@@ -184,6 +184,12 @@
 .edit-footer .writing-choices {
   justify-content: space-between;
 }
+.edit-footer > [role="status"] {
+  display: block;
+  margin-bottom: 6px;
+  color: var(--purple);
+  font-weight: 600;
+}
 .edit-footer [role="alert"],
 .writing-tools [role="alert"] {
   margin: 8px 0;

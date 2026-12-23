@@ -8,6 +8,7 @@ import { createHash, randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { AIRouter } from "../../packages/ai";
 import { providers, type ModelSettings } from "../../packages/contracts";
+import { themeStep } from "../../packages/contracts/themes";
 import type {
   EditOrigin,
   Proposal,
@@ -351,6 +352,8 @@ export class Rewrites {
     r: Extract<ThemeRequest, { method: "edit" }>,
   ): EditOrigin[] {
     const seen = new Set<string>();
+    const versions = data.themes?.[r.group] ?? [];
+    const current = versions.at(-1);
     return (r.edits ?? []).map(({ field, index, origin }) => {
       const key = field + String(index);
       const bullet = field === "bullet" ? r.content.bullets[index!] : undefined;
@@ -359,11 +362,16 @@ export class Rewrites {
       seen.add(key);
       if (origin === "dictation") return { field, index, action: "dictation", at: Date.now() };
       const proof = this.receipts.get(origin);
+      // An undo/redo round trip can return to the exact basis of the draft.
+      const base = proof && versions.find((v) => v.version === proof.version);
       if (
         !proof ||
         proof.workshop !== workshop ||
         proof.group !== r.group ||
-        proof.version !== r.version ||
+        !base ||
+        !current ||
+        current.version !== r.version ||
+        themeStep(base) !== themeStep(current) ||
         proof.origin.field !== field
       )
         throw new ConflictException(

@@ -7,8 +7,8 @@
 <key>CFBundleDisplayName</key><string>Idéosphère</string>
 <key>CFBundleDevelopmentRegion</key><string>fr</string>
 <key>CFBundleIconFile</key><string>Ideosphere.icns</string>
-<key>CFBundleVersion</key><string>43</string>
-<key>CFBundleShortVersionString</key><string>0.4.43</string>
+<key>CFBundleVersion</key><string>44</string>
+<key>CFBundleShortVersionString</key><string>0.4.44</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>LSMinimumSystemVersion</key><string>14.0</string>
 <key>NSHighResolutionCapable</key><true/>

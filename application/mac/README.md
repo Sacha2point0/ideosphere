@@ -22,7 +22,7 @@ Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la v
 
 Dans **Modifier le thème**, utilisez **Annuler** et **Rétablir** en bas de la fenêtre pour parcourir les modifications en cours. Les frappes rapprochées dans un champ comptent comme une correction. Chaque dictée validée, proposition appliquée, changement de source ou déplacement d’idée constitue une étape distincte. L’éditeur garde jusqu’à 50 étapes de travail.
 
-Après enregistrement, les flèches **Annuler** et **Rétablir** à côté de **Modifier** agissent sur les versions du seul thème affiché. Elles fonctionnent aussi en vue classique et en carte mentale. Chaque action enregistre une version sans rappeler l’IA. Une nouvelle correction après annulation ouvre une nouvelle suite de modifications. Les versions antérieures restent accessibles par **Historique**.
+À la réouverture de **Modifier le thème**, **Annuler** et **Rétablir** retrouvent les versions enregistrées du thème. Les retouches en cours passent en premier. Lorsque vous annulez ou rétablissez une modification déjà enregistrée, l’application sauvegarde immédiatement le résultat sans rappeler l’IA et affiche une confirmation dans la fenêtre. Les flèches à côté de **Modifier** utilisent le même historique en vue cartes, en vue classique et en carte mentale. Une nouvelle correction après annulation ouvre une nouvelle suite de modifications. Les versions antérieures restent accessibles par **Historique**.
 
 Sur Mac, **⌘Z** annule et **⇧⌘Z** rétablit dans l’éditeur ou sur la carte ouverte.
 

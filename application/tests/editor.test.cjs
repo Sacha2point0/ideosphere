@@ -349,4 +349,42 @@ test("Éditeur, contexte et restauration et archivage d’un thème", { timeout:
     assert.equal(all.length, 14);
     assert.equal(calls.length, count);
   });
+  await t.test(
+    "Une proposition reste valable uniquement sur sa version de départ après annulation et rétablissement",
+    async () => {
+      const current = await call(path);
+      const v = current.themes[1].at(-1);
+      answer = { text: "Stationnement des vélos", ids: [1] };
+      const proposal = await draft({
+        group: 1,
+        version: v.version,
+        contextRevision: current.contextRevision,
+        modelRevision: (await store.getModels()).revision,
+        confirmRemote: true,
+        field: "title",
+        action: "rewrite",
+        text: v.title,
+      });
+      const count = calls.length;
+      const apply = (version, status) =>
+        call(
+          endpoint,
+          {
+            method: "edit",
+            group: 1,
+            version,
+            content: { title: proposal.text, bullets: v.bullets, prose: v.prose, symbol: v.symbol },
+            edits: [{ field: "title", origin: proposal.origin }],
+          },
+          status,
+        );
+      const prev = await call(endpoint, { group: 1, version: v.version, method: "undo" });
+      await apply(prev.version, 409);
+      const back = await call(endpoint, { group: 1, version: prev.version, method: "redo" });
+      const saved = await apply(back.version);
+      assert.equal(saved.title, proposal.text);
+      assert.equal(saved.edits[0].adjusted, false);
+      assert.equal(calls.length, count);
+    },
+  );
 });

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect, useRef, useMemo } from "react";
 import {
   ArrowDown,
   ArrowUp,
@@ -21,7 +21,10 @@ import {
   actions,
   symbols,
   outdated,
+  themeHistory,
+  themeStep,
 } from "../../../packages/contracts/themes";
+import { displaySymbols } from "../../../packages/contracts/illustrations";
 import { groupName } from "../../../packages/contracts/groups";
 import { providers, type ModelSettings } from "../../../packages/contracts";
 import { HistoryButtons, historyKey, type Direction } from "./theme-history";
@@ -438,19 +441,36 @@ type Draft = {
   bullets: (Content["bullets"][number] & { key: string })[];
   origins: Record<string, string>;
 };
-export function Editor({
-  session,
-  topic,
-  close,
-  reload,
-}: Common & { topic: Topic; reload: () => void }) {
-  const [basis] = useState(session);
-  const [value, set] = useState<Draft>(() => ({
+function draftFrom(topic: ThemeVersion): Draft {
+  return {
     title: topic.title,
     prose: topic.prose,
     origins: {},
     bullets: topic.bullets.map((b, i) => ({ ...b, key: "b" + i })),
-  }));
+  };
+}
+export function Editor({
+  session,
+  topic: opened,
+  close,
+  reload,
+}: Common & { topic: Topic; reload: () => void }) {
+  const [basis] = useState(session);
+  const [versions, setVersions] = useState(() => session.themes[opened.group] ?? [opened]);
+  const history = useMemo(() => themeHistory(versions), [versions]);
+  const topic = useMemo(() => {
+    const current = versions.at(-1)!;
+    const groups = basis.board.groups;
+    const group = groups.find((g) => g.number === current.group);
+    const drawings = displaySymbols(groups, { ...basis.themes, [current.group]: versions });
+    const pops = new Map(basis.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
+    return {
+      ...current,
+      displaySymbol: drawings.get(current.group) ?? current.symbol,
+      stale: !group || outdated(current, group, pops),
+    };
+  }, [basis, versions]);
+  const [value, set] = useState<Draft>(() => draftFrom(topic));
   const seq = useRef(topic.bullets.length);
   const [busy, saving] = useState(false),
     [error, report] = useState("");
@@ -462,7 +482,14 @@ export function Editor({
   const [discard, ask] = useState(false);
   const past = useRef<Draft[]>([]);
   const future = useRef<Draft[]>([]);
+  // Keep undone draft changes available when moving backwards through saved versions.
+  const futureBase = useRef(themeStep(topic));
+  const moving = useRef(false);
+  const [notice, announce] = useState("");
   const initial = useRef(value);
+  const edited = value !== initial.current;
+  const localUndo = past.current.length > 0;
+  const localRedo = future.current.length > 0 && futureBase.current === themeStep(topic);
   const typing = useRef<{ field: string; at: number } | undefined>(undefined);
   const editor = useRef<HTMLDivElement>(null);
   const tools: Tools = { models, error: loadError, open, show, locked: locked || busy, lock };
@@ -487,22 +514,51 @@ export function Editor({
     typing.current = coalesce ? { field: coalesce, at: now } : undefined;
     future.current = [];
     set({ ...value, ...partial });
+    announce("");
     report("");
     offerManual(false);
     ask(false);
   }
-  function step(direction: Direction) {
-    if (tools.locked || discard) return;
+  async function step(direction: Direction) {
+    if (tools.locked || discard || moving.current) return;
     const back = direction === "undo";
-    const next = (back ? past : future).current.pop();
-    if (!next) return;
-    (back ? future : past).current.push(value);
+    const local = back ? localUndo : localRedo;
+    if (!local && (edited || !history[direction])) return;
     typing.current = undefined;
-    set(next);
     show(undefined);
     report("");
+    announce("");
     ask(false);
     offerManual(false);
+    if (local) {
+      const next = (back ? past : future).current.pop()!;
+      if (back) futureBase.current = themeStep(topic);
+      (back ? future : past).current.push(value);
+      set(next);
+      return;
+    }
+    moving.current = true;
+    saving(true);
+    try {
+      const saved = await save(basis, { group: topic.group, version: topic.version, method: direction });
+      const draft = draftFrom(saved);
+      initial.current = draft;
+      seq.current = Math.max(seq.current, draft.bullets.length);
+      setVersions([...versions, saved]);
+      set(draft);
+      announce(
+        (back ? "Modification annulée" : "Modification rétablie") +
+          " · Version " +
+          saved.version +
+          " enregistrée",
+      );
+      reload();
+    } catch (e) {
+      report(message(e));
+    } finally {
+      moving.current = false;
+      saving(false);
+    }
   }
   useEffect(() => {
     // WebKit can deliver the native Edit menu command as beforeinput instead of keydown.
@@ -576,7 +632,6 @@ export function Editor({
   }
   const valid =
     value.title.trim() && value.prose.trim() && bullets.every((b) => b.text.trim() && b.ids.length);
-  const edited = value !== initial.current;
   async function submit(asManual = false) {
     if (!valid || locked || busy || !edited) return;
     saving(true);
@@ -730,6 +785,7 @@ export function Editor({
           </p>
         )}
         <footer className="edit-footer">
+          {notice && <small role="status">{notice}</small>}
           {error && <p role="alert">{error}</p>}
           {manual && (
             <button className="subtle" disabled={tools.locked} onClick={() => submit(true)}>
@@ -751,8 +807,10 @@ export function Editor({
           ) : (
             <div className="writing-choices">
               <HistoryButtons
-                undo={!tools.locked && past.current.length > 0}
-                redo={!tools.locked && future.current.length > 0}
+                undo={!tools.locked && (localUndo || (!edited && !!history.undo))}
+                redo={!tools.locked && (localRedo || (!edited && !!history.redo))}
+                savedUndo={!localUndo && !edited && !!history.undo}
+                savedRedo={!localRedo && !edited && !!history.redo}
                 move={step}
               />
               <button
