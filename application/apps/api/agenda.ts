@@ -248,6 +248,7 @@ export class AgendaController {
     const b = bookFor(root.data, activity) ?? makeBook(a);
     return {
       channel: activity,
+      sharing: b.open ? this.live.url(root.code) : null,
       revision: root.revision,
       now: Date.now(),
       info: info(a, b),

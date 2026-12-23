@@ -392,3 +392,25 @@
   background: var(--paper);
   color: var(--board);
 }
+
+.sh .sh-codes .sh-tile {
+  gap: 8px;
+  padding: 14px 20px;
+  text-align: center;
+  font-size: clamp(16px, 1.3vw, 24px);
+}
+.sh .sh-codes > button > svg.join-code,
+.sh .sh-large-code svg.join-code {
+  display: block;
+  width: min(100%, clamp(170px, 23vh, 360px));
+  height: auto;
+  margin: auto;
+  border-radius: 8px;
+}
+.sh-large-code {
+  text-align: center;
+}
+.sh .sh-large-code svg.join-code {
+  width: min(100%, 56vh);
+  margin: 0 auto 12px;
+}

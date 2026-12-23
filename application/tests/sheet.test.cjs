@@ -128,3 +128,15 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   assert.equal((await call(route)).groups[0].cells[0].text, "Essai vendredi");
   assert.equal((await call("workshops"))[0].status, "open");
 });
+
+test("QR de groupe • conserve l’invitation et limite le raccourci à sa fiche", () => {
+  const { sheetLink, linkedGroup } = require("../dist/packages/contracts/sheet");
+  const base = "https://atelier.test/?participer=invitation";
+  const { hash, pathname, search } = new URL(sheetLink(base, "run-a", 1));
+  assert(guestPath("GET", pathname + search, "invitation"));
+  assert.equal(linkedGroup(hash, "run-a", 2), 1);
+  assert.equal(linkedGroup(hash, "run-b", 2), undefined);
+  assert.equal(linkedGroup(hash, "run-a", 1), undefined);
+  assert.equal(linkedGroup("", "run-a", 2), undefined);
+  assert.equal(linkedGroup("#fiche=run-a&groupe=0", "run-a", 2), undefined);
+});

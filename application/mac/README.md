@@ -44,6 +44,8 @@ Dans **Déroulé**, ajoutez une activité **Approfondissement**. Préparez les s
 
 Choisissez **Accéder aux fiches**, puis **Ouvrir les fiches**. Sur le même QR code, chacun choisit son groupe. Les effectifs comptent les personnes affectées, même après déconnexion. Les participants peuvent changer de groupe. Cette activité est conçue pour un atelier partagé, sans confidentialité entre groupes. Un changement simultané sur le même champ est signalé avant enregistrement.
 
+Une fois les fiches ouvertes, choisissez **QR par groupe** et activez le partage si nécessaire. Cliquez sur un code pour l’agrandir. Après identification, le téléphone rejoint la fiche correspondante. Le QR général laisse le choix du groupe. Ces raccourcis ne verrouillent pas les groupes. Les sujets se renseignent manuellement dans le déroulé.
+
 Avec l’audio activé, choisissez une discussion ou une dictée ciblée. Le direct traite des segments autonomes de 30 secondes, le différé une prise de 10 minutes maximum et la dictée une minute. La discussion utilise les réglages de transcription et de reformulation. Les services distants reçoivent les contenus concernés lorsqu’ils sont sélectionnés. Obtenez l’accord du groupe avant la prise. Les propositions restent à valider ou écarter, avec leur source. Gardez le téléphone ouvert jusqu’à la fin du traitement et réessayez les envois en échec avant de fermer les fiches. Les prises en attente sont en mémoire sur le téléphone. Elles ne survivent pas à un rechargement.
 
 La mosaïque ouvre la présentation. Dans **Comparaison**, sélectionnez une question pour afficher les réponses côte à côte. En édition, saisissez une consigne IA sur une réponse enregistrée pour la reformuler. L’historique permet d’annuler ou rétablir les modifications par champ. **Exporter** télécharge un fichier texte des réponses validées et des extraits associés. Après **Fermer les fiches**, le facilitateur peut continuer à les modifier et les rouvrir.
@@ -68,7 +70,7 @@ Chaque tour conserve ses mentions, son bulletin et ses résultats agrégés. Le 
 6. Sur la projection, une enveloppe apparaît dans l’isoloir à chaque bulletin. **Afficher les votes** ouvre le rideau et **Masquer les votes** revient à l’isoloir, même pendant le vote. Choisissez **Cartes**, **Carte mentale**, **Classique** ou **Classement**. Les trois premières vues agrandissent les éléments les plus votés et affichent leur score. Le classement présente les choix par ordre décroissant.
 7. Le minuteur reste indicatif. **Clôturer le vote** bloque immédiatement les nouveaux envois, sans demander confirmation ni changer la visibilité. **Nouveau tour** conserve les tours précédents et démarre avec les résultats masqués. **Reprendre les choix du tour** rétablit la sélection affichée et son budget si les versions correspondent. Vous pouvez ajuster cette sélection avant de lancer le vote.
 
-Le jugement majoritaire, l’approfondissement et les icebreakers restent en simulation.
+Les icebreakers restent en simulation.
 
 Dans **Reprendre un atelier**, **Modifier le déroulé** ouvre la préparation. **Jouer** reprend la collecte ouverte ou la dernière séquence de vote active. Sinon, l’atelier démarre à la première séquence. Les flèches permettent de passer d’une séquence à l’autre. Pour les activités sans participation mobile, seule la consigne est projetée. **Supprimer** demande confirmation, arrête le partage de cet atelier et retire ses séquences, contributions, participants et audios en attente. Les sauvegardes déjà créées suivent leur durée de conservation habituelle.
 

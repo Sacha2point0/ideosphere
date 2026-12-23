@@ -9,6 +9,7 @@ export type Proposal = { id: string; field: number; text: string; source: string
 export type GroupSheet = { cells: Cell[]; suggestions: Proposal[] };
 export type SheetSnapshot = {
   channel: string;
+  sharing: string | null;
   now: number;
   revision: number;
   info: SheetInfo;
@@ -16,4 +17,14 @@ export type SheetSnapshot = {
 };
 export function subject(info: SheetInfo, i: number) {
   return info.subjects?.[i]?.trim() || "Groupe " + String(i + 1).padStart(2, "0");
+}
+
+// The fragment stays in the browser so the workshop invitation route is unchanged.
+export function sheetLink(url: string, run: string, index: number) {
+  return url + "#fiche=" + run + "&groupe=" + (index + 1);
+}
+export function linkedGroup(hash: string, run: string, groups: number) {
+  const params = new URLSearchParams(hash.slice(1));
+  const n = Number(params.get("groupe"));
+  if (params.get("fiche") === run && Number.isInteger(n) && n >= 1 && n <= groups) return n - 1;
 }

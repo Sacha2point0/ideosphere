@@ -231,7 +231,7 @@ function AccessButtons({
         title={
           live || session?.sharing
             ? "Inviter les participants"
-            : "Ouvrez une collecte ou un vote pour activer le QR code"
+            : "Ouvrez une collecte, un vote ou des fiches pour activer le QR code"
         }
         onClick={() => show(true)}
       >
