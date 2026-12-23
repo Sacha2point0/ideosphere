@@ -1,3 +1,4 @@
+import { groupPaints } from "./tile-color";
 import { Ballot } from "./ballot";
 import { useEffect, useLayoutEffect, useRef, useState, type FormEvent } from "react";
 import { followKeyboard } from "./writing-viewport";
@@ -163,7 +164,7 @@ function CollectionForm({
       className="guest-page live-theme"
       data-writing={identity && open && !session.poll && !recording ? "" : undefined}
       data-voice={identity && recording ? "" : undefined}
-      style={variables(session.theme)}
+      style={{ ...variables(session.theme), ...(session.poll ? groupPaints(session.theme) : {}) }}
     >
       <div className="guest-inner">
         <div className="guest-top">

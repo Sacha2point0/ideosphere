@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
-import { Check, Minus, Plus, ChevronDown } from "lucide-react";
-import type { Poll } from "../../../packages/contracts/poll";
+import { Check } from "lucide-react";
+import { CardIcon, PollDeck } from "./poll-deck";
+import { PopSounds } from "./sounds";
+import { pollCards, type Poll } from "../../../packages/contracts/poll";
 import { api } from "../api";
 import { message } from "./shared";
 import "./poll.css";
@@ -77,81 +79,95 @@ export function Ballot({
         {error} <button onClick={() => retry(attempt + 1)}>Réessayer</button>
       </div>
     );
+  const cards = pollCards(poll.options);
+  function toggle(i: number) {
+    if (locked || (!points[i] && !remaining)) return;
+    set((values) => values.map((v, k) => (k === i ? 1 - v : v)));
+    try {
+      const ctx = PopSounds.prepare();
+      void ctx.resume().catch(() => {});
+      PopSounds.play("bubble", { volume: 0.28, pitchMultiplier: points[i] ? 0.85 : 1.15 });
+    } catch {
+      /* Audio facultatif. */
+    }
+  }
+  function mark(i: number) {
+    return (
+      <span aria-hidden="true" className="ballot-mark">
+        {!!points[i] && <Check />}
+      </span>
+    );
+  }
+  function props(i: number) {
+    return {
+      "aria-pressed": !!points[i],
+      disabled: locked || (!remaining && !points[i]),
+      onClick: () => toggle(i),
+    };
+  }
   return (
     <div className="dot-ballot">
       <div className="dot-balance" role="status">
         <strong>
-          {remaining === 0
-            ? "Tous les points sont répartis"
-            : remaining + " point" + (remaining > 1 ? "s" : "") + " à répartir"}
+          {remaining
+            ? remaining + " point" + (remaining > 1 ? "s" : "") + " à placer"
+            : "Tous les points sont placés"}
         </strong>
-        {poll.points <= 10 && (
+        {poll.points <= 10 ? (
           <span aria-hidden="true">
             {Array.from({ length: poll.points }, (_, i) => (
               <i key={i} data-free={i < remaining} />
             ))}
           </span>
+        ) : (
+          <span>
+            {poll.points - remaining} / {poll.points}
+          </span>
         )}
       </div>
-      <p>Vous pouvez donner plusieurs points au même choix.</p>
-      {poll.options.map((o, i) => {
-        const n = points[i]!;
-        const adjust = (delta: number) =>
-          set((old) => {
-            if (
-              (delta < 0 && old[i] === 0) ||
-              (delta > 0 && old.reduce((n, x) => n + x, 0) >= poll.points)
-            )
-              return old;
-            return old.map((v, j) => (j === i ? v + delta : v));
-          });
-        return (
-          <div className="dot-choice" key={o.group + "-" + o.idea}>
-            {o.parent ? (
-              <>
-                <span className="vote-parent">{o.parent}</span>
-                <p>{o.title}</p>
-              </>
-            ) : (
-              <details>
-                <summary>
-                  <ChevronDown />
-                  {o.title}
-                </summary>
-                <ul>
-                  {o.bullets.map((text, k) => (
-                    <li key={k}>{text}</li>
-                  ))}
-                </ul>
-              </details>
-            )}
-            <div className="dot-controls">
-              <button
-                aria-label={"Retirer un point à " + o.title}
-                disabled={locked || !n}
-                onClick={() => adjust(-1)}
-              >
-                <Minus />
+      <PollDeck
+        cards={cards}
+        render={(card) => {
+          const whole = card.whole;
+          const heading = (
+            <>
+              <CardIcon card={card} />
+              <strong className="ballot-title">{card.title}</strong>
+            </>
+          );
+          if (whole !== undefined)
+            return (
+              <button className="ballot-whole" {...props(whole)}>
+                <span className="ballot-meta">Thème entier {mark(whole)}</span>
+                {heading}
+                {card.items.map(({ text }, i) => (
+                  <span className="ballot-detail" key={i}>
+                    {text}
+                  </span>
+                ))}
               </button>
-              <b aria-label={n + " points"}>{n}</b>
-              <button
-                aria-label={"Ajouter un point à " + o.title}
-                disabled={locked || !remaining}
-                onClick={() => adjust(1)}
-              >
-                <Plus />
-              </button>
+            );
+          return (
+            <div className="ballot-ideas">
+              <span className="ballot-meta">Idées clés</span>
+              {heading}
+              {card.items.map(({ text, index }) => (
+                <button key={index} {...props(index!)}>
+                  {mark(index!)}
+                  <span>{text}</span>
+                </button>
+              ))}
             </div>
-          </div>
-        );
-      })}
+          );
+        }}
+      />
       <div className="dot-submit">
         {error && <p role="alert">{error}</p>}
         <button className="dot-primary" disabled={locked || remaining !== 0} onClick={submit}>
           <Check />
           {status === "sending" ? "Envoi…" : "Valider mon vote"}
         </button>
-        <small>Votre vote sera définitif après validation.</small>
+        <small>Touchez pour voter, retouchez pour retirer le point.</small>
       </div>
     </div>
   );

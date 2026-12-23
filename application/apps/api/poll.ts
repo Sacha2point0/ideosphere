@@ -2,13 +2,19 @@ import { BadRequestException, ConflictException, ForbiddenException } from "@nes
 import { randomUUID } from "node:crypto";
 import { z } from "zod";
 import type { Poll, Option, Round } from "../../packages/contracts/poll";
+import { displaySymbols } from "../../packages/contracts/illustrations";
 import { outdated } from "../../packages/contracts/themes";
 import type { SessionData } from "./collect-domain";
 import type { Store } from "./store";
 import type { Activity } from "../../packages/contracts/agenda";
 
 // Store a participation list and aggregate counts, never individual allocations.
-export type StoredPoll = Poll & { activity: string; voters: string[]; totals: number[] };
+export type StoredPoll = Poll & {
+  activity: string;
+  visible?: boolean;
+  voters: string[];
+  totals: number[];
+};
 export function activePoll(data: SessionData) {
   const latest = data.polls?.at(-1);
   return latest && latest.activity === data.agenda?.active ? latest : undefined;
@@ -16,12 +22,15 @@ export function activePoll(data: SessionData) {
 export function available(data?: SessionData): Option[] {
   if (!data) return [];
   const pops = new Map(data.pops.filter((p) => !p.deleted).map((p) => [p.id, p]));
-  return (data.board?.groups ?? []).flatMap((group) => {
+  const groups = data.board?.groups ?? [];
+  const drawings = displaySymbols(groups, data.themes ?? {});
+  return groups.flatMap((group) => {
     const theme = data.themes?.[group.number]?.at(-1);
     if (!theme || outdated(theme, group, pops)) return [];
     return [
       {
         group: group.number,
+        symbol: drawings.get(group.number),
         version: theme.version,
         title: theme.title,
         bullets: theme.bullets.map((b) => b.text),
@@ -39,13 +48,23 @@ export function publicPoll({
   state,
   until,
 }: StoredPoll): Poll {
-  return { id, title, question, points, minutes, options, state, until };
+  // An older round may have opened with a cumulative budget larger than its choices.
+  return {
+    id,
+    title,
+    question,
+    points: state === "open" ? Math.min(points, options.length) : points,
+    minutes,
+    options,
+    state,
+    until,
+  };
 }
 export function hostRound(p: StoredPoll): Round {
   return {
     ...publicPoll(p),
     count: p.voters.length,
-    ...(p.state === "revealed" ? { scores: p.totals } : {}),
+    ...((p.visible ?? p.state === "revealed") ? { scores: p.totals } : {}),
   };
 }
 const ref = z.strictObject({
@@ -59,13 +78,15 @@ export const control = z.discriminatedUnion("action", [
     revision: z.number().int().nonnegative(),
     options: z.array(ref).min(1),
     replace: z.uuid().optional(),
+    budget: z.number().int().min(1).max(100).optional(),
   }),
-  z.strictObject({ action: z.enum(["close", "reveal"]), id: z.uuid() }),
+  z.strictObject({ action: z.enum(["close", "reveal", "hide"]), id: z.uuid() }),
 ]);
 export function startPoll(
   activity: Activity,
   available: Option[],
   selected: z.infer<typeof ref>[],
+  budget?: number,
 ): StoredPoll {
   if (!available.length)
     throw new BadRequestException("Créez ou actualisez les thèmes de la collecte avant de voter.");
@@ -87,6 +108,7 @@ export function startPoll(
       if (indices.has(idea))
         options.push({
           group: theme.group,
+          symbol: theme.symbol,
           version: theme.version,
           parent: theme.title,
           idea,
@@ -95,12 +117,16 @@ export function startPoll(
         });
     });
   }
+  const maximum = Math.min(options.length, activity.points);
+  if (budget !== undefined && budget > maximum)
+    throw new BadRequestException("Vérifiez le nombre de points du tour.");
   return {
     id: randomUUID(),
     activity: activity.id,
     title: activity.title,
     question: activity.prompt,
-    points: activity.points,
+    points: budget ?? maximum,
+    visible: false,
     minutes: activity.timer ? activity.minutes : 0,
     options,
     state: "open",
@@ -126,9 +152,12 @@ export async function recordVote(store: Store, code: string, body: z.infer<typeo
       throw new ConflictException("Ce vote n’est plus ouvert.");
     const points = body.points;
     if (!points || poll.voters.includes(row.actor)) return { recorded: poll.voters.includes(row.actor) };
-    if (points.length !== poll.options.length || points.reduce((n, p) => n + p, 0) !== poll.points)
+    const budget = publicPoll(poll).points;
+    if (points.some((n) => n > 1))
+      throw new BadRequestException("Un seul point par choix est autorisé.");
+    if (points.length !== poll.options.length || points.reduce((n, p) => n + p, 0) !== budget)
       throw new BadRequestException(
-        "Répartissez exactement " + poll.points + " points entre les choix proposés.",
+        "Répartissez exactement " + budget + " point(s) entre les choix proposés.",
       );
     poll.voters.push(row.actor);
     poll.totals = poll.totals.map((n, i) => n + points[i]!);

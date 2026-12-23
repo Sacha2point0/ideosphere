@@ -267,10 +267,10 @@ export class AgendaController {
         verify(root, request.revision);
         const problem = issue(a, agenda.plan.items);
         if (problem) throw new BadRequestException(problem);
-        if (rounds.some((p) => p.state === "open") || latest?.state === "closed")
+        if (rounds.some((p) => p.state === "open"))
           throw new ConflictException("Terminez le tour précédent avant de relancer un vote.");
         const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
-        const poll = startPoll(a, available(source?.data), request.options);
+        const poll = startPoll(a, available(source?.data), request.options, request.budget);
         for (const row of rows) {
           if (row.data.status === "open") {
             if (request.replace !== row.id)
@@ -287,13 +287,11 @@ export class AgendaController {
         agenda.active = activity;
         agenda.revision++;
       } else {
-        if (
-          !latest ||
-          latest.id !== request.id ||
-          latest.state !== (request.action === "close" ? "open" : "closed")
-        )
+        const target = rounds.find((p) => p.activity === activity && p.id === request.id);
+        if (!target || (request.action === "close" && (target !== latest || target.state !== "open")))
           throw new ConflictException("Le tour a changé. Vérifiez son état.");
-        latest.state = request.action === "close" ? "closed" : "revealed";
+        if (request.action === "close") target.state = "closed";
+        else target.visible = request.action === "reveal";
       }
       for (const row of changed)
         await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
@@ -302,7 +300,12 @@ export class AgendaController {
         ]);
       return { code: root.code, changed: [...changed].map((r) => r.id) };
     });
-    for (const changed of result.changed) this.live.notify(changed, result.code, changed === id);
+    for (const changed of result.changed)
+      this.live.notify(
+        changed,
+        result.code,
+        changed === id && (request.action === "open" || request.action === "close"),
+      );
     return { ok: true };
   }
   @Post("open")

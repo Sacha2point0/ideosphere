@@ -42,8 +42,11 @@ Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage ap
 
 1. Dans le **Déroulé**, ajoutez une **Priorisation** après une collecte, choisissez la collecte source, la méthode **Gommettes** et le nombre de points par personne.
 2. En séance, cliquez sur **Accéder au vote**. Les thèmes à jour sont cochés par défaut. Gardez-en un, plusieurs ou tous. Pour chacun, choisissez **Thème entier** ou **Idées clés**. Dans ce dernier cas, décochez les idées à écarter. Le compteur indique le nombre de choix que verront les participants.
-3. Cliquez sur **Ouvrir le vote**. Les téléphones déjà connectés affichent le bulletin. Les autres peuvent scanner le **QR code** de l’atelier. Chaque personne répartit tous ses points entre les choix, éventuellement sur un seul, puis valide une seule fois.
-4. Le compteur de bulletins progresse sans afficher les scores. Le minuteur est indicatif. Cliquez sur **Clôturer le vote**, puis sur **Révéler les résultats**. Les idées sont classées individuellement avec le nom de leur thème. **Nouveau tour** permet de choisir un autre bulletin en conservant les résultats précédents.
+3. Vérifiez le capital affiché. Il est plafonné au nombre de choix. Vous pouvez le réduire pour ce tour sans changer le déroulé. Si le nombre de points est égal au nombre de choix, tout le monde devra cocher les mêmes éléments.
+4. Cliquez sur **Ouvrir le vote**. La collecte en cours se clôture et les téléphones connectés affichent les cartes. Les autres participants peuvent scanner le **QR code** de l’atelier.
+5. Sur le téléphone, balayez les cartes horizontalement ou utilisez les flèches. Touchez une carte entière ou une idée pour lui attribuer un point. Touchez de nouveau le même élément pour le retirer. Le compteur est en haut. **Valider mon vote** devient disponible quand tous les points sont placés. Un seul envoi définitif est compté par participant et par tour.
+6. Sur la projection, une enveloppe apparaît dans l’isoloir à chaque bulletin. **Afficher les votes** ouvre le rideau et **Masquer les votes** revient à l’isoloir, même pendant le vote. Choisissez **Cartes**, **Carte mentale**, **Classique** ou **Classement**. Les trois premières vues agrandissent les éléments les plus votés et affichent leur score. Le classement présente les choix par ordre décroissant.
+7. Le minuteur reste indicatif. **Clôturer le vote** bloque immédiatement les nouveaux envois, sans demander confirmation ni changer la visibilité. **Nouveau tour** conserve les tours précédents et démarre avec les résultats masqués.
 
 Le jugement majoritaire, l’approfondissement et les icebreakers restent en simulation.
 

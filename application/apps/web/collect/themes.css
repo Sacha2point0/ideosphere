@@ -145,28 +145,6 @@
 .theme-sample span:last-child {
   rotate: 15deg;
 }
-.theme-emblem {
-  width: 100%;
-  height: 100%;
-  overflow: visible;
-}
-.theme-emblem .stroke {
-  stroke: currentColor;
-  fill: none;
-}
-.theme-emblem .ink {
-  fill: currentColor;
-}
-.theme-emblem .paper {
-  fill: var(--tile-selected, #fffef9);
-}
-.theme-emblem .cut {
-  fill: var(--tile-fill);
-}
-.theme-emblem .cut-line {
-  fill: none;
-  stroke: var(--tile-fill);
-}
 .theme-bottom,
 .theme-reader-tools {
   justify-content: space-between;

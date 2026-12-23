@@ -1,6 +1,7 @@
 import type { Theme } from "./index";
 export type Option = {
   group: number;
+  symbol?: number;
   version: number;
   title: string;
   bullets: string[];
@@ -31,7 +32,7 @@ export type Voting = {
 };
 export function ranking(round: Round) {
   const scores = round.scores;
-  if (!scores || round.state !== "revealed") return [];
+  if (!scores) return [];
   return round.options
     .map((option, i) => {
       const score = scores[i]!;
@@ -44,3 +45,32 @@ export function ranking(round: Round) {
     })
     .sort((a, b) => b.score - a.score);
 }
+
+// One card per theme. The index always refers to the frozen ballot, never the ranking.
+export function pollCards(options: Option[]) {
+  const cards = new Map<
+    number,
+    {
+      group: number;
+      title: string;
+      symbol: number;
+      whole?: number;
+      items: { text: string; index?: number }[];
+    }
+  >();
+  options.forEach((o, index) => {
+    const card = cards.get(o.group) ?? {
+      group: o.group,
+      title: o.parent ?? o.title,
+      symbol: o.symbol ?? (o.group - 1) % 11,
+      items: [],
+    };
+    if (o.idea === undefined) {
+      card.whole = index;
+      card.items = o.bullets.map((text) => ({ text }));
+    } else card.items.push({ text: o.title, index });
+    cards.set(o.group, card);
+  });
+  return [...cards.values()];
+}
+export type PollCard = ReturnType<typeof pollCards>[number];

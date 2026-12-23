@@ -1,6 +1,9 @@
 import { useState } from "react";
 import { Check, Eye, EyeOff, Play, QrCode, RotateCcw, Square } from "lucide-react";
-import { ranking, type Voting } from "../../../packages/contracts/poll";
+import { VoteResults } from "./vote-results";
+import { PopSounds } from "./sounds";
+import { groupPaints } from "./tile-color";
+import { type Voting } from "../../../packages/contracts/poll";
 import type { Activity } from "../../../packages/contracts/agenda";
 import type { HostSession } from "../../../packages/contracts/collect";
 import { api } from "../api";
@@ -44,6 +47,7 @@ export function Vote({
 }) {
   const path = "workshops/" + id + "/agenda/vote/" + encodeURIComponent(activity.id);
   const { session: data, offline, failure, offset, reload } = useSession<Voting>(path, "host:" + id);
+  const [limit, setLimit] = useState<number>();
   const [basis, setBasis] = useState<string>();
   const [excluded, exclude] = useState<number[]>([]);
   const [ideas, chooseIdeas] = useState<Record<string, number[]>>({});
@@ -55,10 +59,10 @@ export function Vote({
   if (!data) return <p role="status">{failure || "Chargement des thèmes…"}</p>;
   const latest = data.rounds.at(-1);
   const live = latest?.state === "open";
-  const pick = !latest || (prepare && latest.state === "revealed");
+  const pick = !latest || (prepare && !live);
   const round = pick
     ? undefined
-    : latest?.state === "revealed"
+    : !live
       ? (data.rounds.find((x) => x.id === previous) ?? latest)
       : latest;
   const signature = JSON.stringify(data.options.map((o) => [o.group, o.version]));
@@ -67,24 +71,22 @@ export function Vote({
     .filter((o) => !excluded.includes(o.group))
     .map(({ group, version }) => ({ group, version, ideas: ideas[group + "-" + version] }));
   const entries = choices.reduce((n, x) => n + (x.ideas?.length ?? 1), 0);
+  const maximum = Math.min(entries, activity.points);
+  const budget = Math.min(maximum, limit ?? maximum);
   const incomplete = choices.some((x) => x.ideas?.length === 0);
   const disabled = busy || offline;
   const mismatch = data.planRevision !== revision;
-  async function send(action: "open" | "close" | "reveal") {
+  async function send(action: "open" | "close" | "reveal" | "hide") {
     if (!data || busy) return;
-    if (
-      action === "open" &&
-      data.openCollection &&
-      !confirm(
-        "Clôturer la collecte en cours et ouvrir le vote sur les téléphones ? Les contributions seront conservées.",
-      )
-    )
-      return;
-    if (
-      action === "close" &&
-      !confirm("Clôturer le vote ? Les bulletins non validés ne seront plus acceptés.")
-    )
-      return;
+    if (action === "open" || action === "hide") {
+      try {
+        void PopSounds.prepare()
+          .resume()
+          .catch(() => {});
+      } catch {
+        /* Audio facultatif. */
+      }
+    }
     lock(true);
     warn("");
     try {
@@ -92,10 +94,10 @@ export function Vote({
         path,
         "POST",
         action === "open"
-          ? { action, revision, replace: data.openCollection, options: choices }
+          ? { action, revision, replace: data.openCollection, options: choices, budget }
           : { action, id: round?.id },
       );
-      select("");
+      if (action === "open") select("");
       setup(false);
       show(false);
       refresh();
@@ -106,10 +108,13 @@ export function Vote({
       lock(false);
     }
   }
-  const results = round && ranking(round);
+
   return (
     <>
-      <div className="vote-stage live-theme" style={variables(data.theme)}>
+      <div
+        className="vote-stage live-theme"
+        style={{ ...variables(data.theme), ...groupPaints(data.theme) }}
+      >
         <Connection offline={offline} />
         <div className="vote-line">
           <strong>
@@ -121,7 +126,7 @@ export function Vote({
               session={{ minutes: round.minutes, timer: { remaining: 0, until: round.until } }}
             />
           )}
-          {latest?.state === "revealed" && !pick && data.rounds.length > 1 && (
+          {!live && !pick && data.rounds.length > 1 && (
             <select aria-label="Tour affiché" value={round?.id} onChange={(e) => select(e.target.value)}>
               {data.rounds.map((r, i) => (
                 <option value={r.id} key={r.id}>
@@ -142,8 +147,8 @@ export function Vote({
               <div className="vote-line">
                 <span>
                   {choices.length} thème{choices.length > 1 ? "s" : ""} sélectionné
-                  {choices.length > 1 ? "s" : ""} · {activity.points} point
-                  {activity.points > 1 ? "s" : ""} par personne
+                  {choices.length > 1 ? "s" : ""} · {budget} point
+                  {budget > 1 ? "s" : ""} par personne
                 </span>
                 <button
                   disabled={!data.options.length}
@@ -259,6 +264,32 @@ export function Vote({
                 Actualiser le déroulé
               </button>
             )}
+            {entries > 0 && (
+              <div className="vote-line vote-budget">
+                <label>
+                  Points par personne pour ce tour{" "}
+                  <select
+                    disabled={disabled || maximum === 1}
+                    value={budget}
+                    onChange={(e) => setLimit(Number(e.target.value))}
+                  >
+                    {Array.from({ length: maximum }, (_, i) => (
+                      <option key={i} value={i + 1}>
+                        {i + 1}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <span>
+                  {budget === entries && entries > 1
+                    ? "Avec ce réglage, chaque personne devra cocher tous les choix."
+                    : "Un seul point par choix."}
+                </span>
+              </div>
+            )}
+            {data.openCollection && (
+              <p className="vote-rule">L’ouverture du vote clôturera la collecte en cours.</p>
+            )}
             <div className="vote-actions vote-launch">
               <strong>{entries} choix sur le bulletin</strong>
               {latest && <button onClick={() => setup(false)}>Retour aux résultats</button>}
@@ -277,86 +308,55 @@ export function Vote({
         ) : (
           round && (
             <>
-              {round.state !== "revealed" ? (
-                <>
-                  <div className="vote-count" role="status">
-                    <span>{round.state === "open" ? "Vote ouvert" : "Vote clôturé"}</span>
-                    <b>{round.count}</b>bulletin{round.count > 1 ? "s" : ""} reçu
-                    {round.count > 1 ? "s" : ""}
-                    <small>
-                      <EyeOff /> Résultats masqués
-                    </small>
-                  </div>
-                  <div className="vote-actions">
-                    {round.state === "open" ? (
-                      <>
-                        <button className="vote-secondary" onClick={() => show(true)}>
-                          <QrCode />
-                          QR code
-                        </button>
-                        <button
-                          className="dot-primary"
-                          disabled={disabled}
-                          onClick={() => send("close")}
-                        >
-                          <Square />
-                          Clôturer le vote
-                        </button>
-                      </>
-                    ) : (
-                      <button className="dot-primary" disabled={disabled} onClick={() => send("reveal")}>
-                        <Eye />
-                        Révéler les résultats
-                      </button>
-                    )}
-                  </div>
-                </>
-              ) : (
-                <>
-                  <p>
-                    {round.count} votant{round.count > 1 ? "s" : ""} · {round.count * round.points} point
-                    {round.count * round.points > 1 ? "s" : ""} attribué
-                    {round.count * round.points > 1 ? "s" : ""}
-                  </p>
-                  {!round.count ? (
-                    <p>Aucun bulletin validé pendant ce tour.</p>
+              <div className="vote-actions poll-bar">
+                <strong>{live ? "Vote ouvert" : "Vote clôturé"}</strong>
+                {live && (
+                  <button className="vote-secondary" onClick={() => show(true)}>
+                    <QrCode />
+                    QR code
+                  </button>
+                )}
+                <button
+                  className="dot-primary"
+                  disabled={disabled}
+                  onClick={() => send(round.scores ? "hide" : "reveal")}
+                >
+                  {round.scores ? (
+                    <>
+                      <EyeOff />
+                      Masquer les votes
+                    </>
                   ) : (
-                    results?.map(({ option, rank, score, tied }) => (
-                      <div className="vote-result" key={option.group + "-" + option.idea}>
-                        <b>
-                          {rank}
-                          {tied && <small>ex æquo</small>}
-                        </b>
-                        <div>
-                          {option.parent && <span className="vote-parent">{option.parent}</span>}
-                          {option.title}
-                          <div className="vote-track">
-                            <div style={{ width: (100 * score) / (results[0]?.score || 1) + "%" }} />
-                          </div>
-                        </div>
-                        <strong>
-                          {score} pt{score > 1 ? "s" : ""}
-                        </strong>
-                      </div>
-                    ))
+                    <>
+                      <Eye />
+                      Afficher les votes
+                    </>
                   )}
-                  <div className="vote-actions">
-                    <button
-                      className="vote-secondary"
-                      onClick={() => {
-                        setup(true);
-                        setBasis(undefined);
-                        select("");
-                        exclude([]);
-                        chooseIdeas({});
-                      }}
-                    >
-                      <RotateCcw />
-                      Nouveau tour
-                    </button>
-                  </div>
-                </>
-              )}
+                </button>
+                {live ? (
+                  <button className="vote-secondary" disabled={disabled} onClick={() => send("close")}>
+                    <Square />
+                    Clôturer le vote
+                  </button>
+                ) : (
+                  <button
+                    className="vote-secondary"
+                    disabled={disabled}
+                    onClick={() => {
+                      setup(true);
+                      setLimit(undefined);
+                      setBasis(undefined);
+                      select("");
+                      exclude([]);
+                      chooseIdeas({});
+                    }}
+                  >
+                    <RotateCcw />
+                    Nouveau tour
+                  </button>
+                )}
+              </div>
+              <VoteResults key={round.id} round={round} />
             </>
           )
         )}

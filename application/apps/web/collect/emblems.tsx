@@ -1,3 +1,4 @@
+import "./emblems.css";
 // Preserve the original eleven indices in saved workshops. New drawings follow in catalog order.
 export const emblems = [
   <svg

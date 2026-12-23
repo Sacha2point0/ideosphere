@@ -5,7 +5,7 @@ const { makeApp } = require("../dist/apps/api/main");
 const { Store } = require("../dist/apps/api/store");
 const { guestPath } = require("../dist/apps/api/live");
 const { activity } = require("../dist/packages/contracts/agenda");
-const { ranking } = require("../dist/packages/contracts/poll");
+const { ranking, pollCards } = require("../dist/packages/contracts/poll");
 
 test("Gommettes • sélection mixte, gel des contenus, confidentialité, concurrence et nouveau tour", async (t) => {
   delete process.env.DATABASE_URL;
@@ -41,7 +41,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
     agenda = path + "/agenda";
   const first = await call(agenda);
   const second = activity("collect");
-  const vote = { ...activity("vote"), source: second.id };
+  const vote = { ...activity("vote"), source: second.id, points: 2 };
   const plan = { ...first.plan, items: [...first.plan.items, second, vote] };
   await call(agenda, { plan, revision: 0 }, 200, "PUT");
   const poll = agenda + "/vote/" + vote.id;
@@ -70,6 +70,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
       {
         group: n,
         version: 1,
+        symbol: [12, 1, 14][n - 1],
         title: ["Mieux préparer les réunions", "Gérer le temps", "Inviter les bonnes personnes"][n - 1],
         sources: [{ id: uid, text }],
         bullets: (n === 2
@@ -93,6 +94,8 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await call(poll, { ...open, options: [{ group: 1, version: 2 }] }, 409);
   await call(poll, { ...open, replace: undefined }, 409);
   assert.equal((await call(guest)).status, "open");
+  await call(poll, { ...open, budget: 3 }, 400);
+  await call(poll, { ...open, budget: 0 }, 400);
   await call(poll, open);
   const phone = await call(guest);
   assert.equal(phone.status, "open");
@@ -101,6 +104,14 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   assert.deepEqual(
     phone.poll.options.map((x) => x.title),
     ["Mieux préparer les réunions", "Désigner un gardien du temps", "Prévoir des pauses"],
+  );
+  const cards = pollCards(phone.poll.options);
+  assert.equal(cards.length, 2);
+  assert.equal(cards[0].whole, 0);
+  assert.equal(cards[0].symbol, 12);
+  assert.deepEqual(
+    cards[1].items.map((i) => i.index),
+    [1, 2],
   );
   assert.equal(phone.poll.options[1].parent, "Gérer le temps");
   assert.doesNotMatch(
@@ -120,6 +131,8 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await send("a".repeat(48), [3, 0, 0], 403);
   for (const points of [
     [1, 0, 0],
+    [2, 0, 0],
+    [1, 1, 1],
     [4, 0, 0],
     [2, 1],
     [-1, 4, 0],
@@ -127,13 +140,18 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   ])
     await send(token, points, 400);
   await call(agenda + "/open", { revision: 3, activity: id }, 409);
-  await call(poll, { action: "reveal", id: round }, 409);
+  await call(poll, { action: "reveal", id: round });
+  assert.deepEqual((await call(poll)).rounds[0].scores, [0, 0, 0]);
+  await send(token, [1, 1, 0]);
+  assert.deepEqual((await call(poll)).rounds[0].scores, [1, 1, 0]);
+  assert.equal((await call(guest)).status, "open");
+  assert.doesNotMatch(JSON.stringify(await call(guest)), /"(voters|scores|totals)"/);
+  await call(poll, { action: "hide", id: round });
   const more = await Promise.all(Array.from({ length: 8 }, (_, i) => register("Test " + i)));
   await Promise.all([
-    send(token, [3, 0, 0]),
-    send(token, [3, 0, 0]),
-    send(late, [0, 2, 1]),
-    ...more.map((x) => send(x, [1, 1, 1])),
+    send(token, [0, 1, 1]),
+    send(late, [1, 0, 1]),
+    ...more.map((x, i) => send(x, i < 6 ? [1, 1, 0] : [0, 1, 1])),
   ]);
   assert.equal((await send(token)).recorded, true);
   assert.equal((await call(poll)).rounds[0].count, 10);
@@ -145,7 +163,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await send(late, [1, 1, 1], 409);
   await call(poll, { action: "reveal", id: round });
   const result = (await call(poll)).rounds[0];
-  assert.deepEqual(result.scores, [11, 10, 9]);
+  assert.deepEqual(result.scores, [8, 9, 3]);
   assert.deepEqual(
     ranking(result).map((x) => x.rank),
     [1, 2, 3],
@@ -163,10 +181,17 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
   await send(token, [3, 0, 0], 409);
   const next = await call(guest);
   assert.equal(next.poll.options.length, 1);
+  assert.equal(next.poll.points, 1);
+  assert(!("scores" in (await call(poll)).rounds[1]));
   assert.equal(next.poll.options[0].title, "Prévoir des pauses");
   assert.equal((await call(guest + "/ballot", { id: next.poll.id, token })).recorded, false);
   assert.deepEqual((await call(poll)).rounds[0], result);
+  await call(poll, { action: "hide", id: round });
+  assert(!("scores" in (await call(poll)).rounds[0]));
+  await call(poll, { action: "reveal", id: next.poll.id });
   await call(poll, { action: "close", id: next.poll.id });
+  assert.deepEqual((await call(poll)).rounds[1].scores, [0]);
+  await call(poll, { action: "close", id: next.poll.id }, 409);
   await call(agenda + "/open", { revision: 4, activity: second.id });
   assert.equal((await call(guest)).poll, undefined);
   assert.equal((await call(guest)).mobileText, true);
