@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { ArrowDown, ArrowUp, Plus, Trash2, Save } from "lucide-react";
-import type { Activity } from "../../../packages/contracts/agenda";
+import { activity, type Activity } from "../../../packages/contracts/agenda";
 type Template = { template: string; fields: string[]; hints: string[] };
 const storage = "ideosphere.sheet.templates.v1";
 function load(): Template[] {
@@ -21,6 +21,21 @@ export function SheetEditor({
 }) {
   const [models, set] = useState(load),
     [message, say] = useState("");
+  const defaults = activity("sheet", "default");
+  const presets: Template[] = [
+    { template: "Fiche action", fields: defaults.fields, hints: defaults.hints ?? [] },
+    {
+      template: "Fiche projet",
+      fields: ["Objectif", "Public concerné", "Étapes", "Ressources", "Critères de réussite"],
+      hints: [],
+    },
+    {
+      template: "Résolution de problème",
+      fields: ["Problème", "Causes", "Solutions possibles", "Prochaine étape"],
+      hints: [],
+    },
+  ];
+  const choices = [...models, ...presets];
   const template = a.template ?? "Fiche action",
     hints = a.fields.map((_, i) => a.hints?.[i] ?? "");
   const fields = a.fields.map((title, i) => ({ title, hint: hints[i]! }));
@@ -42,35 +57,47 @@ export function SheetEditor({
   }
   return (
     <>
-      {locked && (
-        <p className="hint">
-          Les groupes et les champs sont associés aux fiches existantes. Dupliquez cette séquence pour
-          changer de structure.
-        </p>
-      )}
       <label>
         Modèle de fiche
-        <input maxLength={120} value={template} onChange={(e) => patch({ template: e.target.value })} />
-      </label>
-      {!!models.length && !locked && (
         <select
           aria-label="Charger un modèle"
           value=""
           onChange={(e) => {
-            const t = models[+e.target.value];
-            if (t) patch(t);
+            const t = choices[Number(e.target.value)];
+            if (t) patch({ template: t.template, fields: [...t.fields], hints: [...t.hints] });
           }}
         >
           <option value="" disabled>
-            Charger un modèle…
+            {template || "Choisir un modèle"} · {a.fields.length} champs
           </option>
-          {models.map((t, i) => (
-            <option key={i} value={i}>
-              {t.template}
-            </option>
-          ))}
+          {!!models.length && (
+            <optgroup label="Mes modèles">
+              {models.map((t, i) => (
+                <option key={i} value={i}>
+                  {t.template}
+                </option>
+              ))}
+            </optgroup>
+          )}
+          <optgroup label="Modèles proposés">
+            {presets.map((t, i) => (
+              <option key={i} value={i + models.length}>
+                {t.template}
+              </option>
+            ))}
+          </optgroup>
         </select>
+      </label>
+      {locked && (
+        <p className="hint">
+          Les réponses suivent les champs de même nom. Rétablir un ancien champ restaure ses réponses.
+          Changer les champs renouvelle les QR et demande aux participants de rejoindre leur groupe.
+        </p>
       )}
+      <label>
+        Nom du modèle
+        <input maxLength={120} value={template} onChange={(e) => patch({ template: e.target.value })} />
+      </label>
       {(!a.source || locked) && (
         <details>
           <summary>Sujets des groupes</summary>

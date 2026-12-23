@@ -576,3 +576,139 @@
 .sh .sh-options button:hover {
   outline: 2px solid currentColor;
 }
+
+.sh-manage {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.sh .sh-manage .sh-add-group {
+  background: var(--hi);
+  color: var(--board);
+  padding-inline: 19px;
+}
+.sh .sh-manage .sh-add-group:hover {
+  background: var(--paper);
+}
+.sh .sh-group-card {
+  gap: 6px;
+  padding-top: 12px;
+}
+.sh-group-card > .sh-row button {
+  width: 40px;
+  padding: 0;
+}
+.sh-group-card > .sh-row button:not(:disabled):hover {
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.sh .sh-read-group {
+  display: flex;
+  flex: 1;
+  align-items: stretch;
+  flex-direction: column;
+  text-align: left;
+  padding: 4px;
+  gap: 14px;
+  border-radius: 12px;
+}
+.sh .sh-read-group:hover:not(:disabled) {
+  background: color-mix(in srgb, currentColor 6%, transparent);
+}
+.sh-description {
+  white-space: pre-wrap;
+  line-height: 1.45;
+  margin: 12px 0;
+}
+.group-form {
+  display: grid;
+  gap: 16px;
+  margin-top: 18px;
+  text-align: left;
+}
+.group-form > label {
+  display: grid;
+  gap: 6px;
+  font-weight: 700;
+}
+.sh .group-form :is(input, textarea, select) {
+  margin: 0;
+  width: 100%;
+  font-weight: 500;
+  min-width: 0;
+}
+.group-form .group-choices {
+  max-height: 30vh;
+  overflow: auto;
+  display: grid;
+  gap: 6px;
+}
+.group-form .group-choices label {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 12px;
+  background: #f6f3f8;
+  border-radius: 12px;
+  cursor: pointer;
+}
+.group-form .group-choices label:has(:checked) {
+  background: #ece0fa;
+  box-shadow: inset 0 0 0 2px #7836a3;
+}
+.sh .group-form .group-choices input {
+  width: 20px;
+  height: 20px;
+  min-width: 20px;
+  flex: none;
+  accent-color: #762595;
+}
+.sh .group-choices span {
+  display: block;
+  flex: 1;
+  font-weight: 650;
+}
+.sh .group-choices small {
+  margin: 0 0 4px;
+  color: #62546c;
+  font-size: 14px;
+}
+.group-form footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+}
+.sh .group-form .primary {
+  background: #24042d;
+  color: white;
+  border-radius: 12px;
+}
+.sh .group-form .primary:hover:not(:disabled) {
+  background: #70259c;
+}
+.collect-dialog .group-form label {
+  margin: 0;
+}
+.collect-dialog .group-form textarea {
+  min-height: 74px;
+}
+.collect-dialog .group-form footer {
+  position: sticky;
+  bottom: 0;
+  background: var(--surface);
+  padding: 10px 0;
+  border-top: 1px solid var(--line);
+  margin: 0;
+}
+.collect-dialog.roomy:has(.group-form) {
+  width: min(92vw, 660px);
+}
+.collect-dialog .group-form footer button {
+  width: auto;
+  flex: none;
+  white-space: nowrap;
+  padding-inline: 18px;
+}
+.collect-dialog .group-form footer {
+  flex-wrap: wrap;
+}

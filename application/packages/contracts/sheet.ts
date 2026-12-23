@@ -15,11 +15,19 @@ export type SheetTopic = {
   rank?: number;
   result?: string;
 };
-export type TopicSet = { id: string; label: string; items: SheetTopic[] };
-export type GroupSheet = { topics?: SheetTopic[]; cells: Cell[]; suggestions: Proposal[] };
+export type TopicSet = { source?: string; id: string; label: string; items: SheetTopic[] };
+export type GroupSheet = {
+  description?: string;
+  set?: string;
+  topics?: SheetTopic[];
+  cells: Cell[];
+  suggestions: Proposal[];
+};
 export type SheetSnapshot = {
   channel: string;
   sharing: string | null;
+  removed?: string;
+  planRevision: number;
   sets?: TopicSet[];
   now: number;
   revision: number;

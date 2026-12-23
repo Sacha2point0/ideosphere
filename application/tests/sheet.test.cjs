@@ -127,6 +127,27 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   await post({ action: "get" }, 409);
   assert.equal((await call(route)).groups[0].cells[0].text, "Essai vendredi");
   assert.equal((await call("workshops"))[0].status, "open");
+  const saveGroup = async (change) =>
+    call(route + "/groups", { revision: (await call(agenda)).revision, change });
+  const old = (await call(route)).info.run;
+  await saveGroup({ action: "save", title: "Suivi", description: "Mesurer les résultats" });
+  assert.equal((await call(route)).groups[2].description, "Mesurer les résultats");
+  await call(route + "/groups", { revision: 4, change: { action: "remove", index: 0 } }, 409);
+  await saveGroup({ action: "remove", index: 0 });
+  assert.notEqual((await call(route)).info.run, old);
+  await saveGroup({ action: "restore" });
+  assert.equal((await call(route)).groups[2].cells[0].text, "Essai vendredi");
+  const prev = await call(agenda);
+  const a = prev.plan.items.find((x) => x.id === sheet.id);
+  const fields = a.fields;
+  a.fields = ["Objectif"];
+  a.hints = [];
+  a.source = prev.plan.items[0].id;
+  await call(agenda, { plan: prev.plan, revision: prev.revision }, 200, "PUT");
+  assert.equal((await call(route)).groups[2].cells[0].text, "");
+  a.fields = fields;
+  await call(agenda, { plan: prev.plan, revision: prev.revision + 1 }, 200, "PUT");
+  assert.equal((await call(route)).groups[2].cells[0].text, "Essai vendredi");
 });
 
 test("QR de groupe • conserve l’invitation et limite le raccourci à sa fiche", () => {

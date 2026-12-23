@@ -13,6 +13,7 @@ import {
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { bookFor, makeBook, info, snapshot } from "./sheet";
+import { groupEdit, modifyGroup, changeTemplate } from "./sheet-groups";
 import { assignment, resolveSubjects, topicSets } from "./sheet-topics";
 import { activePoll, available, control, hostRound, startPoll } from "./poll";
 import type { Voting } from "../../packages/contracts/poll";
@@ -133,6 +134,21 @@ async function group(query: Store["query"], id: string, lock = false) {
   if (!root) throw new NotFoundException("Atelier introuvable.");
   return { root, rows };
 }
+function choices(root: Row, rows: Row[], activity: string) {
+  const list = root.data.agenda?.plan.items ?? [];
+  const pos = list.findIndex((x) => x.kind === "sheet" && x.id === activity);
+  if (pos < 0) throw new NotFoundException("Fiche introuvable.");
+  return list
+    .slice(0, pos)
+    .flatMap((a, i) =>
+      topicSets(root, rows, { ...list[pos]!, source: a.id }).map((set) => ({
+        ...set,
+        source: a.id,
+        label: i + 1 + ". " + a.title + (a.kind === "vote" ? " · " + set.label : ""),
+      })),
+    )
+    .filter((s) => s.items.length);
+}
 function verify(root: Row, revision: number) {
   if ((root.data.agenda?.revision ?? 0) !== revision)
     throw new ConflictException(
@@ -186,24 +202,16 @@ export class AgendaController {
       throw new BadRequestException(
         "Le contexte de l’atelier et celui de chaque collecte doivent tenir ensemble en 3 000 caractères.",
       );
-    return this.store.transaction(async (query) => {
+    const saved = await this.store.transaction(async (query) => {
       const { root, rows } = await group(query, id, true);
       verify(root, revision);
       const old = state(root, rows, this.live.sharedWorkshop?.id);
       for (const b of root.data.books ?? []) {
         const prev = old.plan.items.find((a) => a.id === b.activity),
           next = plan.items.find((a) => a.id === b.activity);
-        if (
-          !prev ||
-          !next ||
-          next.kind !== "sheet" ||
-          prev.groups !== next.groups ||
-          prev.source !== next.source ||
-          JSON.stringify(prev.fields) !== JSON.stringify(next.fields)
-        )
-          throw new ConflictException(
-            "Conservez les champs et groupes des fiches ouvertes. Dupliquez l’activité pour changer de structure.",
-          );
+        if (!prev || !next || next.kind !== "sheet" || prev.groups !== next.groups)
+          throw new ConflictException("Modifiez les groupes existants depuis la mosaïque.");
+        changeTemplate(b, prev, next);
       }
       for (const poll of root.data.polls ?? []) {
         if (
@@ -239,8 +247,54 @@ export class AgendaController {
         id,
         JSON.stringify(root.data),
       ]);
-      return state(root, rows, this.live.sharedWorkshop?.id);
+      return { plan: state(root, rows, this.live.sharedWorkshop?.id), code: root.code };
     });
+    this.live.notify(id, saved.code, true);
+    return saved.plan;
+  }
+  @Get("sheet/:activity/topics")
+  async choices(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string) {
+    const { root, rows } = await group(this.store.query.bind(this.store), id);
+    return choices(root, rows, activity);
+  }
+  @Post("sheet/:activity/groups")
+  async groups(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("activity") activity: string,
+    @Body() body: unknown,
+  ) {
+    const parsed = z.union([groupEdit, z.strictObject({ revision: version, assignment })]).safeParse(body);
+    if (!parsed.success) throw new BadRequestException("Vérifiez les informations du groupe.");
+    const code = await this.store.transaction(async (q) => {
+      const { root, rows } = await group(q, id, true);
+      verify(root, parsed.data.revision);
+      const agenda = root.data.agenda;
+      const a = agenda?.plan.items.find((x) => x.kind === "sheet" && x.id === activity);
+      if (!agenda || !a) throw new NotFoundException("Fiche introuvable.");
+      let b = bookFor(root.data, activity);
+      if (!b) {
+        b = makeBook(a);
+        b.draft = true;
+        (root.data.books ??= []).push(b);
+      }
+      if ("assignment" in parsed.data) {
+        const dist = parsed.data.assignment;
+        const assigned = resolveSubjects(topicSets(root, rows, a), dist, a.groups);
+        a.subjects = assigned.map((x) => x.title);
+        b.groups.forEach((g, i) => {
+          g.topics = assigned[i]!.topics;
+          g.set = dist.set;
+        });
+      } else modifyGroup(a, b, parsed.data.change, choices(root, rows, activity));
+      agenda.revision++;
+      await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+        root.id,
+        JSON.stringify(root.data),
+      ]);
+      return root.code;
+    });
+    this.live.notify(id, code, true);
+    return { ok: true };
   }
   @Get("sheet/:activity")
   async sheets(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string) {
@@ -250,13 +304,15 @@ export class AgendaController {
     const b = bookFor(root.data, activity) ?? makeBook(a);
     return {
       channel: activity,
-      sets: a.source && !bookFor(root.data, activity) ? topicSets(root, rows, a) : undefined,
+      planRevision: root.data.agenda?.revision ?? 0,
+      removed: b.archived?.at(-1)?.title,
+      sets: a.source ? topicSets(root, rows, a) : undefined,
       sharing: b.open ? this.live.url(root.code) : null,
       revision: root.revision,
       now: Date.now(),
       info: info(a, b),
       groups: b.groups.map(snapshot),
-      started: !!bookFor(root.data, activity),
+      started: !!bookFor(root.data, activity) && !b.draft,
     };
   }
   @Post("sheet/:activity")
@@ -279,7 +335,13 @@ export class AgendaController {
       verify(root, cmd.data.revision);
       const agenda = root.data.agenda,
         a = agenda?.plan.items.find((x) => x.kind === "sheet" && x.id === activity);
-      if (!agenda || !a || (cmd.data.open && !bookFor(root.data, activity) && issue(a, agenda.plan.items)))
+      if (
+        !agenda ||
+        !a ||
+        (cmd.data.open &&
+          (!bookFor(root.data, activity) || bookFor(root.data, activity)?.draft) &&
+          issue(a, agenda.plan.items))
+      )
         throw new BadRequestException("Vérifiez la fiche dans le déroulé.");
       if (
         activePoll(root.data)?.state === "open" ||
@@ -298,13 +360,21 @@ export class AgendaController {
         }
         if (!b) {
           b = makeBook(a);
-          if (a.source) {
-            const assigned = resolveSubjects(topicSets(root, rows, a), cmd.data.assignment, a.groups);
-            a.subjects = assigned.map((x) => x.title);
-            b.groups.forEach((g, i) => (g.topics = assigned[i]!.topics));
-          }
+          b.draft = true;
           (root.data.books ??= []).push(b);
         }
+        if (b.draft && a.source) {
+          if (cmd.data.assignment) {
+            const assigned = resolveSubjects(topicSets(root, rows, a), cmd.data.assignment, a.groups);
+            a.subjects = assigned.map((x) => x.title);
+            b.groups.forEach((g, i) => {
+              g.topics = assigned[i]!.topics;
+              g.set = cmd.data.assignment!.set;
+            });
+          } else if (!b.groups.every((g) => g.topics?.length))
+            throw new BadRequestException("Affectez un sujet à chaque groupe.");
+        }
+        b.draft = false;
         b.run = randomUUID();
         b.open = true;
         b.until = a.timer ? Date.now() + a.minutes * 60000 : null;

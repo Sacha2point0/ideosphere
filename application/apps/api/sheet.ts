@@ -15,13 +15,23 @@ import type { Request } from "express";
 import { structured } from "./structured";
 import { Recordings } from "./audio";
 type History = { past: Entry[]; next: Entry[]; value: Entry; version: number };
+type StoredGroup = {
+  description?: string;
+  set?: string;
+  topics?: GroupSheet["topics"];
+  fields: History[];
+  suggestions: Proposal[];
+  retired?: { name: string; field: History; suggestions: Proposal[] }[];
+};
 export type Book = {
+  draft?: boolean;
+  archived?: { group: StoredGroup; title: string }[];
   activity: string;
   run: string;
   open: boolean;
   until: number | null;
   members: Record<string, number>;
-  groups: { topics?: GroupSheet["topics"]; fields: History[]; suggestions: Proposal[] }[];
+  groups: StoredGroup[];
 };
 export const bookFor = (data: SessionData, id = data.agenda?.active) =>
   data.books?.find((b) => b.activity === id);
@@ -66,6 +76,8 @@ export function info(a: Activity, b: Book): SheetInfo {
 export function snapshot(g: Book["groups"][number]): GroupSheet {
   return {
     topics: g.topics,
+    description: g.description,
+    set: g.set,
     cells: g.fields.map((h) => ({
       ...h.value,
       version: h.version,
@@ -243,6 +255,7 @@ export async function assistSheet(
         question: a.prompt,
         context: [before.row.data.agenda?.plan.context, a.context].filter(Boolean).join("\n"),
         subject: a.subjects?.[e.group],
+        description: group.description,
         // Only the assigned group's evidence is used. It is context, never a new contribution.
         earlierWork: group.topics
           ?.map((t) => [t.title, ...t.ideas, ...t.pops].join("\n"))

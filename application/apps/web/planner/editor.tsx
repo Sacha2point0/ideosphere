@@ -485,7 +485,6 @@ function Editor({
               Origine des sujets
               <select
                 value={a.source}
-                disabled={!!sync?.state?.usedSheets?.includes(a.id)}
                 onChange={(e) => patch({ source: e.target.value })}
               >
                 <option value="">Sujets libres</option>
@@ -504,9 +503,12 @@ function Editor({
                   )}
               </select>
             </label>
-            {a.source && !sync?.state?.usedSheets?.includes(a.id) && (
+            {!plan.items.slice(0, plan.items.findIndex((x) => x.id === a.id)).some((x) => x.kind === "collect" || x.kind === "vote") && (
+              <p className="hint">Ajoutez une collecte ou une priorisation avant cette activité pour proposer d’autres sujets.</p>
+            )}
+            {a.source && (
               <p className="hint">
-                Vous répartirez les sujets entre les groupes avant d’ouvrir les fiches.
+                Répartissez les sujets en séance. Les affectations existantes restent modifiables dans la mosaïque.
               </p>
             )}
             <SheetEditor a={a} patch={patch} locked={!!sync?.state?.usedSheets?.includes(a.id)} />

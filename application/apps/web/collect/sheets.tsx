@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutGrid,
+  Plus,
+  Trash2,
   QrCode,
   PanelsTopLeft,
   Columns3,
@@ -26,6 +28,7 @@ import {
   type GroupSheet,
   type Cell,
 } from "../../../packages/contracts/sheet";
+import { GroupEditor, type GroupChange } from "./sheet-group-editor";
 import { api } from "../api";
 import { QR } from "./controls";
 import { Invitation } from "./vote";
@@ -246,6 +249,7 @@ function exportBook(info: SheetInfo, groups: GroupSheet[]) {
     ...groups.flatMap((g, i) => [
       "",
       label(i) + " · " + subject(info, i),
+      ...(g.description ? [g.description] : []),
       ...(g.topics ?? []).flatMap((t) => [t.title, ...t.ideas, ...t.pops.map((p) => "Pop · " + p)]),
       ...g.cells.map(
         (c, k) => info.fields[k] + "\n" + (c.text || "—") + (c.source ? "\nSource · " + c.source : ""),
@@ -284,6 +288,8 @@ export function SheetHost({
     [error, warn] = useState(""),
     [busy, lock] = useState(false);
   const [assignment, assign] = useState<Distribution>();
+  const [editing, edit] = useState<{ index?: number; revision: number; remove?: boolean }>();
+  const [bulk, setBulk] = useState<boolean>();
   const [large, enlarge] = useState<number>();
   const [invite, setInvite] = useState(false);
   useEffect(() => {
@@ -310,21 +316,52 @@ export function SheetHost({
     n = groups.length,
     i = Math.min(index, n - 1),
     open = agenda.sessions.find((s) => s.status === "open");
-  const preparing = !!activity.source && !started;
+  const preparing = !!activity.source && (bulk ?? (!started && !groups.some((g) => g.topics?.length)));
+  const distribution = assignment
+    ? { set: assignment.set, groups: assignment.groups.map(({ title, keys }) => ({ title, keys })) }
+    : undefined;
+  const revision = data.planRevision;
+  async function saveGroup(change?: GroupChange) {
+    if (busy) return;
+    lock(true);
+    warn("");
+    try {
+      await api(path + "/groups", "POST", {
+        revision: editing?.revision ?? revision,
+        ...(change ? { change } : { assignment: distribution }),
+      });
+      edit(undefined);
+      show(0);
+      setBulk(false);
+      assign(undefined);
+      refresh();
+      reload();
+    } catch (e) {
+      warn(message(e));
+    } finally {
+      lock(false);
+    }
+  }
+  function closeEditor() {
+    if (!busy) {
+      edit(undefined);
+      warn("");
+    }
+  }
   const vote = agenda.plan.items.find((x) => x.id === activity.source)?.kind === "vote";
   async function launch() {
     lock(true);
     warn("");
     try {
       await api(path, "POST", {
-        revision: agenda.revision,
+        revision,
         open: !info.open,
         replace: open?.id,
-        assignment:
-          preparing && assignment
-            ? { set: assignment.set, groups: assignment.groups.map(({ title, keys }) => ({ title, keys })) }
-            : undefined,
+        assignment: preparing ? distribution : undefined,
       });
+      setBulk(false);
+      show(0);
+      assign(undefined);
     } catch (e) {
       warn(message(e));
     } finally {
@@ -336,7 +373,7 @@ export function SheetHost({
   function fields(j: number, only?: number) {
     return (
       <Fields
-        key={j + "-" + only}
+        key={info.run + "-" + j + "-" + only}
         only={only}
         g={groups[j]!}
         info={info}
@@ -370,16 +407,66 @@ export function SheetHost({
           <h1>{info.prompt}</h1>
         </div>
         <div>
-          {!preparing &&
-            tabs.map((Icon, k) => (
-              <button key={k} aria-pressed={view === k} onClick={() => show(k)}>
-                <Icon />
-                {["Mosaïque", "Présentation", "Comparaison", "QR par groupe"][k]}
-              </button>
-            ))}
+          {activity.source && (
+            <button aria-pressed={preparing} onClick={() => setBulk(true)}>
+              Répartition
+            </button>
+          )}
+          {tabs.map((Icon, k) => (
+            <button
+              key={k}
+              aria-pressed={!preparing && view === k}
+              onClick={() => {
+                setBulk(false);
+                show(k);
+              }}
+            >
+              <Icon />
+              {["Mosaïque", "Présentation", "Comparaison", "QR par groupe"][k]}
+            </button>
+          ))}
         </div>
       </div>
-      {error && <p role="alert">{error}</p>}
+      {error && !editing && <p role="alert">{error}</p>}
+      {editing &&
+        (editing.remove && editing.index !== undefined ? (
+          <Dialog title="Supprimer ce groupe ?" close={closeEditor}>
+            <div className="group-form">
+              <strong>{subject(info, editing.index)}</strong>
+              <p>
+                La fiche et ses réponses pourront être rétablies depuis la mosaïque.
+                {info.open
+                  ? " Les QR codes seront renouvelés. Demandez à chacun d’enregistrer sa réponse avant de rejoindre à nouveau son groupe."
+                  : ""}
+              </p>
+              {error && <p role="alert">{error}</p>}
+              <footer>
+                <button className="subtle" disabled={busy} onClick={closeEditor}>
+                  Annuler
+                </button>
+                <button
+                  className="primary"
+                  disabled={busy}
+                  onClick={() => saveGroup({ action: "remove", index: editing.index! })}
+                >
+                  Supprimer le groupe
+                </button>
+              </footer>
+            </div>
+          </Dialog>
+        ) : (
+          <GroupEditor
+            index={editing.index}
+            path={path}
+            source={activity.source}
+            group={editing.index === undefined ? undefined : groups[editing.index]}
+            initial={editing.index === undefined ? "" : (info.subjects?.[editing.index] ?? "")}
+            save={saveGroup}
+            busy={busy}
+            error={error}
+            close={closeEditor}
+          />
+        ))}
       {preparing ? (
         <Assign
           sets={data.sets ?? []}
@@ -478,38 +565,87 @@ export function SheetHost({
                   <Progress g={groups[i]!} />
                 </aside>
                 <div>
+                  {groups[i]!.description && <p className="sh-description">{groups[i]!.description}</p>}
                   <Topics topics={groups[i]!.topics} />
                   {fields(i)}
                 </div>
               </div>
             </>
           ) : (
-            <div className="sh-grid">
-              {groups.map((g, j) =>
-                view === 0 ? (
-                  <button className="sh-tile" key={j} style={tileColor(j + 1)} onClick={() => present(j)}>
-                    <Cap info={info} j={j} />
-                    <div className="sh-headline">
-                      <h2>{subject(info, j)}</h2>
-                      {icon(j)}
-                    </div>
-                    <div className="sh-excerpt">
-                      {g.cells[0]?.text || "En attente d’une première réponse"}
-                    </div>
-                    <Progress g={g} />
-                  </button>
-                ) : (
-                  <div className="sh-tile" key={j} style={tileColor(j + 1)}>
-                    <button onClick={() => present(j)}>
-                      {label(j)}
-                      <ChevronRight />
+            <>
+              {view === 0 && (
+                <div className="sh-manage">
+                  {data.removed !== undefined && (
+                    <button
+                      disabled={busy || offline || n >= 60}
+                      onClick={() => saveGroup({ action: "restore" })}
+                    >
+                      <Undo2 /> Rétablir le groupe supprimé
                     </button>
-                    <h2>{subject(info, j)}</h2>
-                    {fields(j, field)}
-                  </div>
-                ),
+                  )}
+                  <button
+                    className="sh-add-group"
+                    disabled={busy || offline || n >= 60}
+                    onClick={() => edit({ revision })}
+                  >
+                    <Plus />
+                    Ajouter un groupe
+                  </button>
+                </div>
               )}
-            </div>
+              <div className="sh-grid">
+                {groups.map((g, j) =>
+                  view === 0 ? (
+                    <div className="sh-tile sh-group-card" key={j} style={tileColor(j + 1)}>
+                      <div className="sh-row">
+                        <b>{label(j)}</b>
+                        <div>
+                          <span>
+                            <Users />
+                            {info.people[j]}
+                          </span>
+                          <button
+                            aria-label={"Modifier le groupe " + (j + 1)}
+                            title="Modifier le groupe"
+                            disabled={busy || offline}
+                            onClick={() => edit({ index: j, revision })}
+                          >
+                            <PenLine />
+                          </button>
+                          <button
+                            aria-label={"Supprimer le groupe " + (j + 1)}
+                            title="Supprimer le groupe"
+                            disabled={busy || offline || n === 1}
+                            onClick={() => edit({ index: j, revision, remove: true })}
+                          >
+                            <Trash2 />
+                          </button>
+                        </div>
+                      </div>
+                      <button className="sh-read-group" onClick={() => present(j)}>
+                        <div className="sh-headline">
+                          <h2>{subject(info, j)}</h2>
+                          {icon(j)}
+                        </div>
+                        <div className="sh-excerpt">
+                          {g.cells[0]?.text || g.description || "En attente d’une première réponse"}
+                        </div>
+                        <Progress g={g} />
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="sh-tile" key={j} style={tileColor(j + 1)}>
+                      <button onClick={() => present(j)}>
+                        {label(j)}
+                        <ChevronRight />
+                      </button>
+                      <h2>{subject(info, j)}</h2>
+                      {fields(j, field)}
+                    </div>
+                  ),
+                )}
+              </div>
+            </>
           )}
         </>
       )}
@@ -535,25 +671,35 @@ export function SheetHost({
           />
         )}
         <div>
+          {preparing && (
+            <button
+              disabled={busy || offline || !ready(data.sets ?? [], assignment, n)}
+              onClick={() => saveGroup()}
+            >
+              Appliquer à la mosaïque
+            </button>
+          )}
           {!preparing && (
             <button onClick={() => exportBook(info, groups)}>
               <Download />
               Exporter
             </button>
           )}
-          <button
-            disabled={busy || offline || (preparing && !ready(data.sets ?? [], assignment, n))}
-            className="sh-main"
-            onClick={launch}
-          >
-            {info.open
-              ? "Fermer les fiches"
-              : open
-                ? "Clôturer la collecte et ouvrir les fiches"
-                : started
-                  ? "Rouvrir les fiches"
-                  : "Ouvrir les fiches"}
-          </button>
+          {!(preparing && started) && (
+            <button
+              disabled={busy || offline || (preparing && !ready(data.sets ?? [], assignment, n))}
+              className="sh-main"
+              onClick={launch}
+            >
+              {info.open
+                ? "Fermer les fiches"
+                : open
+                  ? "Clôturer la collecte et ouvrir les fiches"
+                  : started
+                    ? "Rouvrir les fiches"
+                    : "Ouvrir les fiches"}
+            </button>
+          )}
         </div>
       </div>
     </div>
@@ -854,6 +1000,7 @@ export function SheetPhone(props: Access & { revision: number; reset: () => void
             <h2>{subject(info, index)}</h2>
             <Progress g={g} />
           </div>
+          {g.description && <p className="sh-description">{g.description}</p>}
           <Topics topics={g.topics} />
           {info.audio !== "off" && <SheetAudio {...props} index={index} block={block} sync={sync} />}
           <Fields g={g} info={info} canEdit={info.text} send={(body) => send(index, body)} />
