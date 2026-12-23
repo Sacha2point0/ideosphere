@@ -6,8 +6,7 @@ import {
   QrCode,
   Maximize2,
   FileText,
-  PanelsTopLeft,
-  Columns3,
+  X,
   Users,
   ChevronRight,
   ChevronLeft,
@@ -36,7 +35,7 @@ import { QR } from "./controls";
 import { Invitation } from "./vote";
 import { Clock, Connection, Dialog, message, useSession } from "./shared";
 import { tileColor, groupPaints } from "./tile-color";
-import { emblems } from "./emblems";
+import { duration, levelMeter } from "./phone-audio";
 import { Assign, Topics, ready, type Distribution } from "./sheet-topics";
 import "./sheets.css";
 
@@ -72,13 +71,13 @@ function Fields({
   info,
   send,
   canEdit,
-  only,
+  onEditing,
 }: {
   g: GroupSheet;
   info: SheetInfo;
   send: Command;
   canEdit: boolean;
-  only?: number;
+  onEditing?: (active: boolean) => void;
 }) {
   const [draft, set] = useState<{ field: number; text: string; version: number }>(),
     [prompt, instruct] = useState(""),
@@ -102,8 +101,13 @@ function Fields({
       lock.current = false;
     }
   }
+  useEffect(() => {
+    onEditing?.(!!draft || busy);
+    return () => onEditing?.(false);
+  }, [!!draft, busy, onEditing]);
+  const stale = g.suggestions.some((p) => p.version !== g.cells[p.field]?.version);
+  const duplicate = new Set(g.suggestions.map((p) => p.field)).size < g.suggestions.length;
   function field(c: Cell, k: number) {
-    if (only !== undefined && only !== k) return null;
     const edit = draft?.field === k;
     const cmd = { field: k, version: c.version };
     return (
@@ -238,6 +242,27 @@ function Fields({
   }
   return (
     <>
+      {!draft && g.suggestions.length > 1 && (
+        <div className="sh-validate">
+          <b>{g.suggestions.length} propositions à relire</b>
+          {stale || duplicate ? (
+            <p>
+              {stale
+                ? "Une réponse a changé. Vérifiez la proposition concernée."
+                : "Plusieurs propositions concernent le même champ. Écartez les variantes à ne pas retenir."}
+            </p>
+          ) : (
+            <button
+              className="sh-main"
+              disabled={busy}
+              onClick={() => act({ action: "applyAll", ids: g.suggestions.map((p) => p.id) })}
+            >
+              <Check />
+              Tout valider
+            </button>
+          )}
+        </div>
+      )}
       {g.cells.map(field)}
       {busy && <p role="status">Traitement en cours…</p>}
       {error && <p role="alert">{error}</p>}
@@ -283,42 +308,52 @@ export function SheetHost({
     offline,
     offset,
     failure,
-  } = useSession<SheetSnapshot & { started: boolean }>(path, "host:" + id);
+  } = useSession<SheetSnapshot & { started: boolean; stored: boolean }>(path, "host:" + id);
   const [view, show] = useState(0),
     [index, pick] = useState(0),
-    [field, compare] = useState(0),
+    [editingField, setEditingField] = useState(false),
     [error, warn] = useState(""),
     [busy, lock] = useState(false);
   const [assignment, assign] = useState<Distribution>();
   const [editing, edit] = useState<{ index?: number; revision: number; remove?: boolean }>();
-  const [bulk, setBulk] = useState<boolean>();
+  const [bulk, setBulk] = useState(false);
   const [large, enlarge] = useState<number>();
   const [invite, setInvite] = useState(false);
   useEffect(() => {
     if (data?.sharing) setInvite(false);
     enlarge(undefined);
   }, [data?.sharing, data?.info.linkId, data?.info.open]);
-  const touch = useRef(0);
+  const touch = useRef<{ x: number; y: number } | undefined>(undefined);
+  const stage = useRef<HTMLDivElement>(null);
   function present(j: number) {
     pick(j);
     show(1);
+    stage.current?.closest(".sequence-screen")?.scrollTo(0, 0);
   }
   useEffect(() => {
     function step(e: KeyboardEvent) {
-      if (view !== 1 || !data || /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName)) return;
+      if (
+        view !== 1 ||
+        editingField ||
+        !data ||
+        document.querySelector("dialog[open]") ||
+        /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName)
+      )
+        return;
+      if (e.key === "Escape") show(0);
       const n = data.groups.length;
       if (e.key === "ArrowLeft" || e.key === "ArrowRight")
         pick((j) => (j + n + (e.key === "ArrowLeft" ? -1 : 1)) % n);
     }
     window.addEventListener("keydown", step);
     return () => window.removeEventListener("keydown", step);
-  }, [view, data]);
+  }, [view, data, editingField]);
   if (!data) return <p>{failure || "Chargement des fiches…"}</p>;
   const { groups, info, started } = data,
     n = groups.length,
     i = Math.min(index, n - 1),
     open = agenda.sessions.find((s) => s.status === "open");
-  const preparing = !!activity.source && (bulk ?? (!started && !groups.some((g) => g.topics?.length)));
+  const preparing = !!activity.source && bulk;
   const distribution = assignment
     ? { set: assignment.set, groups: assignment.groups.map(({ title, keys }) => ({ title, keys })) }
     : undefined;
@@ -352,6 +387,12 @@ export function SheetHost({
   }
   const vote = agenda.plan.items.find((x) => x.id === activity.source)?.kind === "vote";
   async function launch() {
+    if (!started && !preparing && activity.source && groups.some((g) => !g.topics?.length)) {
+      show(0);
+      setBulk(true);
+      warn("");
+      return;
+    }
     lock(true);
     warn("");
     try {
@@ -372,20 +413,25 @@ export function SheetHost({
       lock(false);
     }
   }
-  function fields(j: number, only?: number) {
+  function fields(j: number) {
     return (
       <Fields
-        key={info.run + "-" + j + "-" + only}
-        only={only}
+        key={(data!.stored ? info.run : "draft") + "-" + j}
+        onEditing={setEditingField}
         g={groups[j]!}
         info={info}
-        canEdit={started}
+        canEdit={!offline}
         send={async (body) => {
           try {
             await api(
               root + "/sheet",
               "POST",
-              { ...body, group: j, run: info.run },
+              {
+                ...body,
+                group: j,
+                run: info.run,
+                initial: data!.stored ? undefined : { activity: activity.id, revision },
+              },
               AbortSignal.timeout(180000),
             );
             return true;
@@ -396,7 +442,7 @@ export function SheetHost({
       />
     );
   }
-  const tabs = [LayoutGrid, PanelsTopLeft, Columns3];
+
   const sharing = !offline ? data.sharing : null;
   const code = (j: number) => (
     <QR
@@ -406,9 +452,9 @@ export function SheetHost({
       }
     />
   );
-  const icon = (j: number) => emblems[[12, 1, 6, 14, 3, 11][j % 6]!];
+
   return (
-    <div className="sh sh-host" style={groupPaints(agenda.colors)}>
+    <div ref={stage} className="sh sh-host" style={groupPaints(agenda.colors)}>
       <Connection offline={offline} />
       <div className="sh-row sh-head">
         <div>
@@ -416,24 +462,17 @@ export function SheetHost({
           <h1>{info.prompt}</h1>
         </div>
         <div>
-          {activity.source && (
-            <button aria-pressed={preparing} onClick={() => setBulk(true)}>
-              Répartition
-            </button>
-          )}
-          {tabs.map((Icon, k) => (
+          {activity.source && !view && (
             <button
-              key={k}
-              aria-pressed={!preparing && view === k}
+              aria-pressed={preparing}
               onClick={() => {
-                setBulk(false);
-                show(k);
+                warn("");
+                setBulk(!bulk);
               }}
             >
-              <Icon />
-              {["Mosaïque", "Présentation", "Comparaison"][k]}
+              {preparing ? "Retour aux fiches" : "Répartition"}
             </button>
-          ))}
+          )}
         </div>
       </div>
       {error && !editing && <p role="alert">{error}</p>}
@@ -487,15 +526,6 @@ export function SheetHost({
         />
       ) : (
         <>
-          {view === 2 && (
-            <select aria-label="Champ à comparer" value={field} onChange={(e) => compare(+e.target.value)}>
-              {info.fields.map((t, k) => (
-                <option key={k} value={k}>
-                  {t}
-                </option>
-              ))}
-            </select>
-          )}
           {invite && (
             <Invitation
               id={id}
@@ -515,39 +545,92 @@ export function SheetHost({
           )}
           {view === 1 ? (
             <>
-              <div className="sh-row">
-                <button onClick={() => pick((i + n - 1) % n)}>
-                  <ChevronLeft />
-                  Précédent
+              <div className="sh-carousel-nav">
+                <button disabled={editingField} onClick={() => show(0)}>
+                  <LayoutGrid />
+                  Retour aux fiches
                 </button>
-                {i + 1} / {n}
-                <button onClick={() => pick((i + 1) % n)}>
-                  Suivant
-                  <ChevronRight />
+                <div>
+                  <button
+                    disabled={editingField || n < 2}
+                    aria-label="Groupe précédent"
+                    onClick={() => pick((i + n - 1) % n)}
+                  >
+                    <ChevronLeft />
+                  </button>
+                  <b aria-live="polite">
+                    {i + 1} / {n}
+                  </b>
+                  <button
+                    disabled={editingField || n < 2}
+                    aria-label="Groupe suivant"
+                    onClick={() => pick((i + 1) % n)}
+                  >
+                    <ChevronRight />
+                  </button>
+                </div>
+                <button disabled={editingField} aria-label="Fermer le carrousel" onClick={() => show(0)}>
+                  <X />
                 </button>
               </div>
               <div
-                className="sh-detail"
-                key={i}
-                style={tileColor(i + 1)}
-                onTouchStart={(e) => (touch.current = e.touches[0]!.clientX)}
+                className="sh-carousel"
+                onTouchStart={(e) => {
+                  touch.current = (e.target as HTMLElement).closest("textarea,input,button")
+                    ? undefined
+                    : { x: e.touches[0]!.clientX, y: e.touches[0]!.clientY };
+                }}
                 onTouchEnd={(e) => {
-                  const delta = e.changedTouches[0]!.clientX - touch.current;
-                  if (Math.abs(delta) > 65 && !(e.target as HTMLElement).closest("textarea,input"))
-                    pick((i + n + (delta > 0 ? -1 : 1)) % n);
+                  const start = touch.current;
+                  touch.current = undefined;
+                  if (!start || editingField) return;
+                  const dx = e.changedTouches[0]!.clientX - start.x,
+                    dy = e.changedTouches[0]!.clientY - start.y;
+                  if (Math.abs(dx) > Math.max(65, Math.abs(dy) * 1.5))
+                    pick((i + n + (dx > 0 ? -1 : 1)) % n);
                 }}
               >
-                <aside>
-                  <Cap info={info} j={i} />
-                  {icon(i)}
-                  <h2>{subject(info, i)}</h2>
-                  <Progress g={groups[i]!} />
-                </aside>
-                <div>
-                  {groups[i]!.description && <p className="sh-description">{groups[i]!.description}</p>}
-                  <Topics topics={groups[i]!.topics} />
-                  {fields(i)}
-                </div>
+                {groups.map((g, j) => {
+                  let d = j - i;
+                  if (n > 2) {
+                    if (d > n / 2) d -= n;
+                    if (d < -n / 2) d += n;
+                  }
+                  if (Math.abs(d) > 1) return null;
+                  return (
+                    <div className="sh-slide" key={j} data-pos={d} style={tileColor(j + 1)}>
+                      <div className="sh-slide-title">
+                        <Cap info={info} j={j} />
+                        <h2>{subject(info, j)}</h2>
+                        <Progress g={g} />
+                      </div>
+                      {d === 0 ? (
+                        <div className="sh-scroll" key={j}>
+                          {g.description && <p className="sh-description">{g.description}</p>}
+                          <Topics topics={g.topics} />
+                          {fields(j)}
+                        </div>
+                      ) : (
+                        <>
+                          <div className="sh-preview" aria-hidden="true">
+                            {g.cells.map((c, k) => (
+                              <div key={k}>
+                                <b>{info.fields[k]}</b>
+                                <p>{c.text || "À compléter"}</p>
+                              </div>
+                            ))}
+                          </div>
+                          <button
+                            className="sh-neighbor"
+                            disabled={editingField}
+                            aria-label={"Afficher " + label(j)}
+                            onClick={() => pick(j)}
+                          />
+                        </>
+                      )}
+                    </div>
+                  );
+                })}
               </div>
             </>
           ) : (
@@ -573,89 +656,78 @@ export function SheetHost({
                 </div>
               )}
               <div className="sh-grid">
-                {groups.map((g, j) =>
-                  view === 0 ? (
-                    <div className="sh-group-card" key={j} style={tileColor(j + 1)}>
-                      <div className="sh-row">
-                        <b>
-                          <FileText />
-                          {label(j)}
-                        </b>
-                        <div>
-                          <span>
-                            <Users />
-                            {info.people[j]}
-                          </span>
-                          <button
-                            aria-label={"Modifier le groupe " + (j + 1)}
-                            title="Modifier le groupe"
-                            disabled={busy || offline}
-                            onClick={() => edit({ index: j, revision })}
-                          >
-                            <PenLine />
-                          </button>
-                          <button
-                            aria-label={"Supprimer le groupe " + (j + 1)}
-                            title="Supprimer le groupe"
-                            disabled={busy || offline || n === 1}
-                            onClick={() => edit({ index: j, revision, remove: true })}
-                          >
-                            <Trash2 />
-                          </button>
-                        </div>
-                      </div>
-                      <button className="sh-read-group" onClick={() => present(j)}>
-                        <h2>{info.subjects?.[j]?.trim() || info.template || "Fiche de groupe"}</h2>
-                        {g.description && <div className="sh-excerpt">{g.description}</div>}
-                        <span className="sh-lines">
-                          {info.fields.map((name, k) => (
-                            <span key={k} data-filled={!!g.cells[k]?.text}>
-                              <i>{g.cells[k]?.text ? <Check /> : String(k + 1).padStart(2, "0")}</i>
-                              <strong>{name}</strong>
-                              {g.cells[k]?.text && <em>{g.cells[k]?.text}</em>}
-                            </span>
-                          ))}
-                        </span>
-                      </button>
-                      <div className="sh-foot">
-                        <div>
-                          <Progress g={g} />
-                          <strong>
-                            {filled(g) === g.cells.length
-                              ? "Fiche complète"
-                              : filled(g)
-                                ? "En cours"
-                                : "À compléter"}
-                          </strong>
-                        </div>
-                        {sharing ? (
-                          <button
-                            className="sh-scan"
-                            aria-label={"Agrandir le QR code · " + label(j)}
-                            onClick={() => enlarge(j)}
-                          >
-                            {code(j)}
-                            <Maximize2 />
-                          </button>
-                        ) : (
-                          <button className="sh-share" disabled={offline} onClick={() => setInvite(true)}>
-                            <QrCode />
-                            {offline ? "Reconnexion…" : "Activer le partage"}
-                          </button>
-                        )}
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="sh-tile" key={j} style={tileColor(j + 1)}>
-                      <button onClick={() => present(j)}>
+                {groups.map((g, j) => (
+                  <div className="sh-group-card" key={j} style={tileColor(j + 1)}>
+                    <div className="sh-row">
+                      <b>
+                        <FileText />
                         {label(j)}
-                        <ChevronRight />
-                      </button>
-                      <h2>{subject(info, j)}</h2>
-                      {fields(j, field)}
+                      </b>
+                      <div>
+                        <span>
+                          <Users />
+                          {info.people[j]}
+                        </span>
+                        <button
+                          aria-label={"Modifier le groupe " + (j + 1)}
+                          title="Modifier le groupe"
+                          disabled={busy || offline}
+                          onClick={() => edit({ index: j, revision })}
+                        >
+                          <PenLine />
+                        </button>
+                        <button
+                          aria-label={"Supprimer le groupe " + (j + 1)}
+                          title="Supprimer le groupe"
+                          disabled={busy || offline || n === 1}
+                          onClick={() => edit({ index: j, revision, remove: true })}
+                        >
+                          <Trash2 />
+                        </button>
+                      </div>
                     </div>
-                  ),
-                )}
+                    <button className="sh-read-group" onClick={() => present(j)}>
+                      <h2>{info.subjects?.[j]?.trim() || info.template || "Fiche de groupe"}</h2>
+                      {g.description && <div className="sh-excerpt">{g.description}</div>}
+                      <span className="sh-lines">
+                        {info.fields.map((name, k) => (
+                          <span key={k} data-filled={!!g.cells[k]?.text}>
+                            <i>{g.cells[k]?.text ? <Check /> : String(k + 1).padStart(2, "0")}</i>
+                            <strong>{name}</strong>
+                            {g.cells[k]?.text && <em>{g.cells[k]?.text}</em>}
+                          </span>
+                        ))}
+                      </span>
+                    </button>
+                    <div className="sh-foot">
+                      <div>
+                        <Progress g={g} />
+                        <strong>
+                          {filled(g) === g.cells.length
+                            ? "Fiche complète"
+                            : filled(g)
+                              ? "En cours"
+                              : "À compléter"}
+                        </strong>
+                      </div>
+                      {sharing ? (
+                        <button
+                          className="sh-scan"
+                          aria-label={"Agrandir le QR code · " + label(j)}
+                          onClick={() => enlarge(j)}
+                        >
+                          {code(j)}
+                          <Maximize2 />
+                        </button>
+                      ) : (
+                        <button className="sh-share" disabled={offline} onClick={() => setInvite(true)}>
+                          <QrCode />
+                          {offline ? "Reconnexion…" : "Activer le partage"}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                ))}
               </div>
             </>
           )}
@@ -699,7 +771,9 @@ export function SheetHost({
           )}
           {!(preparing && started) && (
             <button
-              disabled={busy || offline || (preparing && !ready(data.sets ?? [], assignment, n))}
+              disabled={
+                busy || offline || editingField || (preparing && !ready(data.sets ?? [], assignment, n))
+              }
               className="sh-main"
               onClick={launch}
             >
@@ -734,6 +808,8 @@ function SheetAudio({
     timer = useRef<number | undefined>(undefined),
     queue = useRef(Promise.resolve()),
     alive = useRef(true);
+  const meter = useRef<HTMLDivElement>(null);
+  const [seconds, elapsed] = useState(0);
   const [ready, allow] = useState(false),
     [recording, set] = useState(false),
     [pending, count] = useState(0),
@@ -753,6 +829,21 @@ function SheetAudio({
     () => block(recording || pending > 0 || failed.length > 0),
     [recording, pending, failed.length],
   );
+  useEffect(() => {
+    if (!ready || !stream.current) return;
+    const time = Date.now();
+    const clock = window.setInterval(() => elapsed(Math.floor((Date.now() - time) / 1000)), 250);
+    let release: (() => void) | undefined;
+    try {
+      release = levelMeter(stream.current, meter.current);
+    } catch {
+      /* Recording can continue without an analyser. */
+    }
+    return () => {
+      clearInterval(clock);
+      release?.();
+    };
+  }, [ready]);
   function enqueue(blob: Blob) {
     count((n) => n + 1);
     queue.current = queue.current.then(async () => {
@@ -832,6 +923,8 @@ function SheetAudio({
         stop();
         return;
       }
+      elapsed(0);
+      added(0);
       allow(true);
       segment();
     } catch (e) {
@@ -870,6 +963,18 @@ function SheetAudio({
         Avec l’accord du groupe, envoyez la discussion aux services de transcription et d’IA configurés pour
         cet atelier.
       </p>
+      {ready && (
+        <div className="sh-recording">
+          <b>
+            <Mic />
+            Enregistrement en cours
+          </b>
+          <time>{duration(seconds)}</time>
+          <div className="voice-meter" ref={meter} aria-label="Niveau du microphone">
+            <i />
+          </div>
+        </div>
+      )}
       <button className="sh-main" disabled={!recording && !!pending} onClick={recording ? stop : start}>
         {recording ? (
           <>
@@ -884,13 +989,13 @@ function SheetAudio({
         )}
       </button>
       <div role="status">
-        {recording && (ready ? "Micro actif. " : "Autorisez le microphone. ")}
+        {recording && !ready && "Autorisez le microphone. "}
         {pending
           ? pending + " en traitement…"
           : received < 0
             ? "Aucun élément à ajouter pour cette prise."
             : received
-              ? "Propositions à relire sous les champs concernés."
+              ? "Enregistrement traité."
               : ""}
       </div>
       {error && <p role="alert">{error}</p>}

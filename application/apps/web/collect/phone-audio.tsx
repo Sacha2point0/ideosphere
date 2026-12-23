@@ -5,10 +5,10 @@ import { message, newRequest } from "./shared";
 import { recover, erase, savePiece, sendClip, type Clip } from "./voice-draft";
 import "./phone-audio.css";
 
-function duration(seconds: number) {
+export function duration(seconds: number) {
   return [Math.floor(seconds / 60), seconds % 60].map((n) => String(n).padStart(2, "0")).join(":");
 }
-function levelMeter(stream: MediaStream, el: HTMLElement | null) {
+export function levelMeter(stream: MediaStream, el: HTMLElement | null) {
   if (!el || !window.AudioContext) return;
   const context = new AudioContext();
   const analyser = context.createAnalyser();

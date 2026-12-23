@@ -49,6 +49,19 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   const { code } = await call(path),
     guest = "participate/" + code;
   assert(guestPath("POST", "/api/" + guest + "/sheet", code));
+  const initial = await call(route);
+  const draftWrite = {
+    run: initial.info.run,
+    initial: { activity: sheet.id, revision: 1 },
+    group: 1,
+    field: 4,
+    action: "write",
+    text: "Avant ouverture",
+    version: 0,
+  };
+  await call(path + "/sheet", draftWrite);
+  await call(path + "/sheet", draftWrite, 409);
+  assert.equal((await call(route)).groups[1].cells[4].text, "Avant ouverture");
   const pendingLink = (await call(route)).info.linkId;
   assert.ok(pendingLink);
   assert.equal((await call(route)).info.linkId, pendingLink);
@@ -90,6 +103,7 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
           items: [
             { field: 0, text: "Essai vendredi", quote: "vendredi" },
             { field: 1, text: "Marie", quote: "invention" },
+            { field: 2, text: "Camille", quote: "Camille" },
           ],
         });
   const response = await fetch(base + "/api/" + guest + "/audio", {
@@ -106,7 +120,7 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   });
   const data = await response.json();
   assert.equal(response.status, 201, JSON.stringify(data));
-  assert.equal(data.suggestions.length, 1);
+  assert.equal(data.suggestions.length, 2);
   assert.equal(data.cells[0].text, write.text);
   await post({ action: "apply", field: 0, id: data.suggestions[0].id, version: 3 });
   assert.equal((await post({ action: "get" })).cells[0].source, "vendredi");
@@ -123,7 +137,32 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
     },
     body: "fixture",
   });
-  assert.equal((await dictation.json()).suggestions[0].text, "Camille propose vendredi.");
+  const proposed = (await dictation.json()).suggestions;
+  assert.equal(proposed[1].text, "Camille propose vendredi.");
+  const batch = { action: "applyAll", ids: proposed.map((p) => p.id) };
+  await post({ ...batch, ids: batch.ids.slice(1) }, 409);
+  const accepted = await post(batch);
+  assert.equal(accepted.cells[2].text, "Camille");
+  assert.equal(accepted.cells[1].source, "Camille propose vendredi.");
+  assert.equal(accepted.suggestions.length, 0);
+  await post(batch, 409);
+  await post({ action: "undo", field: 2, version: 1 });
+  assert.equal((await post({ action: "get" })).cells[2].text, "");
+  const { sheetAction } = require("../dist/apps/api/sheet");
+  const proposals = [3, 4].map((field) => ({
+    id: require("node:crypto").randomUUID(),
+    field,
+    version: 0,
+    text: "Vendredi",
+    source: "vendredi",
+  }));
+  await sheetAction(store, { code }, { ...access, action: "audio" }, proposals);
+  await post({ action: "write", field: 4, version: 0, text: "Samedi" });
+  await post({ action: "applyAll", ids: proposals.map((p) => p.id) }, 409);
+  const after = await post({ action: "get" });
+  assert.equal(after.cells[3].text, "");
+  assert.equal(after.cells[4].text, "Samedi");
+  assert.equal(after.suggestions.length, 2);
   await call(agenda + "/open", { revision: 2, activity: id }, 409);
   await call(route, { revision: 2, open: false });
   await post({ action: "get" }, 409);

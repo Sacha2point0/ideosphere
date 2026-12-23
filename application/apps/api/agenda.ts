@@ -312,6 +312,7 @@ export class AgendaController {
       now: Date.now(),
       info: info(a, b),
       groups: b.groups.map(snapshot),
+      stored: !!bookFor(root.data, activity),
       started: !!bookFor(root.data, activity) && !b.draft,
     };
   }

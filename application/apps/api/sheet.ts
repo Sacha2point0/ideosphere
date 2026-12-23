@@ -94,7 +94,20 @@ const index = z.number().int().nonnegative();
 const edit = z.strictObject({
   run: z.uuid(),
   group: index,
-  action: z.enum(["get", "join", "write", "undo", "redo", "apply", "reject", "audio", "rewrite"]),
+  initial: z.strictObject({ activity: z.string(), revision: index }).optional(),
+  ids: z.array(z.uuid()).min(1).max(100).optional(),
+  action: z.enum([
+    "applyAll",
+    "get",
+    "join",
+    "write",
+    "undo",
+    "redo",
+    "apply",
+    "reject",
+    "audio",
+    "rewrite",
+  ]),
   field: index.optional(),
   version: index.optional(),
   text: z
@@ -130,6 +143,23 @@ export async function sheetAction(
       [guest ? ref.code : ref.id],
     );
     if (!row || row.data.parentId) conflict();
+    if (e.initial) {
+      const plan = row.data.agenda;
+      const item = plan?.plan.items.find((x) => x.kind === "sheet" && x.id === e.initial!.activity);
+      if (
+        guest ||
+        !plan ||
+        !item ||
+        plan.revision !== e.initial.revision ||
+        e.action !== "write" ||
+        bookFor(row.data, item.id)
+      )
+        conflict();
+      const book = makeBook(item);
+      book.draft = true;
+      (row.data.books ??= []).push(book);
+      e = { ...e, run: book.run };
+    }
     const b = row.data.books?.find((x) => x.run === e.run),
       a = row.data.agenda?.plan.items.find((x) => x.id === b?.activity);
     if (!b || !a || !b.groups[e.group]) conflict();
@@ -159,6 +189,26 @@ export async function sheetAction(
     if (proposals) {
       for (const p of proposals)
         if (g.fields[p.field] && !g.suggestions.some((s) => s.id === p.id)) g.suggestions.push(p);
+    } else if (e.action === "applyAll") {
+      const ids = new Set(e.ids);
+      if (!ids.size || ids.size !== g.suggestions.length || g.suggestions.some((p) => !ids.has(p.id)))
+        conflict();
+      const seen = new Set<number>();
+      for (const proposal of g.suggestions) {
+        const field = g.fields[proposal.field];
+        if (!field || field.version !== proposal.version || seen.has(proposal.field)) conflict();
+        seen.add(proposal.field);
+        field.past = [...field.past, field.value].slice(-30);
+        field.next = [];
+        field.value = {
+          text: proposal.text.trim(),
+          source: proposal.source,
+          author: actor,
+          at: Date.now(),
+        };
+        field.version++;
+      }
+      g.suggestions = [];
     } else if (e.action !== "join") {
       const suggestion = g.suggestions.find((s) => s.id === e.id);
       if (e.action === "apply" || e.action === "reject") {
