@@ -390,3 +390,50 @@ test("Le choix des icônes écarte les doublons, préserve le texte et exige un 
   assert.equal(availableSymbols(data, 1, true).length, symbols.length - 1);
   assert.equal(availableSymbols(data, 100).length, symbols.length);
 });
+
+test("Les doublons existants se distinguent à l’ouverture sans modifier les versions", () => {
+  const { displaySymbols } = require("../dist/packages/contracts/illustrations");
+  const { availableSymbols } = require("../dist/apps/api/themes");
+  const { symbols } = require("../dist/packages/contracts/themes");
+  const groups = [1, 2, 3, 4, 5].map((number) => ({ number }));
+  const titles = [
+    "Brise-glace et inclusion",
+    "Calendrier et invitations",
+    "Écoute et dialogue",
+    "Durée et retards",
+  ];
+  const themes = Object.fromEntries(
+    titles.map((title, i) => [i + 1, [{ title, symbol: 6, bullets: [], prose: "" }]]),
+  );
+  themes[12] = [{ title: "Archive", symbol: 1 }];
+  const before = structuredClone(themes);
+  const icons = displaySymbols(groups, themes);
+  assert.deepEqual(
+    titles.map((_, i) => symbols[icons.get(i + 1)]),
+    ["Animation", "Planification", "Échanges", "Temps"],
+  );
+  assert.deepEqual(displaySymbols([...groups].reverse(), themes), icons);
+  assert.deepEqual(themes, before);
+  const pool = availableSymbols({ board: { groups }, themes }, 5);
+  assert.equal(pool.length, symbols.length - 4);
+  for (const i of icons.values()) assert(!pool.includes(i));
+  themes[5] = [{ title: "Suite", symbol: pool[0], prose: "", bullets: [] }];
+  const next = displaySymbols(groups, themes);
+  assert.equal(next.get(5), pool[0]);
+  for (const [g, i] of icons) assert.equal(next.get(g), i);
+});
+
+test("Au-delà du catalogue, les dessins sont répartis et les choix déjà distincts sont préservés", () => {
+  const { displaySymbols } = require("../dist/packages/contracts/illustrations");
+  const { symbols } = require("../dist/packages/contracts/themes");
+  const groups = Array.from({ length: 42 }, (_, i) => ({ number: i + 1 }));
+  const themes = Object.fromEntries(
+    groups.map(({ number }) => [number, [{ title: "Atelier", symbol: 0, prose: "", bullets: [] }]]),
+  );
+  const counts = symbols.map(() => 0);
+  const icons = displaySymbols(groups, themes);
+  for (const i of icons.values()) counts[i]++;
+  assert.equal(Math.max(...counts) - Math.min(...counts), 1);
+  for (const [group, symbol] of icons) themes[group][0].symbol = symbol;
+  assert.deepEqual(displaySymbols(groups, themes), icons);
+});

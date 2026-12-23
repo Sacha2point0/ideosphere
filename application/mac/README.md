@@ -18,9 +18,9 @@ Si le niveau ne bouge pas, vérifiez l’entrée choisie dans **Réglages Systè
 
 ## Modifier une carte entière
 
-Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la version rédigée ensemble. Choisissez **Plus synthétique**, **Plus détaillé**, **Reformuler** ou saisissez une consigne. Le micro de la consigne permet de la dicter et de la relire avant l’envoi. Comparez **Version actuelle** et **Proposition**, puis choisissez **Écarter** ou **Appliquer et enregistrer**. L’historique conserve la version précédente. L’assistant utilise le modèle réglé pour **Reformuler un texte**. Un envoi externe nécessite une confirmation.
+Sur une carte, **Assistant** permet de revoir le titre, les idées clés et la version rédigée ensemble. Choisissez **Plus synthétique**, **Plus détaillé**, **Reformuler** ou saisissez une consigne. Le micro permet de dicter la consigne et de la relire. Appuyez sur **Entrée** ou cliquez sur la flèche dans le champ pour l’envoyer. **Maj + Entrée** insère un saut de ligne. Comparez **Version actuelle** et **Proposition**, puis choisissez **Écarter** ou **Appliquer et enregistrer**. L’historique conserve la version précédente. L’assistant utilise le modèle réglé pour **Reformuler un texte**. Un envoi externe nécessite une confirmation.
 
-L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles dans la collecte. Une fois le catalogue épuisé, elle choisit parmi les moins utilisés. **Varier les icônes** présélectionne les cartes qui partagent un dessin. Vous pouvez ajuster cette sélection. Chaque carte retenue reçoit une autre illustration dans une nouvelle version, avec le même texte et les mêmes sources. Seuls le titre et la synthèse rédigée sont transmis au modèle d’illustration.
+L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles dans la collecte. Une fois le catalogue épuisé, elle choisit parmi les moins utilisés. La variation est automatique. À l’ouverture d’une ancienne collecte, les icônes en double sont différenciées localement à partir des mots du thème. Les trois vues partagent cette répartition, sans nouvel appel au modèle ni modification des versions enregistrées. Seuls le titre et la synthèse rédigée sont transmis au modèle d’illustration.
 
 ## Préparer et enchaîner les collectes
 

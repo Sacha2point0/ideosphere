@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Check, Sparkles, Minimize2, Maximize2, RefreshCw } from "lucide-react";
+import { ArrowUp, Check, Sparkles, Minimize2, Maximize2, RefreshCw } from "lucide-react";
 import { type ModelSettings, providers } from "../../../packages/contracts";
 import type { HostSession } from "../../../packages/contracts/collect";
 import { actions, type Action, type ThemeProposal } from "../../../packages/contracts/themes";
@@ -125,7 +125,7 @@ export function ThemeAssistant({
     >
       <div className="theme-assistant" style={tileColor(topic.group)}>
         <div className="theme-art-preview">
-          <span className="theme-mini">{emblems[topic.symbol]}</span>
+          <span className="theme-mini">{emblems[topic.displaySymbol]}</span>
           <span>
             <strong>{topic.title}</strong>
             <small>
@@ -252,19 +252,44 @@ export function ThemeAssistant({
               ))}
             </div>
             <label htmlFor="theme-instruction">Ou donnez une consigne</label>
-            <textarea
-              id="theme-instruction"
-              rows={3}
-              ref={input}
-              value={instruction}
-              disabled={recording}
-              maxLength={600}
-              placeholder="Par exemple, reformule le thème en trois actions concrètes et raccourcis le titre."
-              onChange={(e) => {
-                write(e.target.value);
-                warn("");
-              }}
-            />
+            <div className="theme-instruction">
+              <textarea
+                id="theme-instruction"
+                rows={3}
+                enterKeyHint="send"
+                ref={input}
+                value={instruction}
+                disabled={recording}
+                maxLength={600}
+                placeholder="Par exemple, reformule le thème en trois actions concrètes et raccourcis le titre."
+                onKeyDown={(e) => {
+                  if (
+                    e.key !== "Enter" ||
+                    e.shiftKey ||
+                    e.nativeEvent.isComposing ||
+                    e.nativeEvent.keyCode === 229
+                  )
+                    return;
+                  e.preventDefault();
+                  if (!e.repeat && instruction.trim()) void run("instruct");
+                }}
+                onChange={(e) => {
+                  write(e.target.value);
+                  warn("");
+                }}
+              />
+              {!recording && instruction.trim() && (
+                <button
+                  type="button"
+                  className="send-instruction"
+                  aria-label="Envoyer la consigne"
+                  title="Envoyer la consigne (Entrée)"
+                  onClick={() => run("instruct")}
+                >
+                  <ArrowUp />
+                </button>
+              )}
+            </div>
             <div className="theme-prompt-tools">
               <Dictation
                 instruction
@@ -281,19 +306,11 @@ export function ThemeAssistant({
                 }}
               />
               {!recording && (
-                <button
-                  className="primary"
-                  disabled={!instruction.trim()}
-                  onClick={() => run("instruct")}
-                >
-                  <Sparkles />
-                  Proposer une version
-                </button>
+                <small>
+                  {provider.local ? "En local" : provider.label} · {route.model}
+                </small>
               )}
             </div>
-            <small>
-              {provider.local ? "En local" : provider.label} · {route.model}
-            </small>
           </>
         )}
       </div>

@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect, useLayoutEffect } from "react";
 import {
   Archive,
-  Images,
   ArrowLeft,
   BookOpen,
   ChevronDown,
@@ -19,6 +18,7 @@ import {
 } from "lucide-react";
 import { variables } from "../preview";
 import { type HostSession } from "../../../packages/contracts/collect";
+import { displaySymbols } from "../../../packages/contracts/illustrations";
 import { outdated, type ThemeVersion } from "../../../packages/contracts/themes";
 import { Brand, Connection, Dialog } from "./shared";
 import { groupPaints, tileColor } from "./bento";
@@ -29,7 +29,7 @@ import { Deck } from "./theme-deck";
 import "./themes.css";
 
 type Modal =
-  | { kind: "generate" | "history" | "icons"; number?: number }
+  | { kind: "generate" | "history"; number?: number }
   | { kind: "edit" | "read" | "assistant"; topic: Topic }
   | { kind: "sources"; version: ThemeVersion; bullet?: number; history?: { number?: number } };
 type Props = {
@@ -72,9 +72,12 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
   const mapRef = useRef<HTMLDivElement>(null);
   const [mapWidth, measure] = useState(1000);
   const mapDrag = useRef<{ x: number; y: number; left: number; top: number } | null>(null);
+  const drawings = displaySymbols(groups, documents);
   const topics = groups.flatMap((g) => {
     const t = documents[g.number]?.at(-1);
-    return t ? [{ ...t, stale: outdated(t, g, byId) }] : [];
+    return t
+      ? [{ ...t, displaySymbol: drawings.get(g.number) ?? t.symbol, stale: outdated(t, g, byId) }]
+      : [];
   });
   const rank = new Map(order.map((n, i) => [n, i]));
   const ordered = [...topics].sort(
@@ -174,7 +177,7 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
           aria-expanded={!folded.has(t.group)}
           onClick={() => fold(toggled(folded, t.group))}
         >
-          <span className="theme-mini">{emblems[t.symbol]}</span>
+          <span className="theme-mini">{emblems[t.displaySymbol]}</span>
           <span>{t.title}</span>
           <ChevronDown />
         </button>
@@ -206,17 +209,6 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
         </button>
         <Brand title={session.title} />
         <div className="host-tools">
-          {topics.length > 0 && (
-            <button
-              className="live-btn vary-icons"
-              title="Varier les icônes"
-              aria-label="Varier les icônes"
-              onClick={() => open({ kind: "icons" })}
-            >
-              <Images />
-              <span>Varier les icônes</span>
-            </button>
-          )}
           {archives.length > 0 && (
             <button
               className="host-icon"
@@ -389,17 +381,15 @@ export function Themes({ session, initialGroup, back, reload, offline, animate }
       {modal?.kind === "assistant" && (
         <ThemeAssistant session={session} topic={modal.topic} close={close} reload={reload} />
       )}
-      {(modal?.kind === "generate" || modal?.kind === "icons") && (
+      {modal?.kind === "generate" && (
         <Generate
           session={session}
           only={modal.number}
-          icons={modal.kind === "icons"}
           reload={reload}
           close={close}
           created={(ids) => {
             close();
             reload();
-            if (modal.kind === "icons") return;
             setView("Cartes");
             focus(ids.length === 1 ? ids[0] : undefined);
             turn(new Set());

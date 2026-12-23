@@ -73,7 +73,7 @@ function Paper({
       <div className="paper-spin">
         <div className="paper-face paper-front" inert={back || !interactive}>
           {meta}
-          <div className="paper-art">{emblems[t.symbol]}</div>
+          <div className="paper-art">{emblems[t.displaySymbol]}</div>
           {title}
           {reader && (
             <div className="paper-ideas" tabIndex={0}>

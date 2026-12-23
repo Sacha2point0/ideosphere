@@ -1,3 +1,4 @@
+import { categories, displaySymbols } from "../../packages/contracts/illustrations";
 import { BadGatewayException, BadRequestException, ConflictException } from "@nestjs/common";
 import { z } from "zod";
 import { structured } from "./structured";
@@ -40,36 +41,12 @@ const instructions = [
   "Dans prose, rédige une synthèse fluide en quelques phrases. Conserve les désaccords, les réserves et les nuances. N’invente ni résultat, ni consensus, ni recommandation. Ne cite aucun nom ni numéro dans le texte.",
 ].join("\n");
 
-const categories: Record<(typeof symbols)[number], string> = {
-  "Savoir-faire": "Apprentissage, formation, connaissances et compétences (main et étincelle)",
-  Temps: "Gestion du temps, délais, surcharge de travail (sablier)",
-  Énergie: "Environnement, mobilité, sobriété, énergie (éclair)",
-  Vérification: "Vérification, fiabilité des informations, erreurs (loupe)",
-  Protection: "Cybersécurité, protection de la vie privée et des données (cadenas)",
-  Métiers: "Emploi, recrutement, industrie et usine (usine)",
-  Échanges: "Prise de parole, dialogue, écoute, bruit (bulles de parole)",
-  Connexions: "Innovation et réseaux (atome)",
-  Budget: "Budget, coûts et dépenses (pièces de monnaie)",
-  Règles: "Règles, droit et procédures (liste)",
-  Bureautique: "Messagerie et bureautique (enveloppe)",
-  Animation: "Brise-glace, jeux, inclusion, convivialité (dé)",
-  Planification: "Préparation, ordre du jour, calendrier, invitations (agenda)",
-  Objectifs: "Priorités, objectifs, cadrage, cap (cible)",
-  Coopération: "Équipe, rôles, entraide, collectif (groupe)",
-  Créativité: "Idées, inspiration, invention (ampoule)",
-  "Supports visuels": "Affichage, présentation, projection, posters (écran)",
-  Décision: "Vote, arbitrage, choix, engagement (urne)",
-  Progression: "Suivi, amélioration continue, résultats, indicateurs (graphique)",
-};
-
 // Keep persistent symbol indices stable. The model sees only the least used drawings.
 export function availableSymbols(data: SessionData, group: number, change = false) {
   const counts: number[] = symbols.map(() => 0);
-  for (const g of data.board?.groups ?? []) {
-    if (g.number === group) continue;
-    const symbol = data.themes?.[g.number]?.at(-1)?.symbol;
-    if (symbol !== undefined) counts[symbol] = (counts[symbol] ?? 0) + 1;
-  }
+  const others = (data.board?.groups ?? []).filter((g) => g.number !== group);
+  for (const symbol of displaySymbols(others, data.themes ?? {}).values())
+    counts[symbol] = (counts[symbol] ?? 0) + 1;
   const current = change ? data.themes?.[group]?.at(-1)?.symbol : undefined;
   const pool = counts.map((_, i) => i).filter((i) => i !== current);
   const min = Math.min(...pool.map((i) => counts[i]!));

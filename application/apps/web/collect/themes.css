@@ -1099,15 +1099,6 @@
     min-width: 32px;
   }
 }
-@media (max-width: 800px) {
-  .themes-view .vary-icons span {
-    display: none;
-  }
-}
-.summaries-choices .theme-mini {
-  width: 44px;
-  padding: 4px;
-}
 .theme-assistant {
   padding-top: 12px;
   overflow-wrap: anywhere;
@@ -1141,8 +1132,32 @@
   justify-content: space-between;
   margin-top: 12px;
 }
-.theme-prompt-tools .primary {
-  width: auto;
+.theme-instruction {
+  position: relative;
+}
+.theme-assistant .theme-instruction textarea {
+  display: block;
+  padding-right: 56px;
+  resize: vertical;
+  min-height: 84px;
+}
+.theme-instruction .send-instruction {
+  position: absolute;
+  right: 12px;
+  bottom: 12px;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border-radius: 50%;
+  background: var(--plum);
+  color: white;
+}
+.collect-dialog .theme-instruction button.send-instruction:not(:disabled):hover {
+  background: var(--purple);
+  color: white;
+}
+.theme-prompt-tools small {
+  margin: 0;
 }
 .theme-compare {
   background: var(--faint);
