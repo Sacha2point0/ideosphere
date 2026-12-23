@@ -32,6 +32,7 @@ import { Invitation } from "./vote";
 import { Clock, Connection, Dialog, message, useSession } from "./shared";
 import { tileColor, groupPaints } from "./tile-color";
 import { emblems } from "./emblems";
+import { Assign, Topics, ready, type Distribution } from "./sheet-topics";
 import "./sheets.css";
 
 type Command = (body: Record<string, unknown>) => Promise<boolean>;
@@ -245,6 +246,7 @@ function exportBook(info: SheetInfo, groups: GroupSheet[]) {
     ...groups.flatMap((g, i) => [
       "",
       label(i) + " · " + subject(info, i),
+      ...(g.topics ?? []).flatMap((t) => [t.title, ...t.ideas, ...t.pops.map((p) => "Pop · " + p)]),
       ...g.cells.map(
         (c, k) => info.fields[k] + "\n" + (c.text || "—") + (c.source ? "\nSource · " + c.source : ""),
       ),
@@ -281,6 +283,7 @@ export function SheetHost({
     [field, compare] = useState(0),
     [error, warn] = useState(""),
     [busy, lock] = useState(false);
+  const [assignment, assign] = useState<Distribution>();
   const [large, enlarge] = useState<number>();
   const [invite, setInvite] = useState(false);
   useEffect(() => {
@@ -307,11 +310,21 @@ export function SheetHost({
     n = groups.length,
     i = Math.min(index, n - 1),
     open = agenda.sessions.find((s) => s.status === "open");
+  const preparing = !!activity.source && !started;
+  const vote = agenda.plan.items.find((x) => x.id === activity.source)?.kind === "vote";
   async function launch() {
     lock(true);
     warn("");
     try {
-      await api(path, "POST", { revision: agenda.revision, open: !info.open, replace: open?.id });
+      await api(path, "POST", {
+        revision: agenda.revision,
+        open: !info.open,
+        replace: open?.id,
+        assignment:
+          preparing && assignment
+            ? { set: assignment.set, groups: assignment.groups.map(({ title, keys }) => ({ title, keys })) }
+            : undefined,
+      });
     } catch (e) {
       warn(message(e));
     } finally {
@@ -357,137 +370,164 @@ export function SheetHost({
           <h1>{info.prompt}</h1>
         </div>
         <div>
-          {tabs.map((Icon, k) => (
-            <button key={k} aria-pressed={view === k} onClick={() => show(k)}>
-              <Icon />
-              {["Mosaïque", "Présentation", "Comparaison", "QR par groupe"][k]}
-            </button>
-          ))}
+          {!preparing &&
+            tabs.map((Icon, k) => (
+              <button key={k} aria-pressed={view === k} onClick={() => show(k)}>
+                <Icon />
+                {["Mosaïque", "Présentation", "Comparaison", "QR par groupe"][k]}
+              </button>
+            ))}
         </div>
       </div>
       {error && <p role="alert">{error}</p>}
-      {view === 2 && (
-        <select aria-label="Champ à comparer" value={field} onChange={(e) => compare(+e.target.value)}>
-          {info.fields.map((t, k) => (
-            <option key={k} value={k}>
-              {t}
-            </option>
-          ))}
-        </select>
-      )}
-      {view === 3 ? (
-        !info.open ? (
-          <p>Ouvrez les fiches pour afficher les QR codes des groupes.</p>
-        ) : offline ? (
-          <p>Reconnexion en cours…</p>
-        ) : !sharing ? (
-          <div className="sh-row">
-            <p>Activez le partage de l’atelier pour inviter les groupes.</p>
-            <button className="sh-main" onClick={() => setInvite(true)}>
-              <QrCode />
-              Activer le partage
-            </button>
-            {invite && (
-              <Invitation
-                id={id}
-                close={() => {
-                  setInvite(false);
-                  reload();
-                }}
-              />
-            )}
-          </div>
-        ) : (
-          <div className="sh-grid sh-codes">
-            {groups.map((_, j) => (
-              <button
-                key={j}
-                className="sh-tile"
-                style={tileColor(j + 1)}
-                onClick={() => enlarge(j)}
-                aria-label={"Agrandir le QR code · " + label(j)}
-              >
-                <Cap info={info} j={j} />
-                {code(j)}
-                {info.subjects?.[j]?.trim() && <strong>{subject(info, j)}</strong>}
-              </button>
-            ))}
-            {large !== undefined && (
-              <Dialog title={label(large)} close={() => enlarge(undefined)}>
-                <div className="sh-large-code">
-                  {code(large)}
-                  {info.subjects?.[large]?.trim() && <strong>{subject(info, large)}</strong>}
-                </div>
-              </Dialog>
-            )}
-          </div>
-        )
-      ) : view === 1 ? (
-        <>
-          <div className="sh-row">
-            <button onClick={() => pick((i + n - 1) % n)}>
-              <ChevronLeft />
-              Précédent
-            </button>
-            {i + 1} / {n}
-            <button onClick={() => pick((i + 1) % n)}>
-              Suivant
-              <ChevronRight />
-            </button>
-          </div>
-          <div
-            className="sh-detail"
-            key={i}
-            style={tileColor(i + 1)}
-            onTouchStart={(e) => (touch.current = e.touches[0]!.clientX)}
-            onTouchEnd={(e) => {
-              const delta = e.changedTouches[0]!.clientX - touch.current;
-              if (Math.abs(delta) > 65 && !(e.target as HTMLElement).closest("textarea,input"))
-                pick((i + n + (delta > 0 ? -1 : 1)) % n);
-            }}
-          >
-            <aside>
-              <Cap info={info} j={i} />
-              {icon(i)}
-              <h2>{subject(info, i)}</h2>
-              <Progress g={groups[i]!} />
-            </aside>
-            <div>{fields(i)}</div>
-          </div>
-        </>
+      {preparing ? (
+        <Assign
+          sets={data.sets ?? []}
+          vote={vote}
+          n={n}
+          value={assignment}
+          change={assign}
+          reload={reload}
+        />
       ) : (
-        <div className="sh-grid">
-          {groups.map((g, j) =>
-            view === 0 ? (
-              <button className="sh-tile" key={j} style={tileColor(j + 1)} onClick={() => present(j)}>
-                <Cap info={info} j={j} />
-                <div className="sh-headline">
-                  <h2>{subject(info, j)}</h2>
-                  {icon(j)}
-                </div>
-                <div className="sh-excerpt">{g.cells[0]?.text || "En attente d’une première réponse"}</div>
-                <Progress g={g} />
-              </button>
+        <>
+          {view === 2 && (
+            <select aria-label="Champ à comparer" value={field} onChange={(e) => compare(+e.target.value)}>
+              {info.fields.map((t, k) => (
+                <option key={k} value={k}>
+                  {t}
+                </option>
+              ))}
+            </select>
+          )}
+          {view === 3 ? (
+            !info.open ? (
+              <p>Ouvrez les fiches pour afficher les QR codes des groupes.</p>
+            ) : offline ? (
+              <p>Reconnexion en cours…</p>
+            ) : !sharing ? (
+              <div className="sh-row">
+                <p>Activez le partage de l’atelier pour inviter les groupes.</p>
+                <button className="sh-main" onClick={() => setInvite(true)}>
+                  <QrCode />
+                  Activer le partage
+                </button>
+                {invite && (
+                  <Invitation
+                    id={id}
+                    close={() => {
+                      setInvite(false);
+                      reload();
+                    }}
+                  />
+                )}
+              </div>
             ) : (
-              <div className="sh-tile" key={j} style={tileColor(j + 1)}>
-                <button onClick={() => present(j)}>
-                  {label(j)}
+              <div className="sh-grid sh-codes">
+                {groups.map((_, j) => (
+                  <button
+                    key={j}
+                    className="sh-tile"
+                    style={tileColor(j + 1)}
+                    onClick={() => enlarge(j)}
+                    aria-label={"Agrandir le QR code · " + label(j)}
+                  >
+                    <Cap info={info} j={j} />
+                    {code(j)}
+                    {info.subjects?.[j]?.trim() && <strong>{subject(info, j)}</strong>}
+                  </button>
+                ))}
+                {large !== undefined && (
+                  <Dialog title={label(large)} close={() => enlarge(undefined)}>
+                    <div className="sh-large-code">
+                      {code(large)}
+                      {info.subjects?.[large]?.trim() && <strong>{subject(info, large)}</strong>}
+                    </div>
+                  </Dialog>
+                )}
+              </div>
+            )
+          ) : view === 1 ? (
+            <>
+              <div className="sh-row">
+                <button onClick={() => pick((i + n - 1) % n)}>
+                  <ChevronLeft />
+                  Précédent
+                </button>
+                {i + 1} / {n}
+                <button onClick={() => pick((i + 1) % n)}>
+                  Suivant
                   <ChevronRight />
                 </button>
-                <h2>{subject(info, j)}</h2>
-                {fields(j, field)}
               </div>
-            ),
+              <div
+                className="sh-detail"
+                key={i}
+                style={tileColor(i + 1)}
+                onTouchStart={(e) => (touch.current = e.touches[0]!.clientX)}
+                onTouchEnd={(e) => {
+                  const delta = e.changedTouches[0]!.clientX - touch.current;
+                  if (Math.abs(delta) > 65 && !(e.target as HTMLElement).closest("textarea,input"))
+                    pick((i + n + (delta > 0 ? -1 : 1)) % n);
+                }}
+              >
+                <aside>
+                  <Cap info={info} j={i} />
+                  {icon(i)}
+                  <h2>{subject(info, i)}</h2>
+                  <Progress g={groups[i]!} />
+                </aside>
+                <div>
+                  <Topics topics={groups[i]!.topics} />
+                  {fields(i)}
+                </div>
+              </div>
+            </>
+          ) : (
+            <div className="sh-grid">
+              {groups.map((g, j) =>
+                view === 0 ? (
+                  <button className="sh-tile" key={j} style={tileColor(j + 1)} onClick={() => present(j)}>
+                    <Cap info={info} j={j} />
+                    <div className="sh-headline">
+                      <h2>{subject(info, j)}</h2>
+                      {icon(j)}
+                    </div>
+                    <div className="sh-excerpt">
+                      {g.cells[0]?.text || "En attente d’une première réponse"}
+                    </div>
+                    <Progress g={g} />
+                  </button>
+                ) : (
+                  <div className="sh-tile" key={j} style={tileColor(j + 1)}>
+                    <button onClick={() => present(j)}>
+                      {label(j)}
+                      <ChevronRight />
+                    </button>
+                    <h2>{subject(info, j)}</h2>
+                    {fields(j, field)}
+                  </div>
+                ),
+              )}
+            </div>
           )}
-        </div>
+        </>
       )}
       <div className="sh-row sh-bar">
-        <span>
-          <Users />
-          {info.people.reduce((a, b) => a + b, 0)} participant
-          {info.people.reduce((a, b) => a + b, 0) > 1 ? "s" : ""} ·{" "}
-          {groups.filter((g) => filled(g) === info.fields.length).length} / {n} fiches complètes
-        </span>
+        {preparing ? (
+          <span>
+            {ready(data.sets ?? [], assignment, n)
+              ? "Tous les groupes ont un sujet."
+              : "Attribuez au moins un élément à chaque groupe."}
+          </span>
+        ) : (
+          <span>
+            <Users />
+            {info.people.reduce((a, b) => a + b, 0)} participant
+            {info.people.reduce((a, b) => a + b, 0) > 1 ? "s" : ""} ·{" "}
+            {groups.filter((g) => filled(g) === info.fields.length).length} / {n} fiches complètes
+          </span>
+        )}
         {info.open && info.until && (
           <Clock
             offset={offset}
@@ -495,11 +535,17 @@ export function SheetHost({
           />
         )}
         <div>
-          <button onClick={() => exportBook(info, groups)}>
-            <Download />
-            Exporter
-          </button>
-          <button disabled={busy || offline} className="sh-main" onClick={launch}>
+          {!preparing && (
+            <button onClick={() => exportBook(info, groups)}>
+              <Download />
+              Exporter
+            </button>
+          )}
+          <button
+            disabled={busy || offline || (preparing && !ready(data.sets ?? [], assignment, n))}
+            className="sh-main"
+            onClick={launch}
+          >
             {info.open
               ? "Fermer les fiches"
               : open
@@ -808,6 +854,7 @@ export function SheetPhone(props: Access & { revision: number; reset: () => void
             <h2>{subject(info, index)}</h2>
             <Progress g={g} />
           </div>
+          <Topics topics={g.topics} />
           {info.audio !== "off" && <SheetAudio {...props} index={index} block={block} sync={sync} />}
           <Fields g={g} info={info} canEdit={info.text} send={(body) => send(index, body)} />
         </>

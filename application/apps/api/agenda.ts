@@ -13,6 +13,7 @@ import {
 import { randomBytes, randomUUID } from "node:crypto";
 import { z } from "zod";
 import { bookFor, makeBook, info, snapshot } from "./sheet";
+import { assignment, resolveSubjects, topicSets } from "./sheet-topics";
 import { activePoll, available, control, hostRound, startPoll } from "./poll";
 import type { Voting } from "../../packages/contracts/poll";
 import { activity, issue, type AgendaState, type Plan } from "../../packages/contracts/agenda";
@@ -197,6 +198,7 @@ export class AgendaController {
           !next ||
           next.kind !== "sheet" ||
           prev.groups !== next.groups ||
+          prev.source !== next.source ||
           JSON.stringify(prev.fields) !== JSON.stringify(next.fields)
         )
           throw new ConflictException(
@@ -242,12 +244,13 @@ export class AgendaController {
   }
   @Get("sheet/:activity")
   async sheets(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string) {
-    const { root } = await group(this.store.query.bind(this.store), id);
+    const { root, rows } = await group(this.store.query.bind(this.store), id);
     const a = root.data.agenda?.plan.items.find((a) => a.id === activity && a.kind === "sheet");
     if (!a) throw new NotFoundException("Fiche introuvable.");
     const b = bookFor(root.data, activity) ?? makeBook(a);
     return {
       channel: activity,
+      sets: a.source && !bookFor(root.data, activity) ? topicSets(root, rows, a) : undefined,
       sharing: b.open ? this.live.url(root.code) : null,
       revision: root.revision,
       now: Date.now(),
@@ -263,7 +266,12 @@ export class AgendaController {
     @Body() body: unknown,
   ) {
     const cmd = z
-      .strictObject({ revision: version, open: z.boolean(), replace: z.uuid().optional() })
+      .strictObject({
+        revision: version,
+        open: z.boolean(),
+        replace: z.uuid().optional(),
+        assignment: assignment.optional(),
+      })
       .safeParse(body);
     if (!cmd.success) throw new BadRequestException();
     const result = await this.store.transaction(async (q) => {
@@ -271,7 +279,7 @@ export class AgendaController {
       verify(root, cmd.data.revision);
       const agenda = root.data.agenda,
         a = agenda?.plan.items.find((x) => x.kind === "sheet" && x.id === activity);
-      if (!agenda || !a || issue(a, agenda.plan.items))
+      if (!agenda || !a || (cmd.data.open && !bookFor(root.data, activity) && issue(a, agenda.plan.items)))
         throw new BadRequestException("Vérifiez la fiche dans le déroulé.");
       if (
         activePoll(root.data)?.state === "open" ||
@@ -290,6 +298,11 @@ export class AgendaController {
         }
         if (!b) {
           b = makeBook(a);
+          if (a.source) {
+            const assigned = resolveSubjects(topicSets(root, rows, a), cmd.data.assignment, a.groups);
+            a.subjects = assigned.map((x) => x.title);
+            b.groups.forEach((g, i) => (g.topics = assigned[i]!.topics));
+          }
           (root.data.books ??= []).push(b);
         }
         b.run = randomUUID();

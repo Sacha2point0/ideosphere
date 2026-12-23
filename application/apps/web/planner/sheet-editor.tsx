@@ -71,26 +71,28 @@ export function SheetEditor({
           ))}
         </select>
       )}
-      <details>
-        <summary>Sujets des groupes</summary>
-        {Array.from({ length: a.groups }, (_, i) => (
-          <label key={i}>
-            Groupe {i + 1}
-            <input
-              maxLength={240}
-              placeholder="Sujet facultatif"
-              value={a.subjects?.[i] ?? ""}
-              onChange={(e) =>
-                patch({
-                  subjects: Array.from({ length: a.groups }, (_, j) =>
-                    j === i ? e.target.value : (a.subjects?.[j] ?? ""),
-                  ),
-                })
-              }
-            />
-          </label>
-        ))}
-      </details>
+      {(!a.source || locked) && (
+        <details>
+          <summary>Sujets des groupes</summary>
+          {Array.from({ length: a.groups }, (_, i) => (
+            <label key={i}>
+              Groupe {i + 1}
+              <input
+                maxLength={240}
+                placeholder="Sujet facultatif"
+                value={a.subjects?.[i] ?? ""}
+                onChange={(e) =>
+                  patch({
+                    subjects: Array.from({ length: a.groups }, (_, j) =>
+                      j === i ? e.target.value : (a.subjects?.[j] ?? ""),
+                    ),
+                  })
+                }
+              />
+            </label>
+          ))}
+        </details>
+      )}
       {fields.map((t, i) => (
         <div key={i}>
           <div className="flex">

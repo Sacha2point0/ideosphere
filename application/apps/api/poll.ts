@@ -10,6 +10,7 @@ import type { Activity } from "../../packages/contracts/agenda";
 
 // Store a participation list and aggregate counts, never individual allocations.
 export type StoredPoll = Poll & {
+  collection?: string;
   activity: string;
   visible?: boolean;
   voters: string[];
@@ -145,6 +146,7 @@ export function startPoll(
   return {
     id: randomUUID(),
     activity: activity.id,
+    collection: activity.source,
     title: activity.title,
     question: activity.prompt,
     points: budget ?? maximum,

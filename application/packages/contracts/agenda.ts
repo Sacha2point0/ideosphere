@@ -163,6 +163,17 @@ export function issue(a: Activity, list: Activity[]) {
         return "Prévois au moins deux mentions distinctes, sans doublon.";
     }
   }
+  if (
+    a.kind === "sheet" &&
+    a.source &&
+    !list
+      .slice(
+        0,
+        list.findIndex((x) => x.id === a.id),
+      )
+      .some((x) => x.id === a.source && (x.kind === "collect" || x.kind === "vote"))
+  )
+    return "Choisis une collecte ou une priorisation placée avant cette fiche.";
   if (a.kind === "sheet" && a.fields.some((x) => !x.trim())) return "Complète les intitulés de la fiche.";
   return "";
 }

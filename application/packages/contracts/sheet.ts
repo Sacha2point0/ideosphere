@@ -6,10 +6,21 @@ export type SheetInfo = Pick<
 export type Entry = { text: string; source?: string; author: string; at: number };
 export type Cell = Entry & { version: number; undo: boolean; redo: boolean };
 export type Proposal = { id: string; field: number; text: string; source: string; version: number };
-export type GroupSheet = { cells: Cell[]; suggestions: Proposal[] };
+export type SheetTopic = {
+  key: string;
+  name: string;
+  title: string;
+  ideas: string[];
+  pops: string[];
+  rank?: number;
+  result?: string;
+};
+export type TopicSet = { id: string; label: string; items: SheetTopic[] };
+export type GroupSheet = { topics?: SheetTopic[]; cells: Cell[]; suggestions: Proposal[] };
 export type SheetSnapshot = {
   channel: string;
   sharing: string | null;
+  sets?: TopicSet[];
   now: number;
   revision: number;
   info: SheetInfo;

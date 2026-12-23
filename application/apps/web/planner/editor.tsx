@@ -481,6 +481,34 @@ function Editor({
                 />
               )}
             </div>
+            <label>
+              Origine des sujets
+              <select
+                value={a.source}
+                disabled={!!sync?.state?.usedSheets?.includes(a.id)}
+                onChange={(e) => patch({ source: e.target.value })}
+              >
+                <option value="">Sujets libres</option>
+                {plan.items
+                  .slice(
+                    0,
+                    plan.items.findIndex((x) => x.id === a.id),
+                  )
+                  .map(
+                    (x, i) =>
+                      (x.kind === "collect" || x.kind === "vote") && (
+                        <option key={x.id} value={x.id}>
+                          {i + 1}. {x.kind === "collect" ? "Thématiques" : "Priorisation"} · {x.title}
+                        </option>
+                      ),
+                  )}
+              </select>
+            </label>
+            {a.source && !sync?.state?.usedSheets?.includes(a.id) && (
+              <p className="hint">
+                Vous répartirez les sujets entre les groupes avant d’ouvrir les fiches.
+              </p>
+            )}
             <SheetEditor a={a} patch={patch} locked={!!sync?.state?.usedSheets?.includes(a.id)} />
           </>
         )}

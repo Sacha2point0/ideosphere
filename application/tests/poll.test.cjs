@@ -310,3 +310,66 @@ test("Médiane inférieure et départage par retraits successifs, toutes répart
     );
   }
 });
+
+for (const method of ["points", "mentions"])
+  test("Fiches liées • source, classement, sélection et réouverture · " + method, async (t) => {
+    const { call, agenda, guest, token, open, poll, plan, vote, second, data, persist } = await fixture(
+      t,
+      method,
+    );
+    await call(poll, open);
+    const id = (await call(guest)).poll.id;
+    await call(guest + "/ballot", {
+      token,
+      id,
+      ...(method === "points" ? { points: [0, 1, 1] } : { grades: [2, 0, 1] }),
+    });
+    await call(poll, { action: "close", id });
+    const sheet = { ...activity("sheet"), source: vote.id, groups: 2 };
+    const themes = { ...activity("sheet"), source: second.id };
+    const path = agenda + "/sheet/" + sheet.id;
+    const updated = await call(
+      agenda,
+      { revision: 3, plan: { ...plan, items: [...plan.items, sheet, themes] } },
+      200,
+      "PUT",
+    );
+    assert.deepEqual((await call(path)).sets, []);
+    assert.equal((await call(agenda + "/sheet/" + themes.id)).sets[0].items.length, 3);
+    await call(poll, { action: "reveal", id });
+    const [set] = (await call(path)).sets;
+    assert.equal(set.items[0].name, "Désigner un gardien du temps");
+    assert.equal(set.items[1].rank, method === "points" ? 1 : 2);
+    assert.deepEqual(set.items[0].pops, ["Source privée 2"]);
+    const group = { title: "Nos réunions", keys: [set.items[0].key] };
+    const cmd = {
+      revision: updated.revision,
+      open: true,
+      assignment: {
+        set: id,
+        groups: [group, { title: "Animation", keys: [...group.keys, set.items[2].key] }],
+      },
+    };
+    await call(
+      path,
+      { ...cmd, assignment: { set: id, groups: [group, { title: "Autre", keys: ["absent"] }] } },
+      409,
+    );
+    await call(path, cmd);
+    const phone = await call(guest);
+    assert.deepEqual(phone.sheet.subjects, ["Nos réunions", "Animation"]);
+    assert(!JSON.stringify(phone).includes("Source privée"));
+    const join = async (run, group) => call(guest + "/sheet", { run, group, token, action: "join" });
+    const one = await join(phone.sheet.run, 0);
+    assert.equal(one.topics.length, 1);
+    assert.equal(one.topics[0].result, undefined);
+    assert.deepEqual(one.topics[0].ideas, ["Désigner un gardien du temps"]);
+    assert.equal((await join(phone.sheet.run, 1)).topics.length, 2);
+    await call(path, { open: false, revision: cmd.revision + 1 });
+    data.themes = {};
+    data.status = "closed";
+    data.inactive = true;
+    await persist();
+    await call(path, { open: true, revision: cmd.revision + 2 });
+    assert.deepEqual((await join((await call(guest)).sheet.run, 0)).topics, one.topics);
+  });
