@@ -22,6 +22,77 @@ import { Vote, Invitation } from "./vote";
 import { Projection } from "./projection";
 import "./navigation.css";
 
+// Use layout coordinates so that magnification never feeds back into the next
+// pointer measurement. Keep the extra width inside the rail's two gutters.
+function useDock(ref: React.RefObject<HTMLDivElement | null>, index: number, items: Activity[]) {
+  const cursor = useRef<number | null>(null);
+  useLayoutEffect(() => {
+    const rail = ref.current!;
+    const tabs = Array.from(rail.querySelectorAll("button"));
+    const pill = rail.querySelector("i")!;
+    const reduced = matchMedia("(prefers-reduced-motion: reduce)");
+
+    let frame = 0;
+
+    function draw() {
+      frame = 0;
+      if (cursor.current === null || reduced.matches) return;
+      const x = cursor.current - rail.getBoundingClientRect().left + rail.scrollLeft;
+      const room = parseFloat(getComputedStyle(rail).paddingLeft);
+      const widths = tabs.map((tab) => tab.offsetWidth);
+      const growth = tabs.map((tab, i) => {
+        const width = widths[i]!;
+        const distance = Math.abs(x - tab.offsetLeft - width / 2);
+        const t = Math.min(1, distance / (width / 2 + 195));
+        return (width * 0.18 * (1 + Math.cos(Math.PI * t))) / 2;
+      });
+      const total = growth.reduce((sum, amount) => sum + amount, 0);
+      const factor = Math.min(1, (2 * room) / (total || 1));
+      let shift = (-total * factor) / 2;
+      tabs.forEach((tab, i) => {
+        const extra = growth[i]! * factor;
+        const scale = extra / widths[i]!;
+        for (const el of i === index ? [tab, pill] : [tab]) {
+          el.style.setProperty("--dock-x", shift + extra / 2 + "px");
+          el.style.setProperty("--dock-y", -20 * scale + "px");
+          el.style.setProperty("--dock-scale", String(1 + scale));
+        }
+        shift += extra;
+      });
+    }
+    function track(event: PointerEvent) {
+      if (event.pointerType !== "mouse" || reduced.matches) return;
+      cursor.current = event.clientX;
+      if (!frame) frame = requestAnimationFrame(draw);
+    }
+    function clear() {
+      cursor.current = null;
+      reset();
+    }
+    function reset() {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      for (const el of [...tabs, pill]) {
+        for (const property of ["--dock-x", "--dock-y", "--dock-scale"]) el.style.removeProperty(property);
+      }
+    }
+    draw();
+    rail.addEventListener("pointermove", track);
+    rail.addEventListener("pointerleave", clear);
+    rail.addEventListener("scroll", clear);
+    window.addEventListener("blur", clear);
+    reduced.addEventListener("change", clear);
+    return () => {
+      reset();
+      rail.removeEventListener("pointermove", track);
+      rail.removeEventListener("pointerleave", clear);
+      rail.removeEventListener("scroll", clear);
+      window.removeEventListener("blur", clear);
+      reduced.removeEventListener("change", clear);
+    };
+  }, [ref, index, items]);
+}
+
 function Rail({
   items,
   index,
@@ -34,6 +105,7 @@ function Rail({
   move: (item: Activity) => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
+  useDock(ref, index, items);
   const [edges, set] = useState([false, false]);
   function scroll() {
     const el = ref.current!;

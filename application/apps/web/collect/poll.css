@@ -1,5 +1,4 @@
-.live-theme button.dot-primary,
-.live-theme button.dot-primary:not(:disabled):hover {
+.live-theme button.dot-primary {
   background: var(--hi);
   color: var(--board);
   border-radius: 14px;
