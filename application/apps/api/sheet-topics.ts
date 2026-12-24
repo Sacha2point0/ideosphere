@@ -63,7 +63,7 @@ export function topicSets(root: Row, rows: Row[], a: Activity): TopicSet[] {
     .filter((p) => p.activity === source.id)
     .flatMap((p, i) => {
       const r = hostRound(p);
-      if (r.state === "open" || !r.count || (!r.scores && !r.distributions)) return [];
+      if (!r.count || (!r.scores && !r.distributions)) return [];
       const d = collection(p.collection ?? source.source);
       const items = r.distributions
         ? majority(r.distributions)

@@ -1,6 +1,6 @@
 # Idéosphère · Raccourcis clavier
 
-Guide de l’animateur · Mac · Version 0.4.67 · 24 décembre 2026
+Guide de l’animateur · Mac · Version 0.4.68 · 24 décembre 2026
 
 **En atelier, appuie sur `?` pour retrouver les commandes principales.** Si tu écris dans un champ, clique d’abord hors du champ. Les lettres seules ne nécessitent aucune touche de modification.
 
@@ -8,7 +8,7 @@ Guide de l’animateur · Mac · Version 0.4.67 · 24 décembre 2026
 
 | Touches | Action |
 | --- | --- |
-| Maj + ← / Maj + → | Passer à la séquence précédente ou suivante sur l’écran de l’animateur. La diffusion sur les téléphones reste inchangée. |
+| Maj + ← / Maj + → | Passer à la séquence précédente ou suivante sur l’écran de l’animateur. Pour faire suivre les téléphones, lance ou reprends la séquence choisie. |
 | ← / → dans le chemin de fer | Passer d’une séquence à l’autre quand la barre de navigation a le focus. |
 | Début / Fin dans le chemin de fer | Rejoindre la première ou la dernière séquence. Sur un clavier Mac compact, essayer Fn + ← / Fn + →. |
 | C | Lancer les confettis. |

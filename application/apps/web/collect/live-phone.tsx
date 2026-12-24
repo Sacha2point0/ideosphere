@@ -53,7 +53,7 @@ export function LivePhone(props: Props) {
   useEffect(() => {
     if (!open) {
       generation.current++;
-      stop.current?.("Collecte fermée. Reprenez l’envoi à sa réouverture.");
+      stop.current?.("Collecte en pause. Réessayez à la reprise.");
       queue.current?.dispose();
       set((p) => (p === "prompt" ? "idle" : p === "sending" || p === "record" ? "recover" : p));
     }

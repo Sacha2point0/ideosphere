@@ -26,7 +26,7 @@ export async function recordWeather(store: Store, code: string, input: z.infer<t
     );
     if (!row) throw new ForbiddenException("Identifiez-vous à nouveau pour cet atelier.");
     const game = weatherFor(row.data);
-    if (!game?.open || game.run !== input.run) throw new ConflictException("Cette météo est terminée.");
+    if (!game?.open || game.run !== input.run) throw new ConflictException("Cette météo n’est plus diffusée.");
     if (input.choice) {
       game.answers[row.actor] = { ...input.choice, name: row.alias };
       await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [

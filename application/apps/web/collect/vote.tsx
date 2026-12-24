@@ -1,6 +1,6 @@
 import {ZoomBar} from "./shortcuts";
 import { useState } from "react";
-import { Check, Eye, EyeOff, Play, RotateCcw, Square } from "lucide-react";
+import { Check, Eye, EyeOff, Play, RotateCcw } from "lucide-react";
 import { VoteResults } from "./vote-results";
 import { PopSounds } from "./sounds";
 import { groupPaints } from "./tile-color";
@@ -61,8 +61,8 @@ export function Vote({
   const mentions = activity.method === "mentions";
   const latest = data.rounds.at(-1);
   const live = latest?.state === "open";
-  const pick = !latest || (prepare && !live);
-  const round = pick ? undefined : !live ? (data.rounds.find((x) => x.id === previous) ?? latest) : latest;
+  const pick = !latest || prepare;
+  const round = pick ? undefined : (data.rounds.find((x) => x.id === previous) ?? latest);
   const prior = data.rounds.find((x) => x.id === previous) ?? latest;
   const restore = pick && prior ? previousSelection(data.options, prior) : undefined;
   const saved = data.options.filter((o) => o.availability);
@@ -83,7 +83,7 @@ export function Vote({
   const incomplete = choices.some((x) => x.ideas?.length === 0);
   const disabled = busy || offline;
   const mismatch = data.planRevision !== revision;
-  async function send(action: "open" | "close" | "reveal" | "hide") {
+  async function send(action: "open" | "resume" | "reveal" | "hide") {
     if (!data || busy) return;
     if (action === "open" || action === "hide") {
       try {
@@ -108,9 +108,11 @@ export function Vote({
               options: choices,
               budget: mentions ? undefined : budget,
             }
-          : { action, id: round?.id },
+          : action === "resume"
+            ? { action, revision, replace: data.openCollection, id: latest?.id }
+            : { action, id: round?.id },
       );
-      if (action === "open") select("");
+      if (action === "open" || action === "resume") select("");
       setup(false);
 
       refresh();
@@ -129,7 +131,7 @@ export function Vote({
         <div className="vote-line vote-heading">
           <h1>{round?.question || activity.prompt || activity.title}</h1>
           <strong>{mentions ? "Jugement majoritaire" : "Gommettes"} · Tour {round ? data.rounds.indexOf(round) + 1 : data.rounds.length + 1}</strong>
-          {live && round?.until && (
+          {round?.state === "open" && round.until && (
             <Clock
               offset={offset}
               session={{
@@ -138,7 +140,7 @@ export function Vote({
               }}
             />
           )}
-          {!live && !pick && data.rounds.length > 1 && (
+          {!pick && data.rounds.length > 1 && (
             <select aria-label="Tour affiché" value={round?.id} onChange={(e) => select(e.target.value)}>
               {data.rounds.map((r, i) => (
                 <option value={r.id} key={r.id}>
@@ -314,9 +316,6 @@ export function Vote({
                 </span>
               </div>
             )}
-            {data.openCollection && (
-              <p className="vote-rule">L’ouverture du vote clôturera la collecte en cours.</p>
-            )}
             <div className="vote-actions vote-launch"><ZoomBar/>
               <strong>{entries} choix sur le bulletin</strong>
               {latest && <button onClick={() => setup(false)}>Retour aux résultats</button>}
@@ -335,7 +334,15 @@ export function Vote({
             <>
               <VoteResults key={round.id} round={round} />
               <div className="vote-actions poll-bar"><ZoomBar/>
-                <strong>{live ? "Vote ouvert" : "Vote clôturé"}</strong>
+                {round.state === "open" ? (
+                  <strong>Vote en direct</strong>
+                ) : !live && round === latest ? (
+                  <button className="vote-secondary" disabled={disabled || mismatch} onClick={() => send("resume")}>
+                    <Play /> Reprendre le vote
+                  </button>
+                ) : (
+                  <strong>Tour précédent</strong>
+                )}
                 <button
                   className="dot-primary"
                   disabled={disabled}
@@ -353,29 +360,22 @@ export function Vote({
                     </>
                   )}
                 </button>
-                {live ? (
-                  <button className="vote-secondary" disabled={disabled} onClick={() => send("close")}>
-                    <Square />
-                    Clôturer le vote
-                  </button>
-                ) : (
-                  <button
-                    className="vote-secondary"
-                    disabled={disabled}
-                    onClick={(event) => {
-                      event.currentTarget.closest(".sequence-screen")?.scrollTo(0, 0);
-                      reload();
-                      setup(true);
-                      setLimit(undefined);
-                      setBasis(undefined);
-                      exclude(undefined);
-                      chooseIdeas({});
-                    }}
-                  >
-                    <RotateCcw />
-                    Nouveau tour
-                  </button>
-                )}
+                <button
+                  className="vote-secondary"
+                  disabled={disabled}
+                  onClick={(event) => {
+                    event.currentTarget.closest(".sequence-screen")?.scrollTo(0, 0);
+                    reload();
+                    setup(true);
+                    setLimit(undefined);
+                    setBasis(undefined);
+                    exclude(undefined);
+                    chooseIdeas({});
+                  }}
+                >
+                  <RotateCcw />
+                  Nouveau tour
+                </button>
               </div>
             </>
           )

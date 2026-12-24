@@ -69,7 +69,7 @@ export function Assign({
         <h2>{vote ? "Aucun résultat disponible" : "Aucun thème disponible"}</h2>
         <p>
           {vote
-            ? "Clôturez le vote et affichez les résultats d’un tour avec au moins un bulletin."
+            ? "Affichez les résultats d’un tour avec au moins un bulletin."
             : "Créez des thèmes dans la collecte choisie, puis revenez ici."}
         </p>
         <button className="sh-main" onClick={reload}>

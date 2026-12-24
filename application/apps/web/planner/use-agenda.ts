@@ -75,22 +75,6 @@ export function useAgenda(session: Session | undefined, plan: Plan) {
         return;
       }
       const other = saved.current?.sessions.find((x) => x.status === "open" && x.activity !== activity.id);
-      if (other) {
-        const name = plan.items.find((x) => x.id === other.activity)?.title || "Collecte en cours";
-        if (
-          !confirm(
-            "Clôturer « " +
-              name +
-              " » et ouvrir « " +
-              activity.title +
-              " » ? Les contributions sont conservées." +
-              (other.shared
-                ? " Les téléphones connectés passeront automatiquement à la nouvelle collecte."
-                : ""),
-          )
-        )
-          return;
-      }
       const result = await api<{ id: string }>(path + "/open", "POST", {
         revision: saved.current!.revision,
         activity: activity.id,

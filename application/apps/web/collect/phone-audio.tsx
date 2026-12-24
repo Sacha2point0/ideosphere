@@ -98,7 +98,7 @@ export function PhoneAudio({
   useEffect(() => {
     if (!open) {
       generation.current++;
-      stop.current?.("Collecte fermée. Votre enregistrement reste ici.");
+      stop.current?.("Collecte en pause. Votre enregistrement reste ici.");
       setPhase((p) => (p === "prompt" ? "idle" : p));
     }
   }, [open]);

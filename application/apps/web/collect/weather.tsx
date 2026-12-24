@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
-import { ArrowRight, Check, ChevronLeft, ChevronRight, MapPin, Play, Square } from "lucide-react";
+import { ArrowRight, Check, ChevronLeft, ChevronRight, MapPin, Play } from "lucide-react";
 import {
   skies,
   type Sky,
@@ -417,7 +417,7 @@ export function WeatherHost({
     wait(true);
     warn("");
     try {
-      await api(path, "POST", { revision: agenda.revision, open: !session?.open, replace: open?.id });
+      await api(path, "POST", { revision: agenda.revision, open: true, replace: open?.id });
       reload();
       await refresh();
     } catch (e) {
@@ -435,16 +435,12 @@ export function WeatherHost({
         {until && (
           <Clock offset={offset} session={{ minutes: activity.minutes, timer: { remaining: 0, until } }} />
         )}
-        <button className="live-btn solid" disabled={busy} onClick={launch}>
-          {session.open ? <Square /> : <Play />}
-          {session.open
-            ? "Terminer la météo"
-            : open
-              ? "Clôturer la collecte et lancer la météo"
-              : session.channel === "ready"
-                ? "Lancer la météo"
-                : "Reprendre la météo"}
-        </button>
+        {!session.open && (
+          <button className="live-btn solid" disabled={busy} onClick={launch}>
+            <Play />
+            {session.channel === "ready" ? "Lancer la météo" : "Reprendre la météo"}
+          </button>
+        )}
       </div>
       <Connection offline={offline} />
       {error && <p role="alert">{error}</p>}
@@ -497,7 +493,7 @@ export function WeatherHost({
                     ? "Scannez le QR code de l’atelier pour participer."
                     : session.channel === "ready"
                       ? "Chaque participant choisit sa météo puis sa région."
-                      : "Météo terminée."}
+                      : "Reprenez la météo pour recevoir les réponses."}
               </p>
             </>
           )}

@@ -18,7 +18,6 @@ import {
   X,
   Undo2,
   LockKeyholeOpen,
-  CircleStop,
   Orbit,
   Lasso,
   Group as GroupIcon,
@@ -502,7 +501,7 @@ export function Projection({
   const state = {
     ready: "Prêt à ouvrir",
     open: "Collecte ouverte",
-    closed: "Collecte clôturée",
+    closed: "En pause",
   }[session.status];
   const launch = () => void command({ type: "status", open: true });
   function navigate(next: "cloud" | "near" | "groups" | "themes") {
@@ -607,12 +606,6 @@ export function Projection({
           <Settings2 />
           Réglages de la collecte
         </button>
-        {isOpen && (
-          <button onClick={() => void command({ type: "status", open: false })}>
-            <CircleStop />
-            Clôturer la collecte
-          </button>
-        )}
       </>,
       menu,
     );
@@ -686,19 +679,19 @@ export function Projection({
                 ? "La parole est à vous"
                 : session.status === "ready"
                   ? "Tout est prêt"
-                  : "Collecte terminée"}
+                  : "Collecte en pause"}
             </h2>
             <p>
               {isOpen
                 ? "Invitez le groupe à partager ses idées. Chaque pop apparaîtra ici."
                 : session.status === "ready"
                   ? "Ouvrez la collecte pour accueillir les participants."
-                  : "Vous pouvez rouvrir cet atelier à tout moment."}
+                  : "Diffusez la collecte pour recevoir de nouvelles idées."}
             </p>
             {!isOpen && broadcast ? null : !isOpen ? (
               <button className="live-btn solid" onClick={launch}>
                 <LockKeyholeOpen />
-                {session.status === "ready" ? "Ouvrir la collecte" : "Rouvrir la collecte"}
+                {session.status === "ready" ? "Ouvrir la collecte" : "Reprendre la collecte"}
               </button>
             ) : (
               <>

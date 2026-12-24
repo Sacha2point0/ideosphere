@@ -401,7 +401,7 @@ export function SheetHost({
     try {
       await api(path, "POST", {
         revision,
-        open: !info.open,
+        open: true,
         replace: open?.id,
         assignment: preparing ? distribution : undefined,
       });
@@ -773,7 +773,7 @@ export function SheetHost({
               Exporter
             </button>
           )}
-          {!(preparing && started) && (
+          {!info.open && !(preparing && started) && (
             <button
               disabled={
                 busy || offline || editingField || (preparing && !ready(data.sets ?? [], assignment, n))
@@ -781,13 +781,7 @@ export function SheetHost({
               className="sh-main"
               onClick={launch}
             >
-              {info.open
-                ? "Fermer les fiches"
-                : open
-                  ? "Clôturer la collecte et ouvrir les fiches"
-                  : started
-                    ? "Rouvrir les fiches"
-                    : "Ouvrir les fiches"}
+              {started ? "Reprendre les fiches" : "Diffuser les fiches"}
             </button>
           )}
         </div>

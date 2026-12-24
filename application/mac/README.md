@@ -15,7 +15,7 @@ Dans le déroulé, ajoutez un **Icebreaker** et choisissez l’icône soleil. R�
 1. Cliquez sur **Accéder à la météo**. Affichez le QR code de l’atelier puis lancez la météo. Les personnes déjà connectées suivent automatiquement.
 2. Sur le téléphone, balayez à gauche ou à droite pour choisir Soleil, Nuage, Pluie, Orage ou Tornade. Touchez **Choisir ma région**, sélectionnez une des 18 régions sur la carte ou dans la liste, puis **Envoyer ma météo**. Aucun accès GPS n’est demandé.
 3. Sur l’écran collectif, les pictogrammes apparaissent au fil des réponses. Les choix identiques d’une région sont comptés ensemble. Survolez la région ou utilisez la touche Tab pour lire les prénoms ou pseudos et leur météo. Faites défiler si nécessaire. Les téléphones ne reçoivent pas cette liste.
-4. **Modifier ma météo** remplace la réponse du participant. **Terminer la météo** ferme les envois et conserve la carte. Reprendre cette séquence conserve les réponses. Pour repartir à zéro, dupliquez la séquence dans le déroulé.
+4. **Modifier ma météo** remplace la réponse du participant. Reprendre cette séquence conserve les réponses. Pour repartir à zéro, dupliquez la séquence dans le déroulé.
 
 Les contours sont intégrés hors ligne. Source cartographique [IGN Admin Express COG 2018, via france-geojson](https://github.com/gregoiredavid/france-geojson), Licence ouverte. Les cinq encarts ultramarins ont des échelles distinctes. Les couleurs de relief sont illustratives.
 
@@ -61,7 +61,7 @@ L’IA choisit parmi dix-neuf dessins en privilégiant ceux encore disponibles d
 1. Dans **Ateliers**, nommer l’atelier et choisir **Préparer l’atelier**. Pour un atelier existant, cliquer sur **Modifier le déroulé**.
 2. Préparer deux collectes, par exemple « Les irritants » et « Les solutions ». Activer **Texte** sur chacune, régler leurs questions et leurs durées. Le déroulé s’enregistre automatiquement.
 3. Choisir la première collecte, cliquer sur **Ouvrir la collecte** puis **Inviter**. Les participants scannent le QR code de l’atelier et saisissent leur prénom ou pseudo une seule fois. Recueillir quelques idées.
-4. Dans la projection, cliquer sur **Déroulé**, ouvrir la deuxième collecte et confirmer la clôture de la première. Les téléphones affichent la nouvelle question automatiquement. Pour les retardataires, afficher le même **QR code** depuis la projection.
+4. Dans la projection, cliquer sur **Déroulé**, diffuser la deuxième collecte. Les téléphones affichent la nouvelle question automatiquement. Pour les retardataires, afficher le même **QR code** depuis la projection.
 5. Revenir à la première collecte depuis **Déroulé** pour retrouver son nuage, ses groupes et ses thèmes. Sur le téléphone, chaque brouillon réapparaît avec sa question.
 
 Le QR code reste identique pendant le partage. Sur le Mac, un nouveau partage après arrêt, expiration au bout de trois heures ou redémarrage crée un nouveau lien.
@@ -72,17 +72,17 @@ Dans **Déroulé**, ajoutez une activité **Approfondissement**. Préparez les s
 
 Dans **Mosaïque**, ajoutez un groupe ou utilisez le crayon pour décrire son sujet et lui affecter des thèmes ou des idées. La corbeille retire la fiche et **Rétablir le groupe supprimé** la replace à la fin avec ses réponses. Avant une suppression ou un changement de champs, demandez aux groupes d’enregistrer leur travail. Ils devront rejoindre leur groupe avec les nouveaux QR ou depuis l’accueil de l’activité.
 
-Dans **Origine des sujets**, choisissez les sujets libres, les thématiques d’une collecte précédente ou les résultats d’une priorisation précédente. En séance, choisissez un tour clôturé avec des résultats visibles. **Affecter les premières priorités** propose les sujets dans l’ordre du classement, dans l’ordre du bulletin à égalité. Sélectionnez un groupe et cochez un ou plusieurs éléments. Vous pouvez partager un sujet entre plusieurs groupes et modifier les intitulés. La répartition peut être appliquée à la mosaïque avant ou après ouverture. Modifier l’origine seule conserve les affectations existantes.
+Dans **Origine des sujets**, choisissez les sujets libres, les thématiques d’une collecte précédente ou les résultats d’une priorisation précédente. En séance, choisissez un tour avec des résultats visibles. **Affecter les premières priorités** propose les sujets dans l’ordre du classement, dans l’ordre du bulletin à égalité. Sélectionnez un groupe et cochez un ou plusieurs éléments. Vous pouvez partager un sujet entre plusieurs groupes et modifier les intitulés. La répartition peut être appliquée à la mosaïque avant ou après ouverture. Modifier l’origine seule conserve les affectations existantes.
 
 Le téléphone affiche les idées et permet de consulter les textes des pops associés. Ces textes, sans identifiants ni noms d’auteurs ajoutés, peuvent servir de contexte aux services IA configurés en cas de reformulation ou de traitement d’une discussion. Les groupes restent accessibles à tous les participants.
 
-Choisissez **Accéder aux fiches**, puis **Ouvrir les fiches**. Sur le même QR code, chacun choisit son groupe. Les effectifs comptent les personnes affectées, même après déconnexion. Les participants peuvent changer de groupe. Cette activité est conçue pour un atelier partagé, sans confidentialité entre groupes. Un changement simultané sur le même champ est signalé avant enregistrement.
+Choisissez **Accéder aux fiches**, puis **Diffuser les fiches**. Sur le même QR code, chacun choisit son groupe. Les effectifs comptent les personnes affectées, même après déconnexion. Les participants peuvent changer de groupe. Cette activité est conçue pour un atelier partagé, sans confidentialité entre groupes. Un changement simultané sur le même champ est signalé avant enregistrement.
 
 Dans **Mosaïque**, activez le partage si nécessaire. Le QR figure en bas de chaque fiche. Cliquez dessus pour l’agrandir. En cas de scan anticipé, le téléphone attend l’ouverture des fiches. Après identification, le téléphone rejoint la fiche correspondante. Le QR général laisse le choix du groupe. Ces raccourcis ne verrouillent pas les groupes.
 
-Avec l’audio activé, choisissez une discussion ou une dictée ciblée. Le direct traite des segments autonomes de 30 secondes, le différé une prise de 10 minutes maximum et la dictée une minute. La discussion utilise les réglages de transcription et de reformulation. Les services distants reçoivent les contenus concernés lorsqu’ils sont sélectionnés. Obtenez l’accord du groupe avant la prise. Le niveau du micro et la durée sont visibles pendant la prise. Validez les propositions une par une ou avec **Tout valider**. En cas de variantes ou de réponse modifiée, résolvez le conflit au préalable. Gardez le téléphone ouvert jusqu’à la fin du traitement et réessayez les envois en échec avant de fermer les fiches. Les prises en attente sont en mémoire sur le téléphone. Elles ne survivent pas à un rechargement.
+Avec l’audio activé, choisissez une discussion ou une dictée ciblée. Le direct traite des segments autonomes de 30 secondes, le différé une prise de 10 minutes maximum et la dictée une minute. La discussion utilise les réglages de transcription et de reformulation. Les services distants reçoivent les contenus concernés lorsqu’ils sont sélectionnés. Obtenez l’accord du groupe avant la prise. Le niveau du micro et la durée sont visibles pendant la prise. Validez les propositions une par une ou avec **Tout valider**. En cas de variantes ou de réponse modifiée, résolvez le conflit au préalable. Gardez le téléphone ouvert jusqu’à la fin du traitement et réessayez les envois en échec avant de changer de diffusion. Les prises en attente sont en mémoire sur le téléphone. Elles ne survivent pas à un rechargement.
 
-La mosaïque ouvre un carrousel de fiches éditables. Utilisez les flèches ou balayez pour changer de groupe. Enregistrez ou annulez la saisie avant de changer de fiche. Échap revient à la mosaïque. En édition, saisissez une consigne IA sur une réponse enregistrée pour la reformuler. L’historique permet d’annuler ou rétablir les modifications par champ. **Exporter** télécharge un fichier texte des réponses validées et des extraits associés. Après **Fermer les fiches**, le facilitateur peut continuer à les modifier et les rouvrir.
+La mosaïque ouvre un carrousel de fiches éditables. Utilisez les flèches ou balayez pour changer de groupe. Enregistrez ou annulez la saisie avant de changer de fiche. Échap revient à la mosaïque. En édition, saisissez une consigne IA sur une réponse enregistrée pour la reformuler. L’historique permet d’annuler ou rétablir les modifications par champ. **Exporter** télécharge un fichier texte des réponses validées et des extraits associés. Le facilitateur peut reprendre les fiches avec les réponses enregistrées.
 
 ## Voter par jugement majoritaire
 
@@ -92,17 +92,17 @@ Cliquez sur **Accéder au vote**, choisissez les thèmes entiers ou les idées �
 
 **Afficher les votes** révèle les distributions en colonnes. **En %** bascule des effectifs aux pourcentages. La courbe relie les mentions majoritaires sur une échelle séparée. Le détail sous la courbe donne tous les effectifs et les pourcentages, même pour les segments étroits. Le rang est calculé par médiane, en prenant la moins favorable des deux mentions centrales pour un effectif pair. Les égalités sont départagées par retrait successif des médianes. Les distributions identiques sont ex æquo.
 
-Chaque tour conserve ses mentions, son bulletin et ses résultats agrégés. Le scrutin peut être masqué, clôturé ou relancé comme les gommettes.
+Chaque tour conserve ses mentions, son bulletin et ses résultats agrégés. Le scrutin peut être masqué, repris ou relancé comme les gommettes.
 
 ## Voter par gommettes
 
 1. Dans le **Déroulé**, ajoutez une **Priorisation** après une collecte, choisissez la collecte source, la méthode **Gommettes** et le nombre de points par personne.
 2. En séance, cliquez sur **Accéder au vote**. Les thèmes à jour sont cochés par défaut. Les thèmes archivés et ceux dont le groupe a changé restent sélectionnables dans leur dernière version enregistrée. Gardez-en un, plusieurs ou tous. Pour chacun, choisissez **Thème entier** ou **Idées clés**. Dans ce dernier cas, décochez les idées à écarter. Le compteur indique le nombre de choix que verront les participants.
 3. Vérifiez le capital affiché. Il est plafonné au nombre de choix. Vous pouvez le réduire pour ce tour sans changer le déroulé. Si le nombre de points est égal au nombre de choix, tout le monde devra cocher les mêmes éléments.
-4. Cliquez sur **Ouvrir le vote**. La collecte en cours se clôture et les téléphones connectés affichent les cartes. Les autres participants peuvent scanner le **QR code** de l’atelier.
+4. Cliquez sur **Ouvrir le vote**. Les téléphones connectés affichent les cartes. Les autres participants peuvent scanner le **QR code** de l’atelier.
 5. Sur le téléphone, balayez les cartes horizontalement ou utilisez les flèches. Touchez une carte entière ou une idée pour lui attribuer un point. Touchez de nouveau le même élément pour le retirer. Le compteur est en haut. **Valider mon vote** devient disponible quand tous les points sont placés. Un seul envoi définitif est compté par participant et par tour.
 6. Sur la projection, une enveloppe apparaît dans l’isoloir à chaque bulletin. **Afficher les votes** ouvre le rideau et **Masquer les votes** revient à l’isoloir, même pendant le vote. Choisissez **Cartes**, **Carte mentale**, **Classique** ou **Classement**. Les trois premières vues agrandissent les éléments les plus votés et affichent leur score. Le classement présente les choix par ordre décroissant.
-7. Le minuteur reste indicatif. **Clôturer le vote** bloque immédiatement les nouveaux envois, sans demander confirmation ni changer la visibilité. **Nouveau tour** conserve les tours précédents et démarre avec les résultats masqués. **Reprendre les choix du tour** rétablit la sélection affichée et son budget si les versions correspondent. Vous pouvez ajuster cette sélection avant de lancer le vote.
+7. Le minuteur reste indicatif. **Reprendre le vote** réactive le dernier tour avec ses bulletins et la même visibilité des résultats. Une personne qui a déjà voté ne peut pas voter deux fois. **Nouveau tour** prépare un bulletin sans interrompre le tour en cours. **Ouvrir le vote** diffuse le nouveau tour avec les résultats masqués. Les tours précédents restent consultables.
 
 Les icebreakers restent en simulation.
 
@@ -210,7 +210,7 @@ Sur macOS avec les outils de développement Apple et Node 24, depuis le dossier 
 
 ## Naviguer pendant l’atelier
 
-Les chevrons séparent les séquences du déroulé. Cliquez sur un titre ou utilisez les flèches du clavier quand un onglet a le focus. Le fond coloré suit la projection. Le point repère la séquence ouverte sur les téléphones. Changer d’onglet laisse la collecte ou le vote en cours. Pour changer l’activité sur les téléphones, utilisez « Diffuser sur les téléphones », « Clôturer et diffuser » ou « Ouvrir le vote ». Terminez un vote ouvert avant de diffuser une autre collecte.
+Le chemin de fer et **Maj + ← / →** changent la projection. Le point indique la séquence diffusée sur les téléphones. Lancez ou reprenez une activité pour la diffuser à la place de la précédente, sans confirmation. Le QR code reste identique. Les réponses enregistrées sont conservées. Avant de changer de diffusion, laissez les participants terminer les envois en cours.
 
 Le logo ouvre le déroulé. Le menu à trois points donne accès aux ateliers et aux réglages. Cliquez sur le minuteur pour ajuster ou réinitialiser sa durée. Les minuteurs des consignes projetées sont locaux à la fenêtre et conservés lors d’un changement d’onglet. La collecte et le vote gardent leurs propres minuteurs synchronisés.
 

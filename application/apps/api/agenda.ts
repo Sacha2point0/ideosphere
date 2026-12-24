@@ -159,6 +159,37 @@ function verify(root: Row, revision: number) {
     );
 }
 const operator = { id: "host", name: "Facilitateur" };
+// Switch the phone channel atomically with the new activity. Keep all submitted work.
+function switchChannel(root: Row, rows: Row[], replace?: string, target?: Row) {
+  const changed = new Set([root]);
+  const weather = weatherFor(root.data);
+  const book = bookFor(root.data);
+  const poll = activePoll(root.data);
+  for (const previous of [weather, book]) {
+    if (previous?.open) {
+      previous.open = false;
+      previous.until = null;
+    }
+  }
+  if (poll?.state === "open") {
+    poll.state = "closed";
+    poll.until = null;
+  }
+  for (const row of rows) {
+    if (row === target) continue;
+    if (row.data.status === "open") {
+      if (row.id !== replace) throw new ConflictException("La collecte a changé. Actualisez le déroulé.");
+      apply(row.data, { type: "status", open: false }, operator);
+      changed.add(row);
+    }
+    if (!row.data.inactive) {
+      row.data.inactive = true;
+      changed.add(row);
+    }
+  }
+  return changed;
+}
+
 @Controller("api/workshops/:id/agenda")
 export class AgendaController {
   constructor(
@@ -353,22 +384,10 @@ export class AgendaController {
           issue(a, agenda.plan.items))
       )
         throw new BadRequestException("Vérifiez la fiche dans le déroulé.");
-      if (
-        weatherFor(root.data)?.open ||
-        activePoll(root.data)?.state === "open" ||
-        (bookFor(root.data)?.open && agenda.active !== activity)
-      )
-        throw new ConflictException("Clôturez l’activité en cours.");
       let b = bookFor(root.data, activity);
       if (cmd.data.open) {
         if (b?.open) throw new ConflictException("Fiches déjà ouvertes.");
-        for (const r of rows) {
-          if (r.data.status === "open") {
-            if (r.id !== cmd.data.replace) throw new ConflictException("La collecte a changé.");
-            apply(r.data, { type: "status", open: false }, operator);
-          }
-          r.data.inactive = true;
-        }
+        switchChannel(root, rows, cmd.data.replace);
         if (!b) {
           b = makeBook(a);
           b.draft = true;
@@ -439,19 +458,8 @@ export class AgendaController {
       if (!agenda || !a) throw new NotFoundException("Météo introuvable.");
       let game = weatherFor(root.data, activity);
       if (cmd.data.open) {
-        if (
-          bookFor(root.data)?.open ||
-          activePoll(root.data)?.state === "open" ||
-          weatherFor(root.data)?.open
-        )
-          throw new ConflictException("Terminez d’abord l’activité en cours.");
-        for (const row of rows) {
-          if (row.data.status === "open") {
-            if (row.id !== cmd.data.replace) throw new ConflictException("La collecte a changé.");
-            apply(row.data, { type: "status", open: false }, operator);
-          }
-          row.data.inactive = true;
-        }
+        if (game?.open) throw new ConflictException("Météo déjà diffusée.");
+        switchChannel(root, rows, cmd.data.replace);
         if (!game) {
           game = { activity, run: randomUUID(), open: false, until: null, answers: {} };
           (root.data.weatherRuns ??= []).push(game);
@@ -483,17 +491,13 @@ export class AgendaController {
     const a = agenda?.plan.items.find((x) => x.id === activity);
     if (!agenda || !a || a.kind !== "vote") throw new NotFoundException("Vote introuvable.");
     const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
-    const other = activePoll(root.data);
     return {
       channel: activity,
       revision: root.revision,
       now: Date.now(),
       theme: root.data.theme,
       planRevision: agenda.revision,
-      problem:
-        other?.state === "open" && other.activity !== activity
-          ? "Clôturez le vote en cours avant de lancer un autre tour."
-          : issue(a, agenda.plan.items),
+      problem: issue(a, agenda.plan.items),
       openCollection: rows.find((r) => r.data.status === "open")?.id,
       options: available(source?.data),
       rounds: (root.data.polls ?? []).filter((p) => p.activity === activity).map(hostRound),
@@ -515,30 +519,24 @@ export class AgendaController {
       if (!agenda || !a || a.kind !== "vote") throw new NotFoundException("Vote introuvable.");
       const rounds = (root.data.polls ??= []);
       const latest = rounds.filter((p) => p.activity === activity).at(-1);
-      const changed = new Set([root]);
-      if (request.action === "open") {
+      let changed = new Set([root]);
+      if (request.action === "open" || request.action === "resume") {
         verify(root, request.revision);
-        if (weatherFor(root.data)?.open) throw new ConflictException("Terminez d’abord la météo.");
-        if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant le vote.");
-        const problem = issue(a, agenda.plan.items);
-        if (problem) throw new BadRequestException(problem);
-        if (rounds.some((p) => p.state === "open"))
-          throw new ConflictException("Terminez le tour précédent avant de relancer un vote.");
-        const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
-        const poll = startPoll(a, available(source?.data), request.options, request.budget);
-        for (const row of rows) {
-          if (row.data.status === "open") {
-            if (request.replace !== row.id)
-              throw new ConflictException("Une collecte est en cours. Confirmez sa clôture.");
-            apply(row.data, { type: "status", open: false }, operator);
-            changed.add(row);
-          }
-          if (!row.data.inactive) {
-            row.data.inactive = true;
-            changed.add(row);
-          }
+        if (request.action === "resume") {
+          if (!latest || latest.id !== request.id || latest.state === "open")
+            throw new ConflictException("Le tour a changé. Actualisez les résultats.");
+          changed = switchChannel(root, rows, request.replace);
+          latest.visible ??= latest.state === "revealed";
+          latest.state = "open";
+          latest.until = latest.minutes ? Date.now() + latest.minutes * 60000 : null;
+        } else {
+          const problem = issue(a, agenda.plan.items);
+          if (problem) throw new BadRequestException(problem);
+          const source = rows.find((r) => (r.data.activityId ?? r.id) === a.source);
+          const poll = startPoll(a, available(source?.data), request.options, request.budget);
+          changed = switchChannel(root, rows, request.replace);
+          rounds.push(poll);
         }
-        rounds.push(poll);
         agenda.active = activity;
         agenda.revision++;
       } else {
@@ -559,7 +557,7 @@ export class AgendaController {
       this.live.notify(
         changed,
         result.code,
-        changed === id && (request.action === "open" || request.action === "close"),
+        changed === id && (request.action === "open" || request.action === "resume" || request.action === "close"),
       );
     return { ok: true };
   }
@@ -571,10 +569,6 @@ export class AgendaController {
     const result = await this.store.transaction(async (query) => {
       const { root, rows } = await group(query, id, true);
       verify(root, request.revision);
-      if (weatherFor(root.data)?.open) throw new ConflictException("Terminez d’abord la météo.");
-      if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant la collecte.");
-      if (activePoll(root.data)?.state === "open")
-        throw new ConflictException("Clôturez le vote en cours avant de lancer une collecte.");
       const previous = root.data.agenda;
       const plan = previous?.plan ?? original(root);
       const a = plan.items.find((x) => x.id === request.activity);
@@ -596,22 +590,7 @@ export class AgendaController {
         name: root.data.charterName,
       };
       let target = rows.find((r) => (r.data.activityId ?? r.id) === a.id);
-      const changed = new Set<Row>([root]);
-      for (const row of rows) {
-        if (row === target) continue;
-        if (row.data.status === "open") {
-          if (row.id !== request.replace)
-            throw new ConflictException(
-              "Une autre collecte est ouverte. Actualisez le déroulé avant de la clôturer.",
-            );
-          apply(row.data, { type: "status", open: false }, operator);
-          changed.add(row);
-        }
-        if (!row.data.inactive) {
-          row.data.inactive = true;
-          changed.add(row);
-        }
-      }
+      const changed = switchChannel(root, rows, request.replace, target);
       const modes = {
         mobileText: a.text,
         mobileAudio: a.audio === "later",

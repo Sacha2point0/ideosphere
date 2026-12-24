@@ -377,7 +377,7 @@ export class CollectController {
     >(
       `SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName",
       coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title, data->>'question' AS question,
-      CASE WHEN data#>>'{polls,-1,state}'='open' OR data->'weatherRuns' @> '[{"open":true}]'::jsonb OR data->'books' @> '[{"open":true}]'::jsonb THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
+      CASE WHEN data->'polls' @> '[{"state":"open"}]'::jsonb OR data->'weatherRuns' @> '[{"open":true}]'::jsonb OR data->'books' @> '[{"open":true}]'::jsonb THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
       data#>>'{agenda,active}' AS active,data->>'activityId' AS activity,
       jsonb_array_length(data#>'{agenda,plan,items}') AS activities,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count

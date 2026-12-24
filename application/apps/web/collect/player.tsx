@@ -337,10 +337,6 @@ export function Player() {
   }
   async function launch() {
     if (!current || busy || !agenda) return;
-    if (agenda.voting) {
-      warn("Clôturez le vote avant de diffuser cette collecte.");
-      return;
-    }
     wait(true);
     warn("");
     try {
@@ -359,26 +355,9 @@ export function Player() {
   const canOpen = current?.kind === "collect" && (current.text || current.audio !== "off");
   const action =
     canOpen && current.id !== live ? (
-      <button
-        title={
-          agenda.voting
-            ? "Clôturez le vote avant de diffuser une collecte."
-            : open
-              ? "Clôturer la collecte en cours et diffuser « " + current.title + " »"
-              : undefined
-        }
-        className="live-btn solid broadcast"
-        disabled={busy || !!agenda.voting}
-        onClick={launch}
-      >
+      <button className="live-btn solid broadcast" disabled={busy} onClick={launch}>
         <Smartphone />
-        {agenda.voting
-          ? "Vote en cours"
-          : busy
-            ? "Ouverture…"
-            : open
-              ? "Clôturer et diffuser"
-              : "Diffuser sur les téléphones"}
+        {busy ? "Diffusion…" : "Diffuser sur les téléphones"}
       </button>
     ) : null;
   return (
@@ -506,14 +485,7 @@ export function Player() {
                 <strong>{current.minutes} min</strong>
                 <h1>{current.title}</h1>
                 <p>{current.prompt}</p>
-                {action ? (
-                  <>
-                    {open && (
-                      <p>La diffusion clôturera « {items.find((a) => a.id === open.activity)?.title} ».</p>
-                    )}
-                    {action}
-                  </>
-                ) : (
+                {action ?? (
                   <small>
                     Consigne projetée · Participation sur téléphone indisponible pour cette séquence
                   </small>

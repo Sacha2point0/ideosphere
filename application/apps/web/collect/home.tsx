@@ -126,7 +126,7 @@ export function Workshops({
                     </span>
                   </div>
                   <span className={"work-status " + w.status}>
-                    {{ open: "En cours", closed: "Clôturé", ready: "Préparé" }[w.status]}
+                    {{ open: "En cours", closed: "En pause", ready: "Préparé" }[w.status]}
                   </span>
                   <span>
                     {w.count} pop{w.count === 1 ? "" : "s"}

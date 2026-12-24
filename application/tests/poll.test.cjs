@@ -157,7 +157,7 @@ test("Gommettes • sélection mixte, gel des contenus, confidentialité, concur
     [1.5, 1.5, 0],
   ])
     await send(token, points, 400);
-  await call(agenda + "/open", { revision: 3, activity: id }, 409);
+  await call(agenda + "/open", { revision: 2, activity: id }, 409);
   await call(poll, { action: "reveal", id: round });
   assert.deepEqual((await call(poll)).rounds[0].scores, [0, 0, 0]);
   await send(token, [1, 1, 0]);
@@ -324,7 +324,6 @@ for (const method of ["points", "mentions"])
       id,
       ...(method === "points" ? { points: [0, 1, 1] } : { grades: [2, 0, 1] }),
     });
-    await call(poll, { action: "close", id });
     const sheet = { ...activity("sheet"), source: vote.id, groups: 2 };
     const themes = { ...activity("sheet"), source: second.id };
     const path = agenda + "/sheet/" + sheet.id;
@@ -373,3 +372,22 @@ for (const method of ["points", "mentions"])
     await call(path, { open: true, revision: cmd.revision + 2 });
     assert.deepEqual((await join((await call(guest)).sheet.run, 0)).topics, one.topics);
   });
+
+test("Diffusion • reprendre un vote après une collecte, puis lancer un nouveau tour sans clôture", async (t) => {
+  const { call, poll, agenda, guest, token, open, id } = await fixture(t);
+  await call(poll, open);
+  const first = (await call(guest)).poll.id;
+  const ballot = { id: first, token, points: [1, 0, 1] };
+  await call(guest + "/ballot", ballot);
+  await call(agenda + "/open", { revision: 3, activity: id });
+  assert.equal((await call(guest)).poll, undefined);
+  await call(guest + "/ballot", ballot, 409);
+  await call(poll, { action: "resume", revision: 4, id: first, replace: id });
+  assert.equal((await call(guest)).poll.id, first);
+  assert.equal((await call(guest + "/ballot", ballot)).recorded, true);
+  assert.equal((await call(poll)).rounds[0].count, 1);
+  await call(poll, { ...open, revision: 5, replace: undefined });
+  assert.notEqual((await call(guest)).poll.id, first);
+  assert.deepEqual((await call(poll)).rounds.map(r => r.count), [1, 0]);
+  await call(guest + "/ballot", ballot, 409);
+});

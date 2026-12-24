@@ -163,10 +163,9 @@ test("Fiches • groupes isolés, éditions concurrentes, reprise, audio et hist
   assert.equal(after.cells[3].text, "");
   assert.equal(after.cells[4].text, "Samedi");
   assert.equal(after.suggestions.length, 2);
-  await call(agenda + "/open", { revision: 2, activity: id }, 409);
-  await call(route, { revision: 2, open: false });
+  await call(agenda + "/open", { revision: 2, activity: id });
   await post({ action: "get" }, 409);
-  await call(route, { revision: 3, open: true });
+  await call(route, { revision: 3, open: true, replace: id });
   await post({ action: "get" }, 409);
   assert.equal((await call(route)).groups[0].cells[0].text, "Essai vendredi");
   assert.equal((await call("workshops"))[0].status, "open");

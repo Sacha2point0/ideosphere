@@ -257,15 +257,7 @@ function CollectionForm({
         {!open && (
           <div className="guest-message" role="status">
             <h2>
-              {session.weather
-                ? "Météo terminée"
-                : session.sheet
-                  ? "Fiches fermées"
-                  : session.poll
-                    ? "Vote clôturé"
-                    : session.status === "closed"
-                      ? "Collecte terminée"
-                      : "La collecte va commencer"}
+              {session.status === "closed" ? "En attente de la suite" : "La collecte va commencer"}
             </h2>
             <p>
               {session.status === "closed"

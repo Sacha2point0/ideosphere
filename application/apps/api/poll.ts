@@ -18,8 +18,8 @@ export type StoredPoll = Poll & {
   distributions?: number[][];
 };
 export function activePoll(data: SessionData) {
-  const latest = data.polls?.at(-1);
-  return latest && latest.activity === data.agenda?.active ? latest : undefined;
+  const activity = data.agenda?.active;
+  if (activity) return data.polls?.filter((p) => p.activity === activity).at(-1);
 }
 export function available(data?: SessionData): Candidate[] {
   if (!data) return [];
@@ -92,6 +92,12 @@ export const control = z.discriminatedUnion("action", [
     options: z.array(ref).min(1),
     replace: z.uuid().optional(),
     budget: z.number().int().min(1).max(100).optional(),
+  }),
+  z.strictObject({
+    action: z.literal("resume"),
+    id: z.uuid(),
+    revision: z.number().int().nonnegative(),
+    replace: z.uuid().optional(),
   }),
   z.strictObject({ action: z.enum(["close", "reveal", "hide"]), id: z.uuid() }),
 ]);
