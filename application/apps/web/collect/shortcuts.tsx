@@ -1,3 +1,4 @@
+import { installPan } from "./pan";
 import { createContext, useContext, useEffect, useState, type ReactNode, type CSSProperties } from "react";
 import { Keyboard, MousePointer2, Minus, Plus, PartyPopper } from "lucide-react";
 import { Dialog } from "./shared";
@@ -125,6 +126,9 @@ export function WorkshopTools({
     [triangle, toggle] = useState(false),
     [help, show] = useState(false);
 
+  const enlarged = percent > 100;
+  useEffect(() => enlarged ? installPan() : undefined, [enlarged]);
+
   function adjust(delta: number) {
     set((p) => (delta ? Math.max(60, Math.min(180, p + delta)) : 100));
   }
@@ -175,6 +179,7 @@ export function WorkshopTools({
                 ["L", "Activer ou quitter le lasso"],
                 ["⌘ A", "Sélectionner tous les pops"],
                 ["+ / −", "Zoomer ou dézoomer"],
+                ["Espace + glisser", "Déplacer la vue au-delà de 100 %"],
                 ["0", "Revenir à 100 %"],
                 ["T", "Activer ou quitter le pointeur triangle"],
                 ["?", "Afficher les raccourcis"],

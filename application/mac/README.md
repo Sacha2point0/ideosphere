@@ -10,6 +10,8 @@ L’application requiert Ollama et les deux modèles locaux déjà téléchargé
 
 ## Raccourcis en atelier
 
+Au-delà de 100 %, maintenir **Espace** et cliquer-glisser déplace la vue sans déplacer ni sélectionner les éléments. Le curseur devient une main ouverte puis fermée pendant le glissement.
+
 Dans l’écran d’animation, **?** ou le menu **…** affiche les raccourcis. Les champs de saisie gardent le clavier.
 
 - **G** regroupe au moins deux pops sélectionnés. **L** bascule le lasso, **⌘ A** sélectionne tout.

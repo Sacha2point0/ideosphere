@@ -124,3 +124,13 @@
   max-height: calc(100dvh - 94px);
   overflow: auto;
 }
+html[data-work-pan="ready"] .workshop :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen),
+html[data-work-pan="ready"] .workshop :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen) * {
+  cursor: grab !important;
+  -webkit-user-select: none;
+  user-select: none;
+}
+html[data-work-pan="drag"] .workshop,
+html[data-work-pan="drag"] .workshop * {
+  cursor: grabbing !important;
+}
