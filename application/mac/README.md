@@ -27,6 +27,7 @@ Dans l’écran d’animation, **?** ou le menu **…** affiche les raccourcis. 
 
 - **G** regroupe au moins deux pops sélectionnés. **L** bascule le lasso, **⌘ A** sélectionne tout.
 - **R** alterne mot-clé et détail uniquement sur les pops sélectionnés. Sans sélection, cette touche ne change rien en collecte. **Maj + R** retourne la bulle du pop survolé pour lire sa source et son auteur, ou la carte thématique ouverte pour lire sa version rédigée. Un second appui revient au recto. Sans carte ouverte, **Maj + R** laisse la mosaïque inchangée. Dans la vue Cartes, **R** retourne la carte en lecture ou l’ensemble des cartes.
+- Dans les résultats de priorisation, une fois une carte ouverte, **←** et **→** parcourent les thèmes en boucle. Les boutons et les gestes équivalents suivent le même ordre.
 - **Maj + ←** et **Maj + →** naviguent entre les séquences sans changer la diffusion sur les téléphones.
 - **C** ou **… → Confettis** lance les confettis et le son de fête intégré sur le Mac. Un nouvel appui reprend le son au début. Le volume et la commande « Couper le son » de la collecte s’appliquent aux confettis.
 - **T** ou **… → Mode gestuelle** affiche le pointeur triangulaire et l’indicateur en haut à droite. Lancez le contrôleur séparément sur le même Mac. Le bandeau indique « Actif », « En veille », « Simulation », « Calibration » ou « Accès refusé », avec zéro, une ou deux mains. « Déconnecté » signifie que le contrôleur ne transmet plus son état depuis deux secondes ou qu’il est arrêté. Masquer cet indicateur ne désactive pas le contrôleur externe.

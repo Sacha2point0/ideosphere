@@ -239,6 +239,7 @@ export function VoteResults({ round }: { round: Round }) {
             Toutes les cartes
           </button>
           <PollDeck
+            projected
             cards={cards}
             start={focus}
             render={(card) => <div className="ballot-reading">{content(card)}</div>}
