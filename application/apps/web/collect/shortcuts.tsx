@@ -1,3 +1,4 @@
+import { celebrate } from "./confetti-sound";
 import { installPan } from "./pan";
 import { createContext, useContext, useEffect, useState, type ReactNode, type CSSProperties } from "react";
 import { Keyboard, MousePointer2, Minus, Plus, PartyPopper } from "lucide-react";
@@ -40,6 +41,7 @@ export function ZoomBar() {
   );
 }
 function shower() {
+  celebrate();
   document.querySelectorAll(".work-confetti").forEach((el) => el.remove());
   const canvas = document.createElement("canvas");
   canvas.className = "work-confetti";

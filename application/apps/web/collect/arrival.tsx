@@ -1,3 +1,4 @@
+import { confettiVolume } from "./confetti-sound";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { PopSounds } from "./sounds";
 import { soundMovement, type MotionCue } from "./movement-sound";
@@ -39,6 +40,9 @@ export function useEffects() {
     ...read("collect.effects", {}),
     enabled: false,
   }));
+  useEffect(() => {
+    confettiVolume(options.enabled, options.volume);
+  }, [options.enabled, options.volume]);
   const [soundError, setError] = useState("");
   const generation = useRef(0);
   function update(patch: Partial<Options>) {
