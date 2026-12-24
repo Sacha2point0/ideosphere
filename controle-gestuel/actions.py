@@ -8,6 +8,7 @@ seulement affichées. Sur macOS, le contrôle réel exige l'autorisation
 from __future__ import annotations
 
 import sys
+import time
 
 
 def taille_ecran():
@@ -49,7 +50,7 @@ class Executeur:
         from pynput.mouse import Button, Controller as Souris
         self._souris, self._clavier = Souris(), Clavier()
         self._Key, self._KeyCode, self._gauche = Key, KeyCode, Button.left
-        self.bouton_enfonce = False
+        self.bouton_enfonce = self.espace_enfonce = False
         self.autorise = acces_controle(demander=not simulation)
 
     def _touche(self, nom):
@@ -104,7 +105,13 @@ class Executeur:
         elif genre == "bouton_bas":
             self._souris.press(self._gauche)
             self.bouton_enfonce = True
-        elif genre == "bouton_haut":
+        elif genre == "saisir":  # Espace maintenu + clic maintenu : déplacer la vue
+            self._clavier.press(self._Key.space)
+            self.espace_enfonce = True
+            time.sleep(0.03)     # laisse l'application passer en mode déplacement
+            self._souris.press(self._gauche)
+            self.bouton_enfonce = True
+        elif genre in ("bouton_haut", "lacher"):
             self.relacher()
         elif genre == "raccourci":
             self.raccourci(action[1])
@@ -113,4 +120,6 @@ class Executeur:
     def relacher(self):
         if self.bouton_enfonce and not self.simulation:
             self._souris.release(self._gauche)
-        self.bouton_enfonce = False
+        if self.espace_enfonce and not self.simulation:
+            self._clavier.release(self._Key.space)
+        self.bouton_enfonce = self.espace_enfonce = False

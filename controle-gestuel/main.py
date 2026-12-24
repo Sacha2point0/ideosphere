@@ -20,6 +20,7 @@ import time
 from pathlib import Path
 
 import cv2
+import numpy as np
 import mediapipe as mp
 from mediapipe.tasks import python as mp_tasks
 from mediapipe.tasks.python import vision
@@ -27,7 +28,9 @@ from mediapipe.tasks.python import vision
 from actions import Executeur, acces_controle
 from clavier_terminal import ClavierTerminal
 from calibration import COINS, Calibration, CalibrationEchouee, sauver_zone
-from gestes import ACTIF, DeuxPoings, Moteur, centre_paume, choisir_main
+from gestes import (ACTIF, BalayageMain, CadreZoom, DeuxPoings, MainRetournee, MainsRapprochees, Moteur, PoingsOuverts, SigneJul, centre_paume, choisir_main, classer_posture,
+                    mise_a_echelle)
+from libelles import GESTES, decrire
 
 ICI = Path(__file__).resolve().parent
 MODELE = ICI / "modeles" / "hand_landmarker.task"
@@ -38,6 +41,8 @@ CONNEXIONS = [(0, 1), (1, 2), (2, 3), (3, 4), (0, 5), (5, 6), (6, 7), (7, 8),
 
 # Couleurs BGR
 VERT, GRIS, ORANGE, BLANC, NOIR = (90, 200, 90), (150, 150, 150), (40, 160, 255), (255, 255, 255), (20, 20, 20)
+BLEU = (255, 170, 80)
+DUREE_ANNONCE = 2.0  # secondes
 
 
 def sans_accents(texte):
@@ -73,14 +78,14 @@ def ouvrir_camera(index, largeur, hauteur):
              "- Essayez une autre caméra : python main.py --camera 1")
 
 
-def creer_detecteur():
+def creer_detecteur(cfg):
     options = vision.HandLandmarkerOptions(
         base_options=mp_tasks.BaseOptions(model_asset_path=str(MODELE)),
         running_mode=vision.RunningMode.VIDEO,
-        num_hands=2,  # deux mains : le geste « deux poings » lance la calibration
-        min_hand_detection_confidence=0.6,
-        min_hand_presence_confidence=0.6,
-        min_tracking_confidence=0.5,
+        num_hands=2,  # la seconde main sert aux gestes à deux poings
+        min_hand_detection_confidence=cfg["confiance_detection"],
+        min_hand_presence_confidence=cfg["confiance_suivi"],
+        min_tracking_confidence=cfg["confiance_suivi"],
     )
     return vision.HandLandmarker.create_from_options(options)
 
@@ -90,16 +95,45 @@ def dessiner_autres_mains(img, autres):
     for main_ in autres:
         pts = [(int(x * w), int(y * h)) for x, y in main_]
         for a, b in CONNEXIONS:
-            cv2.line(img, pts[a], pts[b], GRIS, 1)
+            cv2.line(img, pts[a], pts[b], BLEU, 2)
+        for p in pts:
+            cv2.circle(img, p, 3, BLANC, -1)
 
 
-def dessiner_jauge_poings(img, progression):
-    if progression <= 0:
+def dessiner_mains_vues(img, mains, cfg, signe):
+    """Diagnostic : combien de mains sont vues, et ce que le programme y lit."""
+    h, w = img.shape[:2]
+    for m in mains:
+        nom = classer_posture(mise_a_echelle(m, w / h), cfg).replace("_", " ")
+        x, y = int(m[0][0] * w), int(m[0][1] * h)
+        cv2.putText(img, nom, (max(x - 50, 0), min(y + 34, h - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.8, ORANGE, 2)
+    texte = f"mains vues : {len(mains)}" + (f" - {signe}" if signe else "")
+    (l, _), _ = cv2.getTextSize(texte, cv2.FONT_HERSHEY_SIMPLEX, 0.8, 2)
+    cv2.putText(img, texte, (w - l - 16, h - 52), cv2.FONT_HERSHEY_SIMPLEX, 0.8,
+                VERT if signe else BLANC, 2)
+
+
+def dessiner_annonce(img, annonce):
+    """Geste reconnu : signification en grand, puis geste et raccourci."""
+    h, w = img.shape[:2]
+    titre, detail = (sans_accents(x) for x in annonce)
+    y0, y1 = h - 260, h - 135
+    bande = img[y0:y1]
+    bande[:] = (bande * 0.25 + np.array((120, 40, 18)) * 0.75).astype(img.dtype)
+    for texte, y, taille, ep, couleur in ((titre, y0 + 58, 1.7, 4, BLANC), (detail, y0 + 106, 1.0, 2, ORANGE)):
+        (l, _), _ = cv2.getTextSize(texte, cv2.FONT_HERSHEY_SIMPLEX, taille, ep)
+        if l > w - 32:
+            taille, l = taille * (w - 32) / l, w - 32
+        cv2.putText(img, texte, ((w - l) // 2, y), cv2.FONT_HERSHEY_SIMPLEX, taille, couleur, ep)
+
+
+def dessiner_jauge_poings(img, progression, texte="Deux poings immobiles : calibration..."):
+    if progression < 0.3:  # évite un clignotement au début d'un balayage
         return
     h, w = img.shape[:2]
     cv2.rectangle(img, (0, h - 110), (w, h - 70), (120, 40, 18), -1)
     cv2.rectangle(img, (0, h - 76), (int(w * progression), h - 70), ORANGE, -1)
-    cv2.putText(img, "Deux poings : calibration...", (16, h - 84), cv2.FONT_HERSHEY_SIMPLEX, 0.7, BLANC, 2)
+    cv2.putText(img, texte, (16, h - 84), cv2.FONT_HERSHEY_SIMPLEX, 0.7, BLANC, 2)
 
 
 def dessiner(img, points, moteur, executeur, fps, journal_actions):
@@ -177,7 +211,7 @@ def dessiner_calibration(img, calib, points):
     cv2.putText(img, texte, (16, 42), cv2.FONT_HERSHEY_SIMPLEX, 0.8, BLANC, 2)
     if calib.progression > 0:
         cv2.rectangle(img, (0, 64), (int(w * calib.progression), 72), ORANGE, -1)
-    cv2.putText(img, "c ou deux poings = annuler", (w - 380, h - 20), cv2.FONT_HERSHEY_SIMPLEX, 0.7, BLANC, 2)
+    cv2.putText(img, "c ou deux poings = annuler", (w - 380, h - 16), cv2.FONT_HERSHEY_SIMPLEX, 0.7, BLANC, 2)
 
 
 def main():
@@ -193,7 +227,7 @@ def main():
     moteur = Moteur(charger_config(args.config))
     executeur = Executeur(simulation=args.simulation)
     cam = ouvrir_camera(args.camera, args.largeur, args.hauteur)
-    detecteur = creer_detecteur()
+    detecteur = creer_detecteur(moteur.cfg)
 
     journal = None
     if args.journal:
@@ -217,6 +251,11 @@ def main():
     calib, message, fin_message = None, "", 0.0
     clavier = ClavierTerminal()
     main_precedente = None
+    jul, cadre = SigneJul(moteur.cfg), CadreZoom(moteur.cfg)
+    poings_ouverts, balayage_main = PoingsOuverts(moteur.cfg), BalayageMain(moteur.cfg)
+    rapprochees, retournee = MainsRapprochees(moteur.cfg), MainRetournee(moteur.cfg)
+    annonce, fin_annonce, posture_prec = None, 0.0, ""
+    envoyee, fin_envoyee = None, 0.0
     deux_poings = DeuxPoings(moteur.cfg, moteur.cfg["delai_deux_poings"])
 
     def basculer_calibration(calib):
@@ -250,8 +289,22 @@ def main():
             main_precedente = centre_paume(points) if points else None
 
             t = time.monotonic()
-            if deux_poings.maj(t, mains, aspect=w / h):
+            geste_poings = deux_poings.maj(t, mains, aspect=w / h)
+            geste_jul, geste_cadre = jul.maj(t, mains, aspect=w / h), cadre.maj(t, mains, aspect=w / h)
+            geste_rapprochees = rapprochees.maj(t, mains, aspect=w / h)
+            geste_retournee = retournee.maj(t, mains, aspect=w / h)
+            geste = geste_poings or geste_jul or geste_cadre or geste_rapprochees or geste_retournee
+            geste_main = balayage_main.maj(t, mains, aspect=w / h)
+            geste = geste or geste_main
+            if moteur.etat != ACTIF or calib:
+                poings_ouverts.oublier()  # ouvrir les mains sert alors à activer
+            else:
+                geste = geste or poings_ouverts.maj(t, mains, aspect=w / h, annule=bool(
+                    geste or deux_poings.declenche or cadre.en_cours))
+            if geste == "calibration":
                 calib = basculer_calibration(calib)
+                annonce = ("Calibration" if calib else "Calibration annulée", GESTES[geste])
+                fin_annonce = t + DUREE_ANNONCE
             if calib:
                 try:
                     zone = calib.maj(t, points, aspect=w / h)
@@ -269,9 +322,33 @@ def main():
                     # Le curseur montre le coin d'écran à viser
                     _, cx, cy = calib.coin
                     executeur.executer(("deplacer", 0.03 + cx * 0.94, 0.03 + cy * 0.94))
-            actions_moteur = [] if calib else moteur.maj(t, points, aspect=w / h)
+            if calib:
+                actions_moteur = []
+            elif deux_poings.en_cours or jul.en_cours or cadre.en_cours or retournee.en_rotation \
+                    or poings_ouverts.en_cours:
+                actions_moteur = moteur.suspendre(t)
+            else:
+                actions_moteur = moteur.maj(t, points, aspect=w / h)
+            touche = None if calib else moteur.cfg["raccourcis"].get(geste)
+            if touche and moteur.etat == ACTIF:
+                actions_moteur.append(("raccourci", touche))
+            elif touche:
+                annonce = ("En veille : rien n'est envoyé",
+                           f"{GESTES[geste]} : main ouverte 1 s pour activer")
+                fin_annonce = t + DUREE_ANNONCE
+            posture = moteur.info.posture
+            if posture == "index" != posture_prec and moteur.etat == ACTIF and t >= fin_annonce:
+                annonce, fin_annonce = ("Curseur", "Index pointé"), t + 1.0
+            posture_prec = posture
             for action in actions_moteur:
                 texte = executeur.executer(action)
+                if action[0] == "raccourci":
+                    envoyee, fin_envoyee = action[1], time.monotonic() + 0.6
+                elif action[0] == "saisir":  # Espace est aussi notre touche de veille
+                    envoyee, fin_envoyee = " ", time.monotonic() + 0.6
+                if decrire(action, geste or posture, moteur.cfg):
+                    annonce = decrire(action, geste or posture, moteur.cfg)
+                    fin_annonce = t + DUREE_ANNONCE
                 if texte:
                     latence = (time.monotonic() - t_capture) * 1000
                     derniers = (derniers + [texte])[-4:]
@@ -295,7 +372,14 @@ def main():
                 if t < fin_message:
                     cv2.rectangle(img, (0, 72), (w, 112), (120, 40, 18), -1)
                     cv2.putText(img, message, (16, 100), cv2.FONT_HERSHEY_SIMPLEX, 0.7, BLANC, 2)
+            signe = ("DEUX POINGS" if deux_poings.en_cours else "SIGNE JUL" if jul.en_cours
+                     else "CADRE" if cadre.en_cours
+                     else "MAINS OUVERTES" if rapprochees.en_cours else "")
+            dessiner_mains_vues(img, mains, moteur.cfg, signe)
             dessiner_jauge_poings(img, deux_poings.progression)
+            dessiner_jauge_poings(img, poings_ouverts.progression, "Mains ouvertes : mots-cles / details...")
+            if t < fin_annonce:
+                dessiner_annonce(img, annonce)
             cv2.imshow(fenetre, img)
 
             touche = cv2.waitKey(1) & 0xFF
@@ -304,6 +388,10 @@ def main():
             touches = [c for c in clavier.touches() if c != "\x1b"]
             if touche != 255:
                 touches.append(chr(touche).lower())
+            # Si le Terminal ou la fenêtre vidéo est au premier plan, il reçoit la touche
+            # envoyée par un geste : ne pas la prendre pour une commande (c = calibrer).
+            if time.monotonic() < fin_envoyee:
+                touches = [c for c in touches if c != envoyee]
             if "q" in touches or "\x1b" in touches:
                 break
             if " " in touches:
