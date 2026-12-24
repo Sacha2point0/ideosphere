@@ -439,8 +439,8 @@ export function Projection({
           if (selection.length < 2) return;
           void apply({ kind: "group", ids: selection.map((p) => p.id) });
         } else {
-          const targets = ids.length ? ids : displayed.map((p) => p.id);
-          if (targets.length) void command({ type: "read", ids: targets, detail: "toggle" });
+          if (!ids.length) return;
+          void command({ type: "read", ids, detail: "toggle" });
         }
         e.preventDefault();
         return;

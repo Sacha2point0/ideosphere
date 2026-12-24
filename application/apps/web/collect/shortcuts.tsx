@@ -175,7 +175,7 @@ export function WorkshopTools({
                 ["C", "Lancer les confettis"],
                 [
                   "R",
-                  "Mot-clé ou détail de la sélection, sinon de tous les pops. Retourner les cartes en vue Thèmes",
+                  "Mot-clé ou détail des pops sélectionnés. Retourner les cartes en vue Thèmes",
                 ],
                 [
                   "Maj + R",

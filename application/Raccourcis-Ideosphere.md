@@ -1,6 +1,6 @@
 # Idéosphère · Raccourcis clavier
 
-Guide de l’animateur · Mac · Version 0.4.63 · 24 décembre 2026
+Guide de l’animateur · Mac · Version 0.4.65 · 24 décembre 2026
 
 **En atelier, appuie sur `?` pour retrouver les commandes principales.** Si tu écris dans un champ, clique d’abord hors du champ. Les lettres seules ne nécessitent aucune touche de modification.
 
@@ -34,7 +34,7 @@ Maintiens **Espace** jusqu’à voir la main ouverte. Clique, garde le bouton en
 | L | Activer ou quitter le lasso. |
 | ⌘ + A | Sélectionner tous les pops. |
 | G | Regrouper au moins deux pops sélectionnés. |
-| R | Alterner entre mots-clés et détails pour la sélection, ou pour tous les pops affichés si rien n’est sélectionné. |
+| R | Alterner entre mots-clés et détails uniquement pour les pops sélectionnés. Sans sélection, aucun effet. |
 | D / M | Afficher les détails / les mots-clés de la sélection. |
 | Maj + D | Ouvrir les options de déplacement de la sélection. |
 | Maj + R | Retourner la bulle du pop survolé pour lire la source et l’auteur, ou revenir au détail. |
