@@ -1,6 +1,6 @@
 # Idéosphère · Raccourcis clavier
 
-Guide de l’animateur · Mac · Version 0.4.66 · 24 décembre 2026
+Guide de l’animateur · Mac · Version 0.4.67 · 24 décembre 2026
 
 **En atelier, appuie sur `?` pour retrouver les commandes principales.** Si tu écris dans un champ, clique d’abord hors du champ. Les lettres seules ne nécessitent aucune touche de modification.
 
@@ -12,7 +12,7 @@ Guide de l’animateur · Mac · Version 0.4.66 · 24 décembre 2026
 | ← / → dans le chemin de fer | Passer d’une séquence à l’autre quand la barre de navigation a le focus. |
 | Début / Fin dans le chemin de fer | Rejoindre la première ou la dernière séquence. Sur un clavier Mac compact, essayer Fn + ← / Fn + →. |
 | C | Lancer les confettis. |
-| T | Activer ou désactiver le grand pointeur triangulaire. |
+| T | Basculer entre souris et mode gestuel. En mode gestuel, le triangle apparaît uniquement quand le contrôleur est actif et détecte au moins une main. |
 | ? | Afficher l’aide rapide. |
 | Échap | Fermer le menu ou la fenêtre active, ou quitter la vue de lecture. |
 

@@ -274,6 +274,7 @@ function HandStatus() {
       role="status"
       aria-atomic="true"
       data-mode={mode}
+      data-tracking={mode === "active" && !!hands ? "true" : undefined}
       title={
         mode === "offline"
           ? "Lancez le contrôleur gestuel sur ce Mac"

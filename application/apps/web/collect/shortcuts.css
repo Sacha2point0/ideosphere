@@ -1,5 +1,9 @@
 .workshop[data-triangle],
 .workshop[data-triangle] * {
+  cursor: none !important;
+}
+.workshop[data-triangle]:has(.gesture-status[data-tracking]),
+.workshop[data-triangle]:has(.gesture-status[data-tracking]) * {
   cursor:
     url("/triangle.svg") 5 5,
     auto !important;
