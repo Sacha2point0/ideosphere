@@ -175,7 +175,7 @@ export function WorkshopTools({
                   "R",
                   "Mot-clé ou détail de la sélection, sinon de tous les pops. Retourner les cartes en vue Thèmes",
                 ],
-                ["Maj + R", "Voir la source du pop survolé"],
+                ["Maj + R", "Voir la source et l’auteur du pop survolé ou la version rédigée du thème ouvert"],
                 ["L", "Activer ou quitter le lasso"],
                 ["⌘ A", "Sélectionner tous les pops"],
                 ["+ / −", "Zoomer ou dézoomer"],

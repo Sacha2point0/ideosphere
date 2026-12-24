@@ -204,11 +204,12 @@ export function Deck({ topics, active, focus, faces, flip, swap, sources, tools,
   useEffect(() => {
     if (!current || blocked) return;
     function key(e: KeyboardEvent) {
-      if (!shortcut(e) || e.shiftKey) return;
+      if (!shortcut(e) || (e.shiftKey && e.key.toLowerCase() !== "r")) return;
       if (e.key === "Escape") focus(undefined);
       else if (e.key === "ArrowLeft") step(-1);
       else if (e.key === "ArrowRight") step(1);
-      else if (!e.repeat && e.key.toLowerCase() === "r") flip(current!.group);
+      else if (!e.repeat && e.key.toLowerCase() === "r" && (!current!.manual || current!.prose))
+        flip(current!.group);
       else return;
       e.preventDefault();
     }

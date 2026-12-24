@@ -244,6 +244,7 @@ export function Themes({ context, phases, session, initialGroup, back, reload, o
     const key = (e: KeyboardEvent) => {
       if (
         shortcut(e) &&
+        !e.shiftKey &&
         !onDeck &&
         !modal &&
         view === "Cartes" &&

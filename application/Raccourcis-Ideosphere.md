@@ -1,6 +1,6 @@
 # Idéosphère · Raccourcis clavier
 
-Guide de l’animateur · Mac · Version 0.4.61 · 24 décembre 2026
+Guide de l’animateur · Mac · Version 0.4.63 · 24 décembre 2026
 
 **En atelier, appuie sur `?` pour retrouver les commandes principales.** Si tu écris dans un champ, clique d’abord hors du champ. Les lettres seules ne nécessitent aucune touche de modification.
 
@@ -49,6 +49,7 @@ Le filtre par téléphone atténue les autres contributions. Elles restent séle
 
 | Touches | Action |
 | --- | --- |
+| Maj + R sur un thème ouvert | Voir la version rédigée, puis revenir au recto au second appui. Les autres cartes restent inchangées. |
 | R dans la vue Cartes | Retourner toutes les cartes des thèmes ou seulement la carte ouverte en lecture. |
 | ← / → | Parcourir les thèmes en lecture, les fiches action ou les cartes de vote du participant. |
 | Échap | Revenir à la mosaïque des fiches, quitter la lecture d’un thème ou revenir des thèmes aux pops selon la vue. |

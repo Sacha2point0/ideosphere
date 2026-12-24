@@ -26,7 +26,7 @@ Au-delà de 100 %, maintenir **Espace** et cliquer-glisser déplace la vue sans 
 Dans l’écran d’animation, **?** ou le menu **…** affiche les raccourcis. Les champs de saisie gardent le clavier.
 
 - **G** regroupe au moins deux pops sélectionnés. **L** bascule le lasso, **⌘ A** sélectionne tout.
-- **R** alterne mot-clé et détail sur la sélection ou, par défaut, sur les pops affichés. **Maj + R** retourne la bulle survolée pour consulter sa source. Dans la vue Cartes, **R** retourne la carte en lecture ou l’ensemble des cartes.
+- **R** alterne mot-clé et détail sur la sélection ou, par défaut, sur les pops affichés. **Maj + R** retourne la bulle du pop survolé pour lire sa source et son auteur, ou la carte thématique ouverte pour lire sa version rédigée. Un second appui revient au recto. Sans carte ouverte, **Maj + R** laisse la mosaïque inchangée. Dans la vue Cartes, **R** retourne la carte en lecture ou l’ensemble des cartes.
 - **Maj + ←** et **Maj + →** naviguent entre les séquences sans changer la diffusion sur les téléphones.
 - **C** lance des confettis. **T** active ou désactive un grand pointeur triangulaire, sans caméra ni reconnaissance de gestes.
 - **+**, **−** et **0** règlent le zoom de 60 à 180 % ou reviennent à 100 %. Les mêmes commandes restent dans le bandeau inférieur.
