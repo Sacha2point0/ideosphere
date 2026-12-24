@@ -41,12 +41,16 @@ export function useEffects() {
     enabled: false,
   }));
   useEffect(() => {
-    confettiVolume(options.enabled, options.volume);
-  }, [options.enabled, options.volume]);
+    confettiVolume(read("collect.confettiAllowed", true), options.volume);
+  }, [options.volume]);
   const [soundError, setError] = useState("");
   const generation = useRef(0);
   function update(patch: Partial<Options>) {
     if (patch.volume === 0) PopSounds.stop();
+    if (patch.enabled !== undefined) {
+      remember("collect.confettiAllowed", patch.enabled);
+      confettiVolume(patch.enabled, patch.volume ?? options.volume);
+    }
     set((current) => {
       const next = { ...current, ...patch };
       remember("collect.effects", next);

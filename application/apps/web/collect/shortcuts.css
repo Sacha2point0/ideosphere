@@ -124,8 +124,13 @@
   max-height: calc(100dvh - 94px);
   overflow: auto;
 }
-html[data-work-pan="ready"] .workshop :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen),
-html[data-work-pan="ready"] .workshop :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen) * {
+html[data-work-pan="ready"]
+  .workshop
+  :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen),
+html[data-work-pan="ready"]
+  .workshop
+  :is(.space, .theme-deck, .theme-list, .mind-scroll, .theme-empty, .sequence-screen)
+  * {
   cursor: grab !important;
   -webkit-user-select: none;
   user-select: none;
@@ -133,4 +138,50 @@ html[data-work-pan="ready"] .workshop :is(.space, .theme-deck, .theme-list, .min
 html[data-work-pan="drag"] .workshop,
 html[data-work-pan="drag"] .workshop * {
   cursor: grabbing !important;
+}
+.gesture-status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex: none;
+  color: var(--paper);
+  font:
+    650 13px/1.26 var(--reading),
+    sans-serif;
+  white-space: nowrap;
+}
+.gesture-status svg {
+  width: 23px;
+  height: 23px;
+  opacity: 0.65;
+}
+.gesture-status svg + svg {
+  margin-left: -7px;
+  transform: scaleX(-1);
+}
+.gesture-status[data-mode="active"] svg,
+.gesture-status[data-mode="active"] b {
+  color: var(--hi);
+  opacity: 1;
+}
+.gesture-status small {
+  display: block;
+  font: inherit;
+  font-size: 12px;
+}
+.gesture-status[data-mode="offline"] {
+  opacity: 0.78;
+}
+@media (max-width: 700px) {
+  .gesture-status {
+    gap: 4px;
+    font-size: 11px;
+  }
+  .gesture-status svg {
+    width: 17px;
+    height: 17px;
+  }
+  .gesture-status svg + svg {
+    display: none;
+  }
 }

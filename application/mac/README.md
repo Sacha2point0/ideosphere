@@ -28,7 +28,9 @@ Dans l’écran d’animation, **?** ou le menu **…** affiche les raccourcis. 
 - **G** regroupe au moins deux pops sélectionnés. **L** bascule le lasso, **⌘ A** sélectionne tout.
 - **R** alterne mot-clé et détail sur la sélection ou, par défaut, sur les pops affichés. **Maj + R** retourne la bulle du pop survolé pour lire sa source et son auteur, ou la carte thématique ouverte pour lire sa version rédigée. Un second appui revient au recto. Sans carte ouverte, **Maj + R** laisse la mosaïque inchangée. Dans la vue Cartes, **R** retourne la carte en lecture ou l’ensemble des cartes.
 - **Maj + ←** et **Maj + →** naviguent entre les séquences sans changer la diffusion sur les téléphones.
-- **C** lance des confettis. **T** active ou désactive un grand pointeur triangulaire, sans caméra ni reconnaissance de gestes.
+- **C** ou **… → Confettis** lance les confettis et le son de fête intégré sur le Mac. Un nouvel appui reprend le son au début. Le volume et la commande « Couper le son » de la collecte s’appliquent aux confettis.
+- **T** ou **… → Mode gestuelle** affiche le pointeur triangulaire et l’indicateur en haut à droite. Lancez le contrôleur séparément sur le même Mac. Le bandeau indique « Actif », « En veille », « Simulation », « Calibration » ou « Accès refusé », avec zéro, une ou deux mains. « Déconnecté » signifie que le contrôleur ne transmet plus son état depuis deux secondes ou qu’il est arrêté. Masquer cet indicateur ne désactive pas le contrôleur externe.
+- Seuls l’état, le nombre de mains et l’horodatage transitent par un fichier temporaire local. L’application ne reçoit ni image, ni coordonnées, ni historique de gestes. Les téléphones ne peuvent pas consulter cet état.
 - **+**, **−** et **0** règlent le zoom de 60 à 180 % ou reviennent à 100 %. Les mêmes commandes restent dans le bandeau inférieur.
 
 Le filtre de collecte distingue chaque session participante par son prénom et un numéro local à la collecte. Les contributions écrites et audio d’une même session restent ensemble. Sélectionner un téléphone ou tous les téléphones atténue les autres pops sans les déplacer. Le filtre est visuel et conserve la sélection en cours.
@@ -217,3 +219,7 @@ En collecte, la barre du bas permet de retrouver la constellation, les proximit�
 ## Ajouter un thème pendant la collecte
 
 Ouvrir **Thèmes** puis **Ajouter un thème** dans la vue Cartes, Classique ou Carte mentale. Seul le titre est obligatoire. Les idées clés peuvent être soumises au vote séparément. La version rédigée apparaît au verso. Un thème manuel conserve son historique et reste indépendant des groupes et de leur synthèse automatique.
+
+### Son local des confettis
+
+Pour une nouvelle construction, placer l’extrait autorisé dans `apps/web/collect/confetti-samba.mp3` avant de compiler. Le fichier reste hors du dépôt public. En son absence, seule l’animation est jouée.

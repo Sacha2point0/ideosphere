@@ -26,6 +26,7 @@ from mediapipe.tasks.python import vision
 
 from actions import Executeur, acces_controle
 from clavier_terminal import ClavierTerminal
+from etat_local import EtatLocal
 from calibration import COINS, Calibration, CalibrationEchouee, sauver_zone
 from gestes import ACTIF, DeuxPoings, Moteur, centre_paume, choisir_main
 
@@ -213,6 +214,7 @@ def main():
         print("\n⚠️  macOS bloque le contrôle de la souris et du clavier.\n"
               "   Réglages Système > Confidentialité et sécurité > Accessibilité :\n"
               "   activez « Terminal », puis quittez Terminal (Cmd+Q) et relancez.\n")
+    etat_local = EtatLocal()
     t_verif = time.monotonic()
     calib, message, fin_message = None, "", 0.0
     clavier = ClavierTerminal()
@@ -284,6 +286,8 @@ def main():
                 executeur.autorise = acces_controle(demander=False)
                 t_verif = t
 
+            etat_local.publier(moteur.etat == ACTIF, len(mains), executeur.simulation,
+                               executeur.autorise, bool(calib))
             fps = 0.9 * fps + 0.1 / max(t - t_prec, 1e-3)
             t_prec = t
             if calib:
@@ -317,6 +321,7 @@ def main():
                 if not executeur.simulation:
                     executeur.autorise = acces_controle(demander=True)
     finally:
+        etat_local.fermer()
         clavier.fermer()
         executeur.relacher()
         cam.release()

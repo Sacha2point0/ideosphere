@@ -18,6 +18,7 @@ import {
 import { NestFactory } from "@nestjs/core";
 import type { NestExpressApplication } from "@nestjs/platform-express";
 import type { Request, Response, NextFunction } from "express";
+import { gestureStatus } from "./gesture-status";
 import { LocalController } from "./local";
 import { resolve } from "node:path";
 import { z } from "zod";
@@ -68,6 +69,9 @@ class SettingsController {
     private store: Store,
     private ai: AIRouter,
   ) {}
+  @Get("gestures/status") gestures() {
+    return gestureStatus();
+  }
   @Get("health") health() {
     return { ok: true };
   }

@@ -1,7 +1,7 @@
 import { celebrate } from "./confetti-sound";
 import { installPan } from "./pan";
 import { createContext, useContext, useEffect, useState, type ReactNode, type CSSProperties } from "react";
-import { Keyboard, MousePointer2, Minus, Plus, PartyPopper } from "lucide-react";
+import { Hand, Keyboard, MousePointer2, Minus, Plus, PartyPopper } from "lucide-react";
 import { Dialog } from "./shared";
 import "./shortcuts.css";
 
@@ -129,7 +129,7 @@ export function WorkshopTools({
     [help, show] = useState(false);
 
   const enlarged = percent > 100;
-  useEffect(() => enlarged ? installPan() : undefined, [enlarged]);
+  useEffect(() => (enlarged ? installPan() : undefined), [enlarged]);
 
   function adjust(delta: number) {
     set((p) => (delta ? Math.max(60, Math.min(180, p + delta)) : 100));
@@ -177,13 +177,16 @@ export function WorkshopTools({
                   "R",
                   "Mot-clé ou détail de la sélection, sinon de tous les pops. Retourner les cartes en vue Thèmes",
                 ],
-                ["Maj + R", "Voir la source et l’auteur du pop survolé ou la version rédigée du thème ouvert"],
+                [
+                  "Maj + R",
+                  "Voir la source et l’auteur du pop survolé ou la version rédigée du thème ouvert",
+                ],
                 ["L", "Activer ou quitter le lasso"],
                 ["⌘ A", "Sélectionner tous les pops"],
                 ["+ / −", "Zoomer ou dézoomer"],
                 ["Espace + glisser", "Déplacer la vue au-delà de 100 %"],
                 ["0", "Revenir à 100 %"],
-                ["T", "Activer ou quitter le pointeur triangle"],
+                ["T", "Pointeur triangle et état du contrôle gestuel"],
                 ["?", "Afficher les raccourcis"],
               ].map(([k, label]) => (
                 <p key={k}>
@@ -215,5 +218,76 @@ export function ToolMenu() {
         Raccourcis clavier <kbd>?</kbd>
       </button>
     </>
+  );
+}
+
+const modes = {
+  offline: "Déconnecté",
+  active: "Actif",
+  standby: "En veille",
+  simulation: "Simulation",
+  blocked: "Accès refusé",
+  calibration: "Calibration",
+};
+type GestureState = { mode: keyof typeof modes; hands: number | null };
+const absent: GestureState = { mode: "offline", hands: null };
+
+export function GestureIndicator() {
+  const { triangle } = useContext(Zoom);
+  return triangle ? <HandStatus /> : null;
+}
+
+function HandStatus() {
+  const [state, set] = useState<GestureState>(absent);
+  useEffect(() => {
+    let closed = false,
+      timer: number;
+    let request: AbortController;
+    async function refresh() {
+      request = new AbortController();
+      const timeout = window.setTimeout(() => request.abort(), 1200);
+      let next = absent;
+      try {
+        const response = await fetch("/api/gestures/status", { signal: request.signal, cache: "no-store" });
+        if (response.ok) next = await response.json();
+      } catch {
+        // A stopped controller must never leave the active indicator on.
+      } finally {
+        clearTimeout(timeout);
+      }
+      if (closed) return;
+      set((prev) => (prev.mode === next.mode && prev.hands === next.hands ? prev : next));
+      timer = window.setTimeout(refresh, next.mode === "offline" ? 800 : 250);
+    }
+    void refresh();
+    return () => {
+      closed = true;
+      clearTimeout(timer);
+      request.abort();
+    };
+  }, []);
+  const { mode, hands } = state;
+  const count = hands === null ? "" : hands === 0 ? "Aucune main" : hands === 1 ? "1 main" : "2 mains";
+  return (
+    <div
+      className="gesture-status"
+      role="status"
+      aria-atomic="true"
+      data-mode={mode}
+      title={
+        mode === "offline"
+          ? "Lancez le contrôleur gestuel sur ce Mac"
+          : mode === "blocked"
+            ? "Autorisez le contrôle dans les réglages Accessibilité du Mac"
+            : "Contrôle gestuel · " + modes[mode] + " · " + count
+      }
+    >
+      <Hand aria-hidden="true" />
+      {hands === 2 && <Hand aria-hidden="true" />}
+      <span>
+        <b>{modes[mode]}</b>
+        {count && <small>{count}</small>}
+      </span>
+    </div>
   );
 }

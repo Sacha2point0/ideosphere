@@ -1,6 +1,6 @@
 import { WeatherHost } from "./weather";
 import { games } from "../../../packages/contracts/agenda";
-import { WorkshopTools, ToolMenu } from "./shortcuts";
+import { WorkshopTools, ToolMenu, GestureIndicator } from "./shortcuts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
   ArrowLeft,
@@ -399,6 +399,7 @@ export function Player() {
           <Atom />
         </a>
         <Rail items={items} index={index} live={live} move={move} />
+        <GestureIndicator />
         <div className="workshop-access" ref={place}>
           {!sharedSession && (
             <Access
