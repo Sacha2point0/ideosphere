@@ -70,7 +70,7 @@ export function useAgenda(session: Session | undefined, plan: Plan) {
         location.assign("/#ateliers");
         return;
       }
-      if (activity.kind === "vote" || activity.kind === "sheet") {
+      if (activity.kind === "ice" || activity.kind === "vote" || activity.kind === "sheet") {
         location.assign("/?jouer=" + session.id + "&sequence=" + encodeURIComponent(activity.id));
         return;
       }

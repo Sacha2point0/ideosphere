@@ -47,6 +47,7 @@ export function guestPath(method: string, url: string, code: string) {
     (path === base + "/identity" ||
       path === base + "/ideas" ||
       path === base + "/sheet" ||
+      path === base + "/weather" ||
       path === base + "/ballot" ||
       path === base + "/audio")
   );

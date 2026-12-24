@@ -1,3 +1,5 @@
+import { WeatherHost } from "./weather";
+import { games } from "../../../packages/contracts/agenda";
 import { WorkshopTools, ToolMenu } from "./shortcuts";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import {
@@ -233,7 +235,7 @@ function AccessButtons({
         title={
           live || session?.sharing
             ? "Inviter les participants"
-            : "Ouvrez une collecte, un vote ou des fiches pour activer le QR code"
+            : "Lancez une activité pour activer le QR code"
         }
         onClick={() => show(true)}
       >
@@ -323,7 +325,7 @@ export function Player() {
     index = items.findIndex((a) => a.id === activity),
     current = items[index];
   const open = agenda.sessions.find((s) => s.status === "open");
-  const live = agenda.voting ?? agenda.sheet ?? open?.activity;
+  const live = agenda.voting ?? agenda.weather ?? agenda.sheet ?? open?.activity;
   const session = agenda.sessions.find((s) => s.activity === current?.id);
   const sharedSession = current?.kind === "collect" && session?.id === (open?.id ?? id);
   const plan = "/deroule.html?id=" + id + "&activity=" + encodeURIComponent(activity ?? "");
@@ -398,7 +400,13 @@ export function Player() {
         </a>
         <Rail items={items} index={index} live={live} move={move} />
         <div className="workshop-access" ref={place}>
-          {!sharedSession && <Access key={open?.id ?? id} id={open?.id ?? id} live={!!live} />}
+          {!sharedSession && (
+            <Access
+              key={open?.id ?? id}
+              id={open?.id ?? id}
+              live={!!live || (current?.kind === "ice" && current.game === games[0])}
+            />
+          )}
         </div>
         <details ref={more} className="workshop-more">
           <summary title="Options de l’atelier" aria-label="Options de l’atelier">
@@ -457,7 +465,9 @@ export function Player() {
         />
       ) : (
         <main className="sequence-screen" key={activity}>
-          {current?.kind === "sheet" ? (
+          {current?.kind === "ice" && current.game === games[0] ? (
+            <WeatherHost id={id} activity={current} agenda={agenda} refresh={refresh} />
+          ) : current?.kind === "sheet" ? (
             <SheetHost id={id} activity={current} agenda={agenda} refresh={refresh} />
           ) : current?.kind === "vote" ? (
             <Vote id={id} activity={current} revision={agenda.revision} refresh={refresh} />

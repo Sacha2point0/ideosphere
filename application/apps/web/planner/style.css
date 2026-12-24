@@ -923,7 +923,6 @@ dialog::backdrop {
 .phone textarea,
 .phone input,
 .choose button,
-.weather button,
 .record button {
   background: var(--accent);
   color: var(--bg);
@@ -976,23 +975,7 @@ dialog::backdrop {
   color: inherit;
   text-decoration: underline;
 }
-.weather {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-}
-.weather button {
-  height: 70px;
-  border-radius: 14px;
-}
-.weather svg {
-  width: 34px;
-  height: 34px;
-}
-.weather button[aria-pressed="true"] {
-  outline: 3px solid var(--fg);
-  outline-offset: 3px;
-}
+
 .formPreview label {
   margin-bottom: 8px;
 }

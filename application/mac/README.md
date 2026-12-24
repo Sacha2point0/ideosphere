@@ -8,6 +8,17 @@ Le serveur écoute sur 127.0.0.1, port 4317, en HTTPS. La fenêtre valide le cer
 
 L’application requiert Ollama et les deux modèles locaux déjà téléchargés. Le contrôle lance une demande fictive sur chaque modèle de Collect et de réécriture configuré dans Ollama. Aucune API distante n’est testée au démarrage. La base conserve les contributions même si le calcul d’un mot-clé doit être réessayé. Le Mac doit rester éveillé et alimenté.
 
+## Icebreaker · La météo du jour
+
+Dans le déroulé, ajoutez un **Icebreaker** et choisissez l’icône soleil. Réglez la consigne et la durée. L’aperçu mobile utilise le même sélecteur que les téléphones et n’envoie rien. Les autres icônes correspondent à des consignes projetées.
+
+1. Cliquez sur **Accéder à la météo**. Affichez le QR code de l’atelier puis lancez la météo. Les personnes déjà connectées suivent automatiquement.
+2. Sur le téléphone, balayez à gauche ou à droite pour choisir Soleil, Nuage, Pluie, Orage ou Tornade. Touchez **Choisir ma région**, sélectionnez une des 18 régions sur la carte ou dans la liste, puis **Envoyer ma météo**. Aucun accès GPS n’est demandé.
+3. Sur l’écran collectif, les pictogrammes apparaissent au fil des réponses. Les choix identiques d’une région sont comptés ensemble. Survolez la région ou utilisez la touche Tab pour lire les prénoms ou pseudos et leur météo. Faites défiler si nécessaire. Les téléphones ne reçoivent pas cette liste.
+4. **Modifier ma météo** remplace la réponse du participant. **Terminer la météo** ferme les envois et conserve la carte. Reprendre cette séquence conserve les réponses. Pour repartir à zéro, dupliquez la séquence dans le déroulé.
+
+Les contours sont intégrés hors ligne. Source cartographique [IGN Admin Express COG 2018, via france-geojson](https://github.com/gregoiredavid/france-geojson), Licence ouverte. Les cinq encarts ultramarins ont des échelles distinctes. Les couleurs de relief sont illustratives.
+
 ## Raccourcis en atelier
 
 Au-delà de 100 %, maintenir **Espace** et cliquer-glisser déplace la vue sans déplacer ni sélectionner les éléments. Le curseur devient une main ouverte puis fermée pendant le glissement.

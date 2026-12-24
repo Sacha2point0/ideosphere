@@ -1,3 +1,4 @@
+import { WeatherPhone } from "./weather";
 import { SheetPhone } from "./sheets";
 import { groupPaints } from "./tile-color";
 import { Ballot } from "./ballot";
@@ -191,7 +192,11 @@ function CollectionForm({
     <main
       ref={page}
       className="guest-page live-theme"
-      data-writing={identity && open && !session.poll && !session.sheet && !recording ? "" : undefined}
+      data-writing={
+        identity && open && !session.weather && !session.poll && !session.sheet && !recording
+          ? ""
+          : undefined
+      }
       data-voice={identity && recording ? "" : undefined}
       style={{
         ...variables(session.theme),
@@ -213,6 +218,17 @@ function CollectionForm({
           ) : (
             <h1 className="guest-question">{session.question}</h1>
           ))}
+        {session.weather && open && identity && (
+          <WeatherPhone
+            base={base}
+            token={identity.token}
+            run={session.channel}
+            reset={() => {
+              remember(prefix + "user", null);
+              setIdentity(null);
+            }}
+          />
+        )}
         {session.sheet && open && identity && (
           <SheetPhone
             info={session.sheet}
@@ -241,13 +257,15 @@ function CollectionForm({
         {!open && (
           <div className="guest-message" role="status">
             <h2>
-              {session.sheet
-                ? "Fiches fermées"
-                : session.poll
-                  ? "Vote clôturé"
-                  : session.status === "closed"
-                    ? "Collecte terminée"
-                    : "La collecte va commencer"}
+              {session.weather
+                ? "Météo terminée"
+                : session.sheet
+                  ? "Fiches fermées"
+                  : session.poll
+                    ? "Vote clôturé"
+                    : session.status === "closed"
+                      ? "Collecte terminée"
+                      : "La collecte va commencer"}
             </h2>
             <p>
               {session.status === "closed"
@@ -270,11 +288,13 @@ function CollectionForm({
               onChange={(e) => setAlias(e.target.value)}
             />
             <p>
-              {session.sheet
-                ? "Vos contributions sont partagées avec le groupe choisi et le facilitateur."
-                : session.poll
-                  ? "Votre nom ne sera pas affiché dans les résultats."
-                  : "Ce nom accompagne vos idées quand le facilitateur en consulte la source."}
+              {session.weather
+                ? "Sur la carte projetée, votre prénom ou pseudo apparaît au survol de votre région."
+                : session.sheet
+                  ? "Vos contributions sont partagées avec le groupe choisi et le facilitateur."
+                  : session.poll
+                    ? "Votre nom ne sera pas affiché dans les résultats."
+                    : "Ce nom accompagne vos idées quand le facilitateur en consulte la source."}
             </p>
             <button className="send-btn" disabled={!alias.trim() || busy}>
               Rejoindre l’atelier <ArrowRight />

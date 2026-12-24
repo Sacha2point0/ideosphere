@@ -82,6 +82,7 @@ export type Command = z.infer<typeof command>;
 export type Timer = { remaining: number; until: number | null };
 export type PublicSession = Omit<Fields, "context"> & {
   channel: string;
+  weather?: boolean;
   sheet?: import("./sheet").SheetInfo;
   poll?: import("./poll").Poll;
   mobileAudio?: boolean;

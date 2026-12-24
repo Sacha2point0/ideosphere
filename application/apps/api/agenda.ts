@@ -17,7 +17,8 @@ import { groupEdit, modifyGroup, changeTemplate } from "./sheet-groups";
 import { assignment, resolveSubjects, topicSets } from "./sheet-topics";
 import { activePoll, available, control, hostRound, startPoll } from "./poll";
 import type { Voting } from "../../packages/contracts/poll";
-import { activity, issue, type AgendaState, type Plan } from "../../packages/contracts/agenda";
+import { weatherFor } from "./weather";
+import { games, activity, issue, type AgendaState, type Plan } from "../../packages/contracts/agenda";
 import { initialSession, apply, workshopContext, type SessionData } from "./collect-domain";
 import { Store } from "./store";
 import { LiveHub } from "./live";
@@ -110,6 +111,8 @@ function state(root: Row, rows: Row[], shared?: string): AgendaState {
     plan: { ...(agenda?.plan ?? original(root)), theme: root.data.charterName },
     active,
     pollActivities: [...new Set(root.data.polls?.map((p) => p.activity))],
+    playedWeather: root.data.weatherRuns?.map((w) => w.activity),
+    weather: weatherFor(root.data)?.open ? active : undefined,
     sheet: bookFor(root.data)?.open ? active : undefined,
     usedSheets: root.data.books?.map((b) => b.activity),
     voting: activePoll(root.data)?.state === "open" ? active : undefined,
@@ -206,6 +209,12 @@ export class AgendaController {
       const { root, rows } = await group(query, id, true);
       verify(root, revision);
       const old = state(root, rows, this.live.sharedWorkshop?.id);
+      for (const game of root.data.weatherRuns ?? []) {
+        if (!plan.items.some((x) => x.id === game.activity && x.kind === "ice" && x.game === games[0]))
+          throw new ConflictException(
+            "Conservez la météo déjà jouée. Dupliquez cette séquence pour changer de jeu.",
+          );
+      }
       for (const b of root.data.books ?? []) {
         const prev = old.plan.items.find((a) => a.id === b.activity),
           next = plan.items.find((a) => a.id === b.activity);
@@ -345,6 +354,7 @@ export class AgendaController {
       )
         throw new BadRequestException("Vérifiez la fiche dans le déroulé.");
       if (
+        weatherFor(root.data)?.open ||
         activePoll(root.data)?.state === "open" ||
         (bookFor(root.data)?.open && agenda.active !== activity)
       )
@@ -396,6 +406,76 @@ export class AgendaController {
     for (const key of result.ids) this.live.notify(key, result.code, key === id);
     return { ok: true };
   }
+  @Get("weather/:activity")
+  async weather(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string) {
+    const { root } = await group(this.store.query.bind(this.store), id);
+    const game = weatherFor(root.data, activity);
+    return {
+      now: Date.now(),
+      revision: root.revision,
+      channel: game?.run ?? "ready",
+      open: !!game?.open,
+      until: game?.until ?? null,
+      answers: Object.values(game?.answers ?? {}),
+    };
+  }
+  @Post("weather/:activity")
+  async controlWeather(
+    @Param("id", ParseUUIDPipe) id: string,
+    @Param("activity") activity: string,
+    @Body() body: unknown,
+  ) {
+    const cmd = z
+      .strictObject({ revision: z.number().int(), open: z.boolean(), replace: z.uuid().optional() })
+      .safeParse(body);
+    if (!cmd.success) throw new BadRequestException("Commande météo incorrecte.");
+    const result = await this.store.transaction(async (q) => {
+      const { root, rows } = await group(q, id, true);
+      verify(root, cmd.data.revision);
+      const agenda = root.data.agenda;
+      const a = agenda?.plan.items.find(
+        (x) => x.id === activity && x.kind === "ice" && x.game === games[0],
+      );
+      if (!agenda || !a) throw new NotFoundException("Météo introuvable.");
+      let game = weatherFor(root.data, activity);
+      if (cmd.data.open) {
+        if (
+          bookFor(root.data)?.open ||
+          activePoll(root.data)?.state === "open" ||
+          weatherFor(root.data)?.open
+        )
+          throw new ConflictException("Terminez d’abord l’activité en cours.");
+        for (const row of rows) {
+          if (row.data.status === "open") {
+            if (row.id !== cmd.data.replace) throw new ConflictException("La collecte a changé.");
+            apply(row.data, { type: "status", open: false }, operator);
+          }
+          row.data.inactive = true;
+        }
+        if (!game) {
+          game = { activity, run: randomUUID(), open: false, until: null, answers: {} };
+          (root.data.weatherRuns ??= []).push(game);
+        }
+        game.run = randomUUID();
+        game.open = true;
+        game.until = a.timer ? Date.now() + a.minutes * 60000 : null;
+        agenda.active = activity;
+      } else {
+        if (!game?.open || agenda.active !== activity) throw new ConflictException("Météo déjà terminée.");
+        game.open = false;
+        game.until = null;
+      }
+      agenda.revision++;
+      for (const row of rows)
+        await q("UPDATE collect_sessions SET data=$2,revision=revision+1 WHERE id=$1", [
+          row.id,
+          JSON.stringify(row.data),
+        ]);
+      return { ids: rows.map((r) => r.id), code: root.code };
+    });
+    for (const key of result.ids) this.live.notify(key, result.code, key === id);
+    return { ok: true };
+  }
   @Get("vote/:activity")
   async poll(@Param("id", ParseUUIDPipe) id: string, @Param("activity") activity: string): Promise<Voting> {
     const { root, rows } = await group(this.store.query.bind(this.store), id);
@@ -438,6 +518,7 @@ export class AgendaController {
       const changed = new Set([root]);
       if (request.action === "open") {
         verify(root, request.revision);
+        if (weatherFor(root.data)?.open) throw new ConflictException("Terminez d’abord la météo.");
         if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant le vote.");
         const problem = issue(a, agenda.plan.items);
         if (problem) throw new BadRequestException(problem);
@@ -490,6 +571,7 @@ export class AgendaController {
     const result = await this.store.transaction(async (query) => {
       const { root, rows } = await group(query, id, true);
       verify(root, request.revision);
+      if (weatherFor(root.data)?.open) throw new ConflictException("Terminez d’abord la météo.");
       if (bookFor(root.data)?.open) throw new ConflictException("Fermez les fiches avant la collecte.");
       if (activePoll(root.data)?.state === "open")
         throw new ConflictException("Clôturez le vote en cours avant de lancer une collecte.");

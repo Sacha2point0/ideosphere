@@ -13,13 +13,14 @@ export async function playWorkshop(id: string, target?: string, expectedRevision
     ? items.find((a) => a.id === target)
     : (items.find(
         (a) =>
-          a.id === open?.activity || ((a.kind === "vote" || a.kind === "sheet") && a.id === state.active),
+          a.id === open?.activity ||
+          ((a.kind === "ice" || a.kind === "vote" || a.kind === "sheet") && a.id === state.active),
       ) ?? items[0]);
   if (!item) throw Error("Ajoutez une activité au déroulé avant de jouer l’atelier.");
   const nav = "&jouer=" + id + "&sequence=" + encodeURIComponent(item.id);
   if (state.voting && state.voting !== item.id)
     throw Error("Clôturez le vote avant de changer d’activité.");
-  if (item.kind === "vote" || item.kind === "sheet") {
+  if (item.kind === "ice" || item.kind === "vote" || item.kind === "sheet") {
     location.assign("/?" + nav.slice(1));
     return;
   }

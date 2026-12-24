@@ -41,6 +41,8 @@ import {
   type SessionData,
 } from "./collect-domain";
 import { assistSheet, bookFor, info, parseEdit } from "./sheet";
+import { games } from "../../packages/contracts/agenda";
+import { weatherFor, weatherAnswer, recordWeather } from "./weather";
 import { activePoll, publicPoll, recordVote, ballot } from "./poll";
 import { LiveHub } from "./live";
 import { Store } from "./store";
@@ -375,7 +377,7 @@ export class CollectController {
     >(
       `SELECT id, charter_id AS "charterId",data->>'charterName' AS "charterName",
       coalesce(data#>>'{agenda,plan,title}',data->>'title') AS title, data->>'question' AS question,
-      CASE WHEN data#>>'{polls,-1,state}'='open' OR data->'books' @> '[{"open":true}]'::jsonb THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
+      CASE WHEN data#>>'{polls,-1,state}'='open' OR data->'weatherRuns' @> '[{"open":true}]'::jsonb OR data->'books' @> '[{"open":true}]'::jsonb THEN 'open' ELSE data->>'status' END AS status, (data->'created') AS created,data->>'parentId' AS parent,
       data#>>'{agenda,active}' AS active,data->>'activityId' AS activity,
       jsonb_array_length(data#>'{agenda,plan,items}') AS activities,
       jsonb_array_length(jsonb_path_query_array(data,'$.pops[*] ? (@.deleted == false)'))+coalesce(jsonb_array_length(data->'inbox'),0) AS count
@@ -736,8 +738,11 @@ export class CollectController {
       enabled &&
       row.data.status !== "open" &&
       activePoll(row.data)?.state !== "open" &&
+      !weatherFor(row.data)?.open &&
       !bookFor(row.data)?.open &&
-      !row.data.agenda?.plan.items.some((a) => a.kind === "sheet")
+      !row.data.agenda?.plan.items.some(
+        (a) => a.kind === "sheet" || (a.kind === "ice" && a.game === games[0]),
+      )
     )
       throw new ConflictException("Ouvrez d’abord la collecte.");
     const workshop = await this.invitation(row);
@@ -747,6 +752,22 @@ export class CollectController {
   @Get("participate/:code")
   async participant(@Param("code") code: string) {
     const row = await this.participating(code);
+    const game = weatherFor(row.data);
+    const ice = row.data.agenda?.plan.items.find((x) => x.id === game?.activity);
+    if (game && ice)
+      return {
+        ...participantView(row),
+        weather: true,
+        channel: game.run,
+        title: ice.title,
+        question: ice.prompt,
+        status: game.open ? "open" : "closed",
+        mobileText: false,
+        mobileAudio: false,
+        mobileLive: false,
+        minutes: game.open && ice.timer ? ice.minutes : 0,
+        timer: { remaining: 0, until: game.until },
+      };
     const b = bookFor(row.data),
       a = row.data.agenda?.plan.items.find((x) => x.id === b?.activity);
     if (b && a)
@@ -818,6 +839,12 @@ export class CollectController {
   guestSheet(@Param("code") code: string, @Body() body: unknown) {
     return this.updateSheet({ code }, body);
   }
+  @Post("participate/:code/weather")
+  async weather(@Param("code") code: string, @Body() body: unknown) {
+    const result = await recordWeather(this.store, code, check(weatherAnswer, body));
+    if (result.changed) this.live.notify(result.changed, code, false);
+    return { choice: result.choice };
+  }
   @Post("participate/:code/ballot")
   async vote(@Param("code") code: string, @Body() body: unknown) {
     const result = await recordVote(this.store, code, check(ballot, body));
@@ -828,7 +855,12 @@ export class CollectController {
   async register(@Param("code") code: string, @Body() body: unknown) {
     const { alias } = check(identify, body);
     const row = await this.participating(code);
-    if (row.data.status !== "open" && activePoll(row.data)?.state !== "open" && !bookFor(row.data)?.open)
+    if (
+      row.data.status !== "open" &&
+      activePoll(row.data)?.state !== "open" &&
+      !bookFor(row.data)?.open &&
+      !weatherFor(row.data)?.open
+    )
       throw new ConflictException("Cette activité n’est pas ouverte.");
     const token = randomBytes(24).toString("hex");
     await this.store.query(

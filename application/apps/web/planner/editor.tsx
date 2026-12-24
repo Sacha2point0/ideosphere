@@ -1,3 +1,4 @@
+import { WeatherIcon, WeatherPhone } from "../collect/weather";
 import { SheetEditor } from "./sheet-editor";
 import { useEffect, useRef, useState, type ReactNode, type CSSProperties } from "react";
 import { useAgenda, type Session } from "./use-agenda";
@@ -33,10 +34,7 @@ import {
   Download,
   Timer,
   ArrowRight,
-  Sun,
-  Cloud,
-  CloudRain,
-  CloudLightning,
+  Drama, Fingerprint, Dices,
   Bookmark,
   FolderOpen,
 } from "lucide-react";
@@ -327,24 +325,16 @@ function Editor({
           </div>
         </div>
         {a.kind === "ice" && (
-          <label>
-            Jeu d’inclusion
-            <select
-              value={a.game}
-              onChange={(e) => {
-                const game = e.target.value;
-                patch({
-                  game,
-                  prompt: questions[games.indexOf(game)] ?? "",
-                  title: a.title === a.game ? game : a.title,
-                });
-              }}
-            >
-              {games.map((g) => (
-                <option key={g}>{g}</option>
-              ))}
-            </select>
-          </label>
+          <div>
+            <strong>Jeu d’inclusion</strong>
+            <div className="ice-launcher" role="group" aria-label="Jeu d’inclusion">
+              {games.map((game,i)=><button type="button" key={game} disabled={game!==a.game && sync?.state?.playedWeather?.includes(a.id)} aria-pressed={a.game===game}
+                onClick={()=>{if(game!==a.game) patch({game,prompt:questions[i]??"",title:a.title===a.game?game:a.title})}}>
+                <span>{[<WeatherIcon sky="Soleil"/>,<Drama/>,<Fingerprint/>,<Dices/>][i]}</span>{game}
+              </button>)}
+            </div>
+            <p className="hint">{a.game===games[0]?"Jeu interactif sur téléphone · Carte de France en direct":"Consigne projetée uniquement · Sans participation sur téléphone"}</p>
+          </div>
         )}
         <label>
           {a.kind === "collect" ? "Question de travail" : "Consigne"}
@@ -546,11 +536,10 @@ function Editor({
 }
 function Phone({ a, plan, theme }: { a: Activity; plan: Plan; theme?: Session["initial"]["colors"] }) {
   const [choice, choose] = useState(""),
-    [running, run] = useState(false),
-    [selected, select] = useState(-1);
+    [running, run] = useState(false);
   const both = a.text && a.audio !== "off",
     audio = choice === "audio" || !a.text;
-  const weather = [Sun, Cloud, CloudRain, CloudLightning];
+
   return (
     <div
       className={theme ? "phone" : "phone theme" + chars.indexOf(plan.theme)}
@@ -633,18 +622,7 @@ function Phone({ a, plan, theme }: { a: Activity; plan: Plan; theme?: Session["i
           )}
         </>
       ) : a.kind === "ice" && a.game === games[0] ? (
-        <div className="weather">
-          {weather.map((Icon, i) => (
-            <button
-              key={i}
-              aria-pressed={selected === i}
-              aria-label={["Soleil", "Nuages", "Pluie", "Orage"][i]}
-              onClick={() => select(i)}
-            >
-              <Icon />
-            </button>
-          ))}
-        </div>
+        <WeatherPhone/>
       ) : a.kind === "vote" ? (
         <p>
           {a.method === "points" ? a.points + " points à répartir" : "Une mention par choix"}
@@ -694,6 +672,7 @@ export function Planner({ session }: { session?: Session }) {
     current = (list.find((x) => x.id === selected) || list[0])!,
     index = list.indexOf(current);
   const bound = sync.state?.sessions.find((s) => s.activity === current?.id);
+  const hasWeather = !!current && sync.state?.playedWeather?.includes(current.id);
   const hasRounds = !!current && sync.state?.pollActivities?.includes(current.id);
   const hasSheets = !!current && sync.state?.usedSheets?.includes(current.id);
   const protectedItems =
@@ -1061,6 +1040,13 @@ export function Planner({ session }: { session?: Session }) {
                           </p>
                         )}
                       </>
+                    ) : current.kind === "ice" ? (
+                      <div className="flex">
+                        <span>{current.game===games[0]?"Carte de France":"Consigne projetée"}</span>
+                        <button className="primary" disabled={sync.busy} onClick={()=>void sync.goTo(current)}>
+                          <Play/>{current.game===games[0]?"Accéder à la météo":"Afficher la consigne"}
+                        </button>
+                      </div>
                     ) : current.kind === "sheet" ? (
                       <div className="flex">
                         <span>
@@ -1204,12 +1190,13 @@ export function Planner({ session }: { session?: Session }) {
             </button>
             <button
               className="danger"
-              disabled={hasRounds || hasSheets || bound?.protected}
+              disabled={hasWeather || hasRounds || hasSheets || bound?.protected}
               onClick={() => show("remove")}
             >
               <Trash2 />
               Retirer du déroulé
             </button>
+            {hasWeather && <p className="hint">Cette météo est conservée avec ses réponses. Dupliquez-la pour rejouer à zéro.</p>}
             {hasSheets && <p className="hint">Cette activité est conservée avec les fiches des groupes.</p>}
             {hasRounds && <p className="hint">Cette activité est conservée avec ses résultats de vote.</p>}
             {bound?.protected && (

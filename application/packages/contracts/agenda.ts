@@ -197,6 +197,8 @@ export type AgendaState = {
     shared: boolean;
   }[];
   pollActivities?: string[];
+  playedWeather?: string[];
+  weather?: string;
   voting?: string;
   sheet?: string;
   usedSheets?: string[];
