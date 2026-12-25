@@ -1,4 +1,4 @@
-import { ZoomBar } from "./shortcuts";
+import { shortcut, ZoomBar } from "./shortcuts";
 import { useEffect, useRef, useState } from "react";
 import {
   LayoutGrid,
@@ -333,20 +333,17 @@ export function SheetHost({
   }
   useEffect(() => {
     function step(e: KeyboardEvent) {
-      if (
-        e.defaultPrevented ||
-        e.shiftKey ||
-        view !== 1 ||
-        editingField ||
-        !data ||
-        document.querySelector("dialog[open]") ||
-        /INPUT|TEXTAREA|SELECT/.test((e.target as HTMLElement)?.tagName)
-      )
+      if (view !== 1 || editingField || !data || e.shiftKey || !shortcut(e)) return;
+      if (e.key === "Escape") {
+        e.preventDefault();
+        show(0);
         return;
-      if (e.key === "Escape") show(0);
+      }
+      if (e.key !== "ArrowLeft" && e.key !== "ArrowRight") return;
+      // Do not let WKWebView pass a handled arrow to the macOS responder chain.
+      e.preventDefault();
       const n = data.groups.length;
-      if (e.key === "ArrowLeft" || e.key === "ArrowRight")
-        pick((j) => (j + n + (e.key === "ArrowLeft" ? -1 : 1)) % n);
+      if (n > 1) pick((j) => (j + n + (e.key === "ArrowLeft" ? -1 : 1)) % n);
     }
     window.addEventListener("keydown", step);
     return () => window.removeEventListener("keydown", step);
